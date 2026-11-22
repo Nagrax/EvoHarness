@@ -1137,26 +1137,70 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
   font-size:13.5px;line-height:1.7;color:var(--app-ink);outline:none;font-family:inherit}
 .note-area::placeholder{color:var(--app-placeholder)}
 .note-meta{font-size:11.5px;color:var(--app-placeholder);margin-top:6px}
+
+/* ── 折叠侧边栏（照 Linger room-navigation：56px ↔ 220px）──────────────
+   收起：只显示图标 + hover tooltip；展开：显示品牌名与每项 label。
+   切换按钮 Linger 是圆形的，收起时显示品牌 logo。 */
+.app.rail-open{grid-template-columns:220px minmax(0,1fr)}
+.app.rail-open[data-board="chat"]{grid-template-columns:220px var(--app-sidebar-width) minmax(0,1fr)}
+.rail{transition:width .45s var(--ease-town)}
+.app.rail-open .rail{width:220px;align-items:stretch;padding:12px 10px}
+.rail-top{display:flex;align-items:center;gap:8px;flex:none;margin-bottom:20px;min-width:0}
+.app.rail-open .rail-top{padding:0 2px}
+.rail-space{
+  font-size:13.5px;font-weight:500;color:var(--app-ink);flex:1;min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;
+}
+/* 收起态：品牌位就是切换按钮，hover 时换成箭头 */
+.rail-toggle{
+  display:none;width:32px;height:32px;border-radius:999px;flex:none;
+  align-items:center;justify-content:center;color:var(--app-muted);
+  transition:background var(--dur) var(--ease-town),color var(--dur) var(--ease-town);
+}
+.rail-toggle:hover{background:var(--app-hover);color:var(--app-ink)}
+.app.rail-open .rail-toggle{display:flex}
+.app.rail-open .rail-brand{display:none}
+.app.rail-open .rail-space{display:block!important}
+.app.rail-open .rail-nav{align-items:stretch;gap:2px}
+.app.rail-open .rail-item{
+  width:100%;height:36px;border-radius:9px;justify-content:flex-start;
+  gap:10px;padding:0 10px;
+}
+.app.rail-open .rail-item svg{flex:none}
+/* 展开态不显示 tooltip（文字已经在行内） */
+.app.rail-open .rail-item::after{content:none}
+.rail-item-label{display:none;font-size:13.5px;line-height:1;white-space:nowrap}
+.app.rail-open .rail-item-label{display:block}
+.app.rail-open .rail-foot{align-items:stretch}
 </style>
 </head>
 <body data-view="chat">
 <div class="app" id="app" data-board="work">
   <aside class="rail" id="workspaceNav" aria-label="主导航">
     <div class="rail-top">
+      <!-- Linger：收起时显示 logo 并变切换按钮；展开时显示品牌+空间名+箭头 -->
       <button class="rail-brand" id="railBrand" aria-label="EvoHarness" title="设置"></button>
+      <span class="rail-space" id="railSpace" hidden></span>
+      <button class="rail-toggle" id="railExpand" aria-label="展开侧边栏" aria-expanded="false" title="展开侧边栏">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/><path d="m13 10 2 2-2 2"/></svg>
+      </button>
     </div>
     <nav class="rail-nav" id="nav" aria-label="板块">
       <button class="rail-item" data-board="chat" title="消息" aria-label="消息">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14a2 2 0 0 1-2 2H8l-5 4V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/></svg>
+        <span class="rail-item-label">消息</span>
       </button>
       <button class="rail-item" data-board="library" title="资料库" aria-label="资料库">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/><path d="M9 6h7M9 10h5"/></svg>
+        <span class="rail-item-label">资料库</span>
       </button>
       <button class="rail-item" data-board="wiki" title="Wiki" aria-label="Wiki">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Z"/><path d="M9 3v16M15 5v16"/></svg>
+        <span class="rail-item-label">Wiki</span>
       </button>
       <button class="rail-item" data-board="app" title="连接器" aria-label="连接器">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7V3M15 7V3"/><path d="M7 7h10v4a5 5 0 0 1-10 0Z"/><path d="M12 16v5"/></svg>
+        <span class="rail-item-label">连接器</span>
       </button>
     </nav>
     <div class="rail-foot">
@@ -3404,6 +3448,38 @@ if(_hideList)_hideList.onclick=()=>{
 
 const _hideListBtn=$('#hideList');
 if(_hideListBtn)_hideListBtn.onclick=()=>setChatHistory(false);
+
+
+/* 折叠侧边栏：Linger 的 56px ↔ 220px，状态记在 localStorage */
+function railOpen(){return $('#app').classList.contains('rail-open')}
+function setRailOpen(open){
+  const app=$('#app');
+  app.classList.toggle('rail-open',open);
+  localStorage.setItem('evo.railOpen',open?'1':'0');
+  const btn=$('#railExpand');
+  if(btn){
+    btn.setAttribute('aria-expanded',String(open));
+    btn.setAttribute('aria-label',open?'收起侧边栏':'展开侧边栏');
+    btn.title=open?'收起侧边栏':'展开侧边栏';
+  }
+  const space=$('#railSpace');
+  if(space){
+    const id=workIdentity()||{};
+    space.textContent=id.owner?('EvoHarness '+id.owner):'EvoHarness';
+  }
+}
+const _railExpandBtn=$('#railExpand');
+if(_railExpandBtn)_railExpandBtn.onclick=()=>setRailOpen(!railOpen());
+/* 收起态点品牌位 = 展开（Linger 的行为：hover 出箭头，点击展开） */
+const _railBrandBtn=$('#railBrand');
+if(_railBrandBtn){
+  _railBrandBtn.onclick=()=>{
+    if(railOpen())openWorkbenchSettings();
+    else setRailOpen(true);
+  };
+}
+/* 恢复上次状态 */
+try{if(localStorage.getItem('evo.railOpen')==='1')setRailOpen(true)}catch{}
 
 function updateRailIdentity(){
   const id=workIdentity()||{};
