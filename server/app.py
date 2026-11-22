@@ -14,6 +14,7 @@ import ipaddress
 import json
 import secrets
 import os
+import urllib.parse
 import sqlite3
 import time
 from pathlib import Path
@@ -1930,6 +1931,170 @@ async def account_login(payload: AccountRegister):
 def secrets_compare(a: str, b: str) -> bool:
     import hmac
     return hmac.compare_digest(a, b)
+
+
+
+# ═══════════ 飞书登录（复用 feishu-daily-agent 的 OAuth 实现与机器人凭据） ═══════════
+# 机器人 app_id/secret 已在 feishu-daily-agent/.env，不需要用户再注册 OAuth 应用。
+_FEISHU_ENV = Path(__file__).resolve().parents[1] / "feishu-daily-agent" / ".env"
+
+
+def _feishu_config():
+    """读飞书机器人凭证：优先环境变量，其次 feishu-daily-agent/.env。"""
+    cfg = {
+        "app_id": os.environ.get("FEISHU_APP_ID", "").strip(),
+        "app_secret": os.environ.get("FEISHU_APP_SECRET", "").strip(),
+        "redirect_uri": os.environ.get("FEISHU_REDIRECT_URI", "").strip(),
+    }
+    if not cfg["app_id"] and _FEISHU_ENV.is_file():
+        for raw in _FEISHU_ENV.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, _, value = line.partition("=")
+            key = key.strip()
+            value = value.strip().strip("'").strip('"')
+            if key == "FEISHU_APP_ID" and not cfg["app_id"]:
+                cfg["app_id"] = value
+            elif key == "FEISHU_APP_SECRET" and not cfg["app_secret"]:
+                cfg["app_secret"] = value
+            elif key == "FEISHU_REDIRECT_URI" and not cfg["redirect_uri"]:
+                cfg["redirect_uri"] = value
+    if not cfg["redirect_uri"]:
+        cfg["redirect_uri"] = "http://127.0.0.1:8800/api/auth/feishu/callback"
+    return cfg
+
+
+_FEISHU_AUTH_STATES: dict[str, float] = {}
+
+
+@app.get("/api/auth/feishu/status")
+async def feishu_status():
+    """告诉前端飞书登录是否可用（凭据是否齐全）。"""
+    cfg = _feishu_config()
+    ready = bool(cfg["app_id"] and cfg["app_secret"])
+    return {
+        "ok": True,
+        "data": {
+            "ready": ready,
+            "app_id": cfg["app_id"],
+            "redirect_uri": cfg["redirect_uri"],
+            "reason": "" if ready else "feishu_credentials_missing",
+        },
+    }
+
+
+@app.get("/api/auth/feishu/start")
+async def feishu_start():
+    """返回飞书授权地址；前端跳过去，用户在飞书点「授权」后回调。"""
+    import secrets as _secrets
+    import time as _time
+    cfg = _feishu_config()
+    if not (cfg["app_id"] and cfg["app_secret"]):
+        return {"ok": False, "reason_code": "feishu_credentials_missing", "data": None}
+    state = _secrets.token_urlsafe(16)
+    _FEISHU_AUTH_STATES[state] = _time.time()
+    # 过期 state 清理（10 分钟）
+    for key in [k for k, t in _FEISHU_AUTH_STATES.items() if _time.time() - t > 600]:
+        _FEISHU_AUTH_STATES.pop(key, None)
+    query = urllib.parse.urlencode({
+        "app_id": cfg["app_id"],
+        "redirect_uri": cfg["redirect_uri"],
+        "response_type": "code",
+        "state": state,
+        "scope": "contact:user.base:readonly offline_access",
+    })
+    return {
+        "ok": True,
+        "data": {
+            "authorize_url": "https://accounts.feishu.cn/open-apis/authen/v1/authorize?" + query,
+            "state": state,
+        },
+    }
+
+
+@app.get("/api/auth/feishu/callback")
+async def feishu_callback(code: str = "", state: str = "", error: str = ""):
+    """飞书回调：校验 state → 换 user_access_token → 取本人信息 → 建立工作台身份。"""
+    import time as _time
+    import urllib.request as _urlreq
+    cfg = _feishu_config()
+    issued = _FEISHU_AUTH_STATES.pop(state, None) if state else None
+    if error:
+        return _feishu_callback_page(False, f"飞书返回错误：{error}")
+    if issued is None or _time.time() - issued > 600:
+        return _feishu_callback_page(False, "授权已过期，请重新登录。")
+    if not code:
+        return _feishu_callback_page(False, "缺少授权码。")
+
+    # 换 token（authen/v2/oauth/token）
+    payload = json.dumps({
+        "grant_type": "authorization_code",
+        "client_id": cfg["app_id"],
+        "client_secret": cfg["app_secret"],
+        "code": code,
+        "redirect_uri": cfg["redirect_uri"],
+    }).encode("utf-8")
+    try:
+        req = _urlreq.Request(
+            "https://open.feishu.cn/open-apis/authen/v2/oauth/token",
+            data=payload, headers={"Content-Type": "application/json"}, method="POST")
+        token_body = json.loads(_urlreq.urlopen(req, timeout=15).read().decode("utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        return _feishu_callback_page(False, f"换取令牌失败：{type(exc).__name__}")
+
+    body = token_body.get("data") or token_body
+    access = body.get("access_token") or ""
+    if not access:
+        detail = token_body.get("error_description") or token_body.get("msg") or "unknown"
+        return _feishu_callback_page(False, f"飞书未返回令牌：{str(detail)[:120]}")
+
+    # 取本人信息
+    try:
+        req = _urlreq.Request(
+            "https://open.feishu.cn/open-apis/authen/v1/user_info",
+            headers={"Authorization": "Bearer " + access})
+        info = json.loads(_urlreq.urlopen(req, timeout=15).read().decode("utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        return _feishu_callback_page(False, f"读取用户信息失败：{type(exc).__name__}")
+
+    data = info.get("data") or {}
+    open_id = data.get("open_id") or ""
+    name = data.get("name") or ""
+    if not open_id:
+        return _feishu_callback_page(False, "飞书未返回 open_id")
+    return _feishu_callback_page(True, "", open_id=open_id, name=name)
+
+
+def _feishu_callback_page(ok: bool, message: str, open_id: str = "", name: str = ""):
+    """回调结束页：把身份交回前端（postMessage + localStorage 兜底）。"""
+    from fastapi.responses import HTMLResponse
+    import html as _html
+    if not ok:
+        payload = json.dumps({"ok": False, "message": message})
+        title = "登录失败"
+        body = f'<p class="msg">{_html.escape(message)}</p>'
+    else:
+        payload = json.dumps({"ok": True, "open_id": open_id, "name": name})
+        title = "登录成功"
+        body = f'<p class="msg">已登录为 <b>{_html.escape(name or open_id)}</b></p>'
+    page = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>{title}</title><style>
+body{{font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+display:grid;place-items:center;min-height:100vh;margin:0;background:#f7f8f4;color:#1a1a18}}
+.card{{background:#fff;border-radius:16px;padding:32px 40px;text-align:center;
+box-shadow:0 8px 32px rgba(0,0,0,.08)}}
+h1{{font-size:18px;margin:0 0 8px}}.msg{{color:#666;margin:0}}
+</style></head><body><div class="card"><h1>{title}</h1>{body}</div>
+<script>
+const payload={payload};
+try{{if(payload.ok){{
+  window.opener&&window.opener.postMessage({{type:'evo.feishu.login',...payload}},'*');
+  localStorage.setItem('evo.feishu.identity',JSON.stringify(payload));
+}}}}catch(e){{}}
+setTimeout(()=>{{try{{window.close()}}catch(e){{}}}},1200);
+</script></body></html>"""
+    return HTMLResponse(page)
 
 
 @app.get("/api/connectors")

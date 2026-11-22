@@ -135,16 +135,37 @@ code{font-family:var(--app-font-mono);font-size:.92em;background:hsl(var(--town-
   display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0;min-width:0;overflow:visible;
   background:var(--app-rail);z-index:40;
 }
-.rail-top{display:flex;align-items:center;justify-content:center;flex:none;margin-bottom:20px}
+.rail-top{
+  display:flex;align-items:center;justify-content:center;gap:8px;height:44px;
+  flex:none;padding:12px 12px 0;margin-bottom:28px;
+}
+/* Collapsed the brand lives inside the toggle button (Linger: the button is
+   the brand, and only the pointer turns it into the expand arrow). */
 .rail-brand{
-  width:32px;height:32px;border-radius:9px;background-image:var(--logo-img);background-size:cover;
-  background-repeat:no-repeat;flex:none;display:block;cursor:pointer;
+  display:none;width:24px;height:24px;border-radius:7px;background-image:var(--logo-img);
+  background-size:cover;background-repeat:no-repeat;flex:none;cursor:pointer;
 }
 .rail-toggle{
-  width:32px;height:32px;border-radius:999px;display:grid;place-items:center;color:var(--app-muted);flex:none;
-  transition:color var(--dur) var(--ease-town);
+  width:32px;height:32px;border-radius:999px;display:grid;place-items:center;
+  color:var(--app-muted);flex:none;
+  transition:background var(--dur) var(--ease-town),color var(--dur) var(--ease-town);
 }
-.rail-toggle:hover{color:var(--app-ink)}
+.rail-toggle:hover{background:var(--app-hover);color:var(--app-ink)}
+/* Linger stacks logo and glyph in one grid cell and cross-fades them:
+   the brand shrinks away as the arrow grows in under the pointer. */
+.rail-toggle-logo{
+  grid-area:1/1;width:24px;height:24px;border-radius:7px;
+  background-image:var(--logo-img);background-size:cover;background-repeat:no-repeat;
+  transition:opacity .45s var(--ease-town),scale .45s var(--ease-town);
+}
+.rail-toggle-glyph{
+  grid-area:1/1;display:grid;place-items:center;opacity:0;scale:.7;
+  transition:opacity .45s var(--ease-town),scale .45s var(--ease-town);
+}
+.rail-toggle:hover .rail-toggle-logo,
+.rail-toggle:focus-visible .rail-toggle-logo{opacity:0;scale:.7}
+.rail-toggle:hover .rail-toggle-glyph,
+.rail-toggle:focus-visible .rail-toggle-glyph{opacity:1;scale:1}
 .rail-nav{display:flex;flex-direction:column;gap:8px;min-width:0;align-items:center;flex:1}
 .rail-item{
   position:relative;width:32px;height:32px;border-radius:999px;display:flex;align-items:center;justify-content:center;
@@ -1145,29 +1166,23 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
 .app.rail-open[data-board="chat"]{grid-template-columns:220px var(--app-sidebar-width) minmax(0,1fr)}
 .rail{transition:width .45s var(--ease-town)}
 .app.rail-open .rail{width:220px;align-items:stretch;padding:12px 10px}
-.rail-top{display:flex;align-items:center;gap:8px;flex:none;margin-bottom:20px;min-width:0}
-.app.rail-open .rail-top{padding:0 2px}
+/* Expanded: brand left, space name centered, collapse arrow right. */
+.app.rail-open .rail-top{justify-content:space-between;padding:12px 2px 0}
+.app.rail-open .rail-brand{display:block}
 .rail-space{
-  font-size:13.5px;font-weight:500;color:var(--app-ink);flex:1;min-width:0;
+  display:none;font-size:13.5px;font-weight:500;color:var(--app-ink);flex:1;min-width:0;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;
 }
-/* 收起态：品牌位就是切换按钮，hover 时换成箭头 */
-.rail-toggle{
-  display:none;width:32px;height:32px;border-radius:999px;flex:none;
-  align-items:center;justify-content:center;color:var(--app-muted);
-  transition:background var(--dur) var(--ease-town),color var(--dur) var(--ease-town);
-}
-.rail-toggle:hover{background:var(--app-hover);color:var(--app-ink)}
-.app.rail-open .rail-toggle{display:flex}
-.app.rail-open .rail-brand{display:none}
-.app.rail-open .rail-space{display:block!important}
+.app.rail-open .rail-space{display:block}
+.app.rail-open .rail-toggle-logo{display:none}
+.app.rail-open .rail-toggle-glyph{opacity:1;scale:1}
 .app.rail-open .rail-nav{align-items:stretch;gap:2px}
 .app.rail-open .rail-item{
-  width:100%;height:36px;border-radius:9px;justify-content:flex-start;
-  gap:10px;padding:0 10px;
+  width:100%;height:32px;border-radius:999px;justify-content:flex-start;
+  gap:8px;padding:0 6px;
 }
 .app.rail-open .rail-item svg{flex:none}
-/* 展开态不显示 tooltip（文字已经在行内） */
+/* Expanded rows carry their name inline, so no hover tooltip. */
 .app.rail-open .rail-item::after{content:none}
 .rail-item-label{display:none;font-size:13.5px;line-height:1;white-space:nowrap}
 .app.rail-open .rail-item-label{display:block}
@@ -1178,11 +1193,14 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
 <div class="app" id="app" data-board="work">
   <aside class="rail" id="workspaceNav" aria-label="主导航">
     <div class="rail-top">
-      <!-- Linger：收起时显示 logo 并变切换按钮；展开时显示品牌+空间名+箭头 -->
+      <!-- Linger room-navigation.tsx: collapsed the toggle alone carries the
+           brand and becomes the expand arrow under the pointer; expanded the
+           brand sits left, the space name centers, the collapse arrow right. -->
       <button class="rail-brand" id="railBrand" aria-label="EvoHarness" title="设置"></button>
       <span class="rail-space" id="railSpace" hidden></span>
       <button class="rail-toggle" id="railExpand" aria-label="展开侧边栏" aria-expanded="false" title="展开侧边栏">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/><path d="m13 10 2 2-2 2"/></svg>
+        <span class="rail-toggle-logo" aria-hidden="true"></span>
+        <span class="rail-toggle-glyph" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/><path d="m13 10 2 2-2 2"/></svg></span>
       </button>
     </div>
     <nav class="rail-nav" id="nav" aria-label="板块">
@@ -3464,6 +3482,9 @@ function setRailOpen(open){
   }
   const space=$('#railSpace');
   if(space){
+    /* [hidden]{display:none!important} wins over the expanded rule, so the
+       space name has to lose the attribute, not just gain a display value. */
+    space.hidden=!open;
     const id=workIdentity()||{};
     space.textContent=id.owner?('EvoHarness '+id.owner):'EvoHarness';
   }
