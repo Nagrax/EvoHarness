@@ -722,9 +722,22 @@ textarea.input{height:auto;padding:8px 10px;line-height:1.5;resize:vertical}
 .wk-run span:last-child{color:var(--app-muted)}
 .wk-appr{border-radius:10px;box-shadow:var(--town-shadow-outline);overflow:hidden;margin-bottom:10px;background:var(--app-surface)}
 .wk-appr>summary{padding:8px 12px;font-size:12.5px;color:var(--app-muted);cursor:pointer}
-.wk-appr-card{padding:10px 12px;border-top:1px solid var(--app-border);font-size:12.5px}
-.wk-appr-card .m{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--app-muted)}
-.wk-appr-card .m b{font-weight:500;color:var(--app-ink)}
+/* 审批记录：每条一张独立卡片，卡片之间有真实间距（用户说原来「离得太近」） */
+.wk-appr-head{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:550;
+  color:var(--app-muted);margin:0 0 10px}
+.wk-appr-head .count{font-size:11px;font-weight:500;background:hsl(var(--town-muted));
+  border-radius:999px;padding:1px 7px}
+.wk-appr-list{display:flex;flex-direction:column;gap:10px}
+.wk-appr-card{padding:12px 14px;border-radius:11px;background:var(--app-surface);
+  box-shadow:var(--town-shadow-outline);font-size:12.5px}
+.wk-appr-top{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.wk-appr-target{font-size:13px;font-weight:550;color:var(--app-ink);min-width:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 事实行：标签 + 值成对，用间距分隔而不是挤成一长串 */
+.wk-appr-facts{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12px;color:var(--app-muted)}
+.wk-appr-facts b{font-weight:500;color:var(--app-ink);margin-right:5px}
+.wk-appr-body{margin-top:10px;padding-top:10px;border-top:1px solid var(--app-border);
+  white-space:pre-wrap;word-break:break-word;line-height:1.65;color:var(--app-body)}
 .wk-diff{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;font-size:12px}
 .wk-diff>div{padding:8px;border-radius:8px;background:hsl(var(--town-muted)/.5);line-height:1.5}
 .wk-diff b{display:block;font-size:10px;color:var(--app-muted);margin-bottom:4px;font-weight:500}
@@ -3548,7 +3561,28 @@ async function loadApprovalView(){
       const pn=$('#pnApprovals');if(pn)pn.textContent='';
       return;
     }
-    box.innerHTML=rows.map(a=>{const d=a.payload_diff||{};return '<div class="card wk-appr-card"><div class="m"><span>目标 <b>'+esc2(a.target_type)+'#'+esc2(a.target_id)+'</b></span><span>身份 '+esc2(a.identity||'—')+'</span><span>范围 '+esc2((a.actions||[]).join('、'))+'</span><span>版本 r'+esc2(a.target_revision)+'</span><span>'+esc2(a.expires_at||'长期有效')+'</span><button class="btn btn-sm btn-ghost" data-type="'+esc2(a.target_type)+'" data-target="'+esc2(a.target_id)+'">撤回</button></div>'+(d.changed?'<div class="wk-diff"><div><b>批准时正文</b>'+esc2(d.approved_body||'—')+'</div><div><b>当前正文</b>'+esc2(d.current_body||'—')+'</div></div>':(d.approved_body?'<div class="dash-state">'+esc2(d.approved_body)+'</div>':''))+'</div>'}).join('');
+    /* 每条审批一张独立卡片（用户说原来卡片「离得太近」）：
+       元信息成对排版，卡片之间有 10px 真实间距。 */
+    box.innerHTML='<div class="wk-appr-head">审批记录 <span class="count">'+rows.length+'</span></div>'
+      +'<div class="wk-appr-list">'+rows.map(a=>{
+      const d=a.payload_diff||{};
+      return '<article class="wk-appr-card" data-decision="'+esc2(a.decision_id||'')+'">'
+        +'<div class="wk-appr-top">'
+        +'<span class="wk-appr-target">'+esc2(a.target_type)+'#'+esc2(a.target_id)+'</span>'
+        +'<span class="spacer"></span>'
+        +'<button class="btn btn-sm btn-ghost" data-type="'+esc2(a.target_type)+'" data-target="'+esc2(a.target_id)+'">撤回</button></div>'
+        +'<div class="wk-appr-facts">'
+        +'<span><b>身份</b>'+esc2(a.identity||'—')+'</span>'
+        +'<span><b>范围</b>'+esc2((a.actions||[]).join('、')||'—')+'</span>'
+        +'<span><b>版本</b>r'+esc2(a.target_revision)+'</span>'
+        +'<span><b>有效期</b>'+esc2(a.expires_at||'长期')+'</span>'
+        +'</div>'
+        +(d.changed
+          ?'<div class="wk-diff"><div><b>批准时正文</b>'+esc2(d.approved_body||'—')+'</div>'
+           +'<div><b>当前正文</b>'+esc2(d.current_body||'—')+'</div></div>'
+          :(d.approved_body?'<div class="wk-appr-body">'+esc2(d.approved_body)+'</div>':''))
+        +'</article>';
+    }).join('')+'</div>';
     box.querySelectorAll('[data-target]').forEach(b=>b.onclick=async()=>{
       if(sequence!==approvalRequestSequence||$('#approvalOrg').value.trim()!==org){
         toast('组织已变更，请重新查询审批记录');
@@ -3653,21 +3687,28 @@ async function loadApprovals(org){
     const rows=j.data.approvals||[];
     const pn=$('#pnApprovals');if(pn)pn.textContent=rows.length||'';
     if(!rows.length){box.innerHTML='';return}
-    box.innerHTML='<details class="wk-appr"><summary>审批记录（<b>'+rows.length+'</b>）</summary>'+rows.map(a=>{
+    /* 每条审批一张独立卡片（原来全塞在一个 details 里只靠 1px 分割线，
+       用户说「离得太近」）。元信息按「标签 + 值」成对排，右上角是撤回。 */
+    box.innerHTML='<div class="wk-appr-head">审批记录 <span class="count">'+rows.length+'</span></div>'
+      +'<div class="wk-appr-list">'+rows.map(a=>{
       const d=a.payload_diff||{};
-      return '<div class="wk-appr-card" data-decision="'+esc2(a.decision_id)+'">'
-        +'<div class="m"><span>目标 <b>'+esc2(a.target_type)+'#'+esc2(a.target_id)+'</b></span>'
-        +'<span>身份 <b>'+esc2(a.identity||'—')+'</b></span>'
-        +'<span>范围 <b>'+esc2((a.actions||[]).join(','))+'</b></span>'
-        +'<span>版本 <b>r'+esc2(a.target_revision)+'</b></span>'
-        +(a.expires_at?'<span>过期 <b>'+esc2(String(a.expires_at).replace('T',' ').slice(0,16))+'</b></span>':'<span>长期有效</span>')
+      return '<article class="wk-appr-card" data-decision="'+esc2(a.decision_id)+'">'
+        +'<div class="wk-appr-top">'
+        +'<span class="wk-appr-target">'+esc2(a.target_type)+'#'+esc2(a.target_id)+'</span>'
+        +'<span class="spacer"></span>'
         +'<button class="btn btn-sm btn-ghost" data-revoke="'+esc2(a.decision_id)+'" data-type="'+esc2(a.target_type)+'" data-target="'+esc2(a.target_id)+'">撤回</button></div>'
+        +'<div class="wk-appr-facts">'
+        +'<span><b>身份</b>'+esc2(a.identity||'—')+'</span>'
+        +'<span><b>范围</b>'+esc2((a.actions||[]).join(', ')||'—')+'</span>'
+        +'<span><b>版本</b>r'+esc2(a.target_revision)+'</span>'
+        +'<span><b>有效期</b>'+(a.expires_at?esc2(String(a.expires_at).replace('T',' ').slice(0,16)):'长期')+'</span>'
+        +'</div>'
         +(d.changed
           ?'<div class="wk-diff"><div><b>批准时正文</b>'+esc2(d.approved_body||'—')+'</div>'
            +'<div><b>当前正文（已变化）</b>'+esc2(d.current_body||'—')+'</div></div>'
-          :(d.approved_body?'<div class="r" style="margin-top:6px;white-space:pre-wrap;word-break:break-word">'+esc2(d.approved_body)+'</div>':''))
-        +'</div>';
-    }).join('')+'</details>';
+          :(d.approved_body?'<div class="wk-appr-body">'+esc2(d.approved_body)+'</div>':''))
+        +'</article>';
+    }).join('')+'</div>';
     box.querySelectorAll('[data-revoke]').forEach(b=>b.addEventListener('click',async()=>{
       if(sequence!==workApprovalSequence||workOrg()!==org){toast('组织已变更，请重新查询审批记录');return}
       const j=await opCall('revoke_approval',{org_id:org,actor_id:(workIdentity()||{}).owner||'',
