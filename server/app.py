@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import ipaddress
+import re
 import json
 import secrets
 import os
@@ -116,6 +117,119 @@ def _jsonable(value):
         return value
     except (TypeError, ValueError):
         return str(value)
+
+
+# ---------------------------------------------------------------------------
+# 运行轨迹（右侧栏 agentActivity / taskActivity 的数据源）
+# ---------------------------------------------------------------------------
+# Linger 的 task-sidebar 里，agentActivity 读 Runtime 的实时事件流，
+# taskActivity 读「某条消息触发的任务执行链」（/messages/{id}/activities）。
+# EvoHarness 以前只有 SSE 里的瞬时事件，面板只能显示静态身份信息 —— 这就是
+# 用户说的「鸡肋」。现在把每轮的执行链按 turn 落盘：一个 turn 属于一条用户
+# 消息，链上是这次回答产生的工具调用、子代理、错误与耗时。
+
+from datetime import datetime, timezone  # noqa: E402
+
+ACTIVITY_DIR = Path.home() / ".evoharness" / "activity"
+ACTIVITY_MAX_TURNS = 40          # 每个会话保留最近 40 轮
+ACTIVITY_MAX_RECORDS = 400       # 每轮最多 400 条记录
+_ACTIVITY_LOCKS: dict[str, asyncio.Lock] = {}
+
+
+def _activity_path(session_id: str) -> Path:
+    if not is_safe_session_id(session_id):
+        raise ValueError("unsafe session id")
+    return ACTIVITY_DIR / f"{session_id}.json"
+
+
+def _activity_read(session_id: str) -> dict:
+    path = _activity_path(session_id)
+    if not path.is_file():
+        return {"turns": []}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"turns": []}
+    return data if isinstance(data, dict) else {"turns": []}
+
+
+def _activity_write(session_id: str, data: dict) -> None:
+    path = _activity_path(session_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    tmp.replace(path)
+
+
+def _activity_append(session_id: str, turn_id: str, record: dict) -> None:
+    """把一条事件挂到当前轮的执行链上（同步写入，异常不影响对话）。"""
+    try:
+        data = _activity_read(session_id)
+        turns = [t for t in data.get("turns", []) if isinstance(t, dict)]
+        turn = next((t for t in turns if t.get("id") == turn_id), None)
+        if turn is None:
+            turn = {"id": turn_id, "startedAt": record.get("at"), "records": []}
+            turns.append(turn)
+        records = turn.setdefault("records", [])
+        records.append(record)
+        if len(records) > ACTIVITY_MAX_RECORDS:
+            del records[: len(records) - ACTIVITY_MAX_RECORDS]
+        turn["updatedAt"] = record.get("at")
+        data["turns"] = turns[-ACTIVITY_MAX_TURNS:]
+        _activity_write(session_id, data)
+    except (OSError, ValueError):
+        pass
+
+
+def _activity_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+def _record_activity_event(session_id: str, turn_id: str, event: dict) -> None:
+    """把一条 SSE 事件变成执行链上的一条记录。
+
+    只记录对「这次回答做了什么」有意义的事件：工具调用与结果配对、子代理、
+    错误、成本、结束汇总。纯文本增量不落盘 —— 刷新页面后正文由会话历史给出，
+    执行链只回答「它跑了哪些步骤、哪步失败、花了多久」。
+    """
+    kind = str(event.get("type") or "")
+    at = _activity_now()
+    if kind == "tool_call":
+        _activity_append(session_id, turn_id, {
+            "kind": "tool",
+            "at": at,
+            "name": str(event.get("name") or ""),
+            "input": event.get("input"),
+            "status": "running",
+        })
+    elif kind == "tool_result":
+        _activity_append(session_id, turn_id, {
+            "kind": "tool_result",
+            "at": at,
+            "name": str(event.get("name") or ""),
+            "result": str(event.get("result") or "")[:4000],
+        })
+    elif kind in ("subagent_start", "subagent_end"):
+        _activity_append(session_id, turn_id, {
+            "kind": kind,
+            "at": at,
+            "name": str(event.get("data") or ""),
+        })
+    elif kind in ("error", "warn", "info"):
+        _activity_append(session_id, turn_id, {
+            "kind": kind,
+            "at": at,
+            "text": str(event.get("data") or "")[:2000],
+        })
+    elif kind == "done":
+        _activity_append(session_id, turn_id, {
+            "kind": "done",
+            "at": at,
+            "tokens": event.get("tokens") or {},
+            "turns": event.get("turns"),
+            "elapsed": event.get("elapsed"),
+            "saveError": str(event.get("saveError") or ""),
+        })
 
 
 _patch_agent_ui()
@@ -807,6 +921,245 @@ async def history(session_id: str):
     return {"messages": []}
 
 
+_FEISHU_APPLY_RE = re.compile(r"https://open\.feishu\.cn/app/[^\s\"']+/auth\?[^\s\"']+")
+
+
+def _feishu_error_payload(resp, default_hint: str = "") -> dict:
+    """把飞书拒绝变成可操作的结果：错误码 + 原文 + 权限申请链接。
+
+    飞书在缺权限时把申请链接写进 message 里（99991672）。前端要能直接点，
+    所以单独抽成 applyUrl，而不是让用户从一段报错里自己抠。
+    """
+    message = str(getattr(resp, "msg", "") or "")
+    match = _FEISHU_APPLY_RE.search(message)
+    payload = {
+        "ok": False,
+        "error": "feishu_api_error",
+        "code": getattr(resp, "code", None),
+        "message": message or "飞书接口拒绝",
+    }
+    if match:
+        payload["applyUrl"] = match.group(0)
+        payload["requiredScopes"] = _feishu_scopes(message)
+        payload["hint"] = "应用还没开通这些权限。点「去开通权限」申请，管理员审核后即可拉到会议。"
+    elif default_hint:
+        payload["hint"] = default_hint
+    return payload
+
+
+def _feishu_scopes(message: str) -> list[str]:
+    """从 'One of the following scopes is required: [a, b]' 里取出 scope 列表。"""
+    match = re.search(r"scopes? is required:\s*\[([^\]]+)\]", message)
+    if not match:
+        return []
+    return [part.strip() for part in match.group(1).split(",") if part.strip()]
+
+
+# ═══════════ 语音输入（ASR）═══════════
+# Linger 的 voice-mode 是 ASR → 实时草稿 → 可编辑 → 发送。这里只做 ASR：
+# 返回文本，前端填进输入框由用户改完再发。不自动发送、不静默改用户输入。
+_VOICE_DIR = Path.home() / ".evoharness" / "voice"
+_WHISPER_MODEL = None
+_WHISPER_LOCK = None
+
+
+class VoiceRequest(BaseModel):
+    # 前端 MediaRecorder 录出来的音频（base64），格式随浏览器
+    audio_base64: str = ""
+    format: str = "webm"
+    # 可选：飞书 ASR（需要 file_id，当前应用缺权限）
+    provider: str = "local"
+    language: str = "zh"
+
+
+def _voice_decode_audio(raw: bytes, fmt: str) -> Path:
+    """把上传的音频落到临时文件；非 wav 交给 ffmpeg 转 16k 单声道 wav。"""
+    import subprocess
+    _VOICE_DIR.mkdir(parents=True, exist_ok=True)
+    stem = f"in-{secrets.token_hex(6)}"
+    src = _VOICE_DIR / f"{stem}.{fmt or 'webm'}"
+    src.write_bytes(raw)
+    # 输出必须与输入不同名：ffmpeg 拒绝同源同目标（wav 输入时 with_suffix 会撞车）。
+    wav = _VOICE_DIR / f"{stem}.16k.wav"
+    try:
+        subprocess.run(
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", str(src),
+             "-ar", "16000", "-ac", "1", str(wav)],
+            check=True, capture_output=True, timeout=120)
+    except FileNotFoundError:
+        raise RuntimeError("ffmpeg_not_found") from None
+    except subprocess.CalledProcessError as error:
+        detail = (error.stderr or b"").decode("utf-8", "replace")[:300]
+        raise RuntimeError(f"ffmpeg_decode_failed: {detail}") from None
+    finally:
+        try:
+            src.unlink()
+        except OSError:
+            pass
+    return wav
+
+
+async def _voice_whisper(wav: Path, language: str) -> dict:
+    """本地 Whisper 转写。模型首次加载后常驻，避免每次请求重新读盘。"""
+    global _WHISPER_MODEL, _WHISPER_LOCK
+    if _WHISPER_LOCK is None:
+        _WHISPER_LOCK = asyncio.Lock()
+    import whisper  # 延迟导入：没装 whisper 的服务仍能启动
+    async with _WHISPER_LOCK:
+        if _WHISPER_MODEL is None:
+            # base 已在 ~/.cache/whisper 里；没有缓存时 whisper 会自己下载
+            _WHISPER_MODEL = whisper.load_model("base")
+        model = _WHISPER_MODEL
+    # 推理是 CPU 密集的：放线程池，别阻塞事件循环
+    return await asyncio.get_running_loop().run_in_executor(
+        None, lambda: model.transcribe(str(wav), language=language or None, fp16=False))
+
+
+@app.post("/api/voice/transcribe")
+async def voice_transcribe(req: VoiceRequest):
+    """把一段录音转成文字（Linger voice-mode 的 ASR 段）。"""
+    if not (req.audio_base64 or "").strip():
+        return {"ok": False, "error": "empty_audio",
+                "message": "没有收到音频数据。"}
+    try:
+        import base64
+        raw = base64.b64decode(req.audio_base64, validate=False)
+    except Exception:  # noqa: BLE001
+        return {"ok": False, "error": "bad_base64",
+                "message": "音频不是合法的 base64。"}
+    if len(raw) > 25 * 1024 * 1024:
+        return {"ok": False, "error": "audio_too_large",
+                "message": "单段录音上限 25MB（约 10 分钟）。"}
+
+    if (req.provider or "local") == "feishu":
+        return await _voice_feishu(raw, req.format)
+
+    wav = None
+    try:
+        wav = _voice_decode_audio(raw, req.format)
+    except RuntimeError as error:
+        reason = str(error)
+        message = ("服务端找不到 ffmpeg，无法解码浏览器录音。"
+                   "把 ffmpeg 放进 PATH 后重试。") if reason == "ffmpeg_not_found" else (
+                   "音频解码失败：" + reason)
+        return {"ok": False, "error": reason.split(":")[0], "message": message}
+
+    try:
+        result = await _voice_whisper(wav, req.language)
+        text = str(result.get("text") or "").strip()
+        return {"ok": True, "data": {
+            "text": text,
+            "provider": "whisper-base",
+            "language": result.get("language") or req.language,
+            # Linger 的语音草稿保留分段，用户可逐段改
+            "segments": [
+                {"start": round(float(seg.get("start") or 0), 2),
+                 "end": round(float(seg.get("end") or 0), 2),
+                 "text": str(seg.get("text") or "").strip()}
+                for seg in (result.get("segments") or [])
+            ],
+        }}
+    except ImportError:
+        return {"ok": False, "error": "whisper_not_installed",
+                "message": "服务端没装 whisper：pip install openai-whisper 后重启。"}
+    except Exception as error:  # noqa: BLE001
+        return {"ok": False, "error": "transcribe_failed",
+                "message": f"{type(error).__name__}: {error}"}
+    finally:
+        if wav is not None:
+            try:
+                wav.unlink()
+            except OSError:
+                pass
+
+
+async def _voice_feishu(raw: bytes, fmt: str) -> dict:
+    """飞书 ASR 后端：需要先上传文件拿 file_id，且应用要有 speech_to_text 权限。
+
+    当前机器人缺该权限，所以这里如实返回缺口而不是假装成功。
+    """
+    return {"ok": False, "error": "feishu_asr_unavailable",
+            "message": "飞书语音转写需要先上传文件拿到 file_id 并开通 "
+                       "speech_to_text 权限；本机默认走本地 Whisper。"}
+
+
+@app.get("/api/meetings")
+async def meetings(days: int = 7, meeting_id: int = 0):
+    """飞书会议：列表 / 单场录制与纪要。
+
+    用户明确要求「靠接入飞书会议来实现」，不自建语音会议。这里只做读取：
+    会议列表、该场的录制文件与纪要入口。拉不到就如实报原因（权限未开、
+    企业未开通、凭据缺失），不假装空列表。
+    """
+    cfg = _feishu_config()
+    if not (cfg["app_id"] and cfg["app_secret"]):
+        return {"ok": False, "error": "feishu_credentials_missing",
+                "message": "飞书机器人凭据未配置，先在 feishu-daily-agent/.env 里填上。"}
+    try:
+        import lark_oapi as lark
+        from lark_oapi.api.vc.v1 import (
+            GetMeetingListRequest,
+            GetMeetingRecordingRequest,
+        )
+    except ImportError:
+        return {"ok": False, "error": "lark_sdk_missing",
+                "message": "缺少 lark_oapi：pip install lark-oapi 后重启服务。"}
+
+    client = (lark.Client.builder()
+              .app_id(cfg["app_id"])
+              .app_secret(cfg["app_secret"])
+              .log_level(lark.LogLevel.WARNING)
+              .build())
+
+    if meeting_id:
+        try:
+            req = (GetMeetingRecordingRequest.builder()
+                   .meeting_id(meeting_id).build())
+            resp = client.vc.v1.meeting_recording.get(req)
+            if not resp.success():
+                return _feishu_error_payload(resp, "读取录制失败")
+            return {"ok": True, "data": _jsonable(resp.data)}
+        except Exception as error:  # noqa: BLE001
+            return {"ok": False, "error": "feishu_call_failed",
+                    "message": f"{type(error).__name__}: {error}"}
+
+    days = max(1, min(int(days or 7), 30))
+    now = int(time.time())
+    try:
+        req = (GetMeetingListRequest.builder()
+               .start_time(now - days * 86400)
+               .end_time(now)
+               .page_size(50)
+               .build())
+        resp = client.vc.v1.meeting_list.get(req)
+        if not resp.success():
+            return _feishu_error_payload(
+                resp, "确认应用已开通 vc:meeting:readonly 并由管理员审核。")
+        items = _jsonable(getattr(resp.data, "meeting_list", None) or [])
+        return {"ok": True, "data": {"days": days, "meetings": items}}
+    except Exception as error:  # noqa: BLE001
+        return {"ok": False, "error": "feishu_call_failed",
+                "message": f"{type(error).__name__}: {error}"}
+
+
+@app.get("/api/activity")
+async def activity(session_id: str, message_id: str = ""):
+    """右侧栏「活动」面板的数据源：按轮次返回执行链。
+
+    - 不传 message_id：返回该会话全部轮次（最新的在前），供 agentActivity 面板
+      显示「这个会话里 Agent 最近在跑什么」。
+    - 传 message_id：只返回那一轮（taskActivity 面板：某条消息触发的执行链）。
+    """
+    _reject_unsafe_session_id(session_id)
+    data = _activity_read(session_id)
+    turns = [t for t in data.get("turns", []) if isinstance(t, dict)]
+    if message_id:
+        turns = [t for t in turns if t.get("id") == message_id]
+    turns.sort(key=lambda t: str(t.get("startedAt") or ""), reverse=True)
+    running = bool(RUNNING.get(session_id))
+    return {"ok": True, "data": {"running": running, "turns": turns}}
+
+
 @app.get("/api/skills")
 async def skills_overview():
     def _skill_search_summary(name: str) -> dict:
@@ -1283,6 +1636,13 @@ async def chat(req: ChatRequest, request: Request):
                 RUNNING[session_id] = True
                 agent = _get_agent(session_id, mode, req.api_base, req.api_key, req.model,
                                    auto_confirm_enabled=auto_confirm_on)
+                # 本轮执行链的标识：右侧栏 taskActivity 按 turn 读它。
+                turn_id = f"{session_id}:{int(time.time() * 1000)}"
+                _activity_append(session_id, turn_id, {
+                    "kind": "prompt",
+                    "at": _activity_now(),
+                    "text": req.message[:2000],
+                })
                 chat_task = asyncio.create_task(agent.chat(req.message))
                 while True:
                     get_event = asyncio.create_task(queue.get())
@@ -1290,18 +1650,25 @@ async def chat(req: ChatRequest, request: Request):
                         {get_event, chat_task}, return_when=asyncio.FIRST_COMPLETED
                     )
                     if get_event.done() and not get_event.cancelled():
-                        yield _sse(get_event.result())
+                        event = get_event.result()
+                        _record_activity_event(session_id, turn_id, event)
+                        yield _sse(event)
                     elif not get_event.done():
                         get_event.cancel()
                     if chat_task.done():
                         break
                     while not queue.empty():
-                        yield _sse(queue.get_nowait())
+                        event = queue.get_nowait()
+                        _record_activity_event(session_id, turn_id, event)
+                        yield _sse(event)
                 try:
                     await chat_task
                 except Exception as error:  # noqa: BLE001
-                    yield _sse({"type": "error", "data": f"{type(error).__name__}: {error}"})
-                yield _sse({
+                    failure = {"type": "error",
+                               "data": f"{type(error).__name__}: {error}"}
+                    _record_activity_event(session_id, turn_id, failure)
+                    yield _sse(failure)
+                summary = {
                     "type": "done",
                     "tokens": agent.get_token_usage(),
                     "turns": agent.current_turns,
@@ -1309,7 +1676,9 @@ async def chat(req: ChatRequest, request: Request):
                     # 会话保存失败必须让前端可见（脱敏原因，不含路径以外的隐私）。
                     # 旧实现把保存异常静默吞掉，用户只会觉得"历史莫名丢了"。
                     "saveError": getattr(agent, "last_save_error", "") or "",
-                })
+                }
+                _record_activity_event(session_id, turn_id, summary)
+                yield _sse(summary)
         finally:
             RUNNING[session_id] = False
             try:

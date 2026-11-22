@@ -33,6 +33,10 @@ KNOWN_UNWIRED = {
     # DE-36 搜索命名空间：观测/控制入口由评测与 agent 使用
     # DE-43 契约层其余只读投影：工作台只承接 view/org/item/op/approvals/knowledge
     "/api/work/health",
+    # Feishu's OAuth callback is loaded by Feishu's own authorization page
+    # (the popup navigating itself), so no frontend JS fetches it. Counting it
+    # as unwired is accurate, not a gap.
+    "/api/auth/feishu/callback",
 }
 
 

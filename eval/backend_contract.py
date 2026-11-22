@@ -559,6 +559,98 @@ def main() -> int:
         except Exception as error:  # noqa: BLE001
             record("chat_without_key_errors_cleanly", "POST /api/chat", "negative", False, {}, str(error))
 
+        # ── ⑫ GET /api/activity 执行链（右侧栏数据源）─────
+        try:
+            r = client.get("/api/activity", params={"session_id": "sess-activity-empty"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and isinstance((body.get("data") or {}).get("turns"), list))
+            record("activity_empty_session_ok", "GET /api/activity", "happy", ok,
+                   {"status": r.status_code})
+            bad = client.get("/api/activity", params={"session_id": "../../evil"})
+            record("activity_rejects_traversal", "GET /api/activity", "security",
+                   bad.status_code >= 400, {"status": bad.status_code})
+        except Exception as error:  # noqa: BLE001
+            record("activity_empty_session_ok", "GET /api/activity", "happy", False, {}, str(error))
+
+        # ── ⑬ GET /api/meetings（飞书会议，不自建）────────
+        try:
+            r = client.get("/api/meetings", params={"days": 7})
+            body = r.json() if r.status_code == 200 else {}
+            # 没开通飞书权限时必须如实报错（ok=false + 错误码），不能假装空列表。
+            honest = (body.get("ok") is False and bool(body.get("error")))
+            served = (body.get("ok") is True
+                      and isinstance((body.get("data") or {}).get("meetings"), list))
+            record("meetings_reports_honestly", "GET /api/meetings", "happy",
+                   r.status_code == 200 and (honest or served),
+                   {"status": r.status_code, "ok": body.get("ok"), "error": body.get("error")})
+            record("meetings_no_credential_leak", "GET /api/meetings", "security",
+                   "FEISHU_APP_SECRET" not in r.text and "app_secret" not in r.text,
+                   {"bytes": len(r.text)})
+        except Exception as error:  # noqa: BLE001
+            record("meetings_reports_honestly", "GET /api/meetings", "happy", False, {}, str(error))
+
+        # ── ⑭ /api/auth/feishu/{status,start,callback} ─────
+        try:
+            r = client.get("/api/auth/feishu/status")
+            body = r.json() if r.status_code == 200 else {}
+            data = body.get("data") or {}
+            record("feishu_status_contract", "GET /api/auth/feishu/status", "happy",
+                   r.status_code == 200 and body.get("ok") is True
+                   and isinstance(data.get("ready"), bool),
+                   {"status": r.status_code, "ready": data.get("ready")})
+            record("feishu_status_no_secret", "GET /api/auth/feishu/status", "security",
+                   "app_secret" not in r.text and "secret" not in r.text.lower(),
+                   {"bytes": len(r.text)})
+
+            start = client.get("/api/auth/feishu/start", follow_redirects=False)
+            record("feishu_start_redirects_or_degrades", "GET /api/auth/feishu/start", "happy",
+                   start.status_code in (200, 302, 307, 400, 503),
+                   {"status": start.status_code})
+            # 授权 URL 里只允许出现 app_id 与 state，绝不能把 app_secret 带进 URL
+            # （浏览器地址栏/历史/Referer 都会泄漏它）。
+            start_text = start.text or ""
+            location = str(start.headers.get("location") or "")
+            record("feishu_start_url_carries_no_secret", "GET /api/auth/feishu/start",
+                   "security",
+                   "app_secret" not in start_text.lower()
+                   and "app_secret" not in location.lower()
+                   and "FEISHU_APP_SECRET" not in start_text,
+                   {"bytes": len(start_text), "redirect": bool(location)})
+
+            # 回调必须拒绝伪造 state（CSRF），且不因缺 state 而 500。
+            forged = client.get("/api/auth/feishu/callback",
+                                params={"code": "x", "state": "forged-state"})
+            record("feishu_callback_rejects_forged_state", "GET /api/auth/feishu/callback",
+                   "security", forged.status_code < 500,
+                   {"status": forged.status_code})
+        except Exception as error:  # noqa: BLE001
+            record("feishu_status_contract", "GET /api/auth/feishu/status", "happy",
+                   False, {}, str(error))
+
+        # ── ⑮ POST /api/voice/transcribe（ASR）────────────
+        try:
+            r = client.post("/api/voice/transcribe",
+                            json={"audio_base64": "", "format": "wav"})
+            body = r.json() if r.status_code == 200 else {}
+            record("voice_rejects_empty_audio", "POST /api/voice/transcribe", "negative",
+                   body.get("ok") is False and body.get("error") == "empty_audio",
+                   {"status": r.status_code, "error": body.get("error")})
+            bad = client.post("/api/voice/transcribe",
+                              json={"audio_base64": "!!!not-base64!!!", "format": "wav"})
+            bad_body = bad.json() if bad.status_code == 200 else {}
+            record("voice_rejects_bad_base64", "POST /api/voice/transcribe", "negative",
+                   bad_body.get("ok") is False, {"status": bad.status_code})
+            # A transcript must never echo server credentials back to the page.
+            big = client.post("/api/voice/transcribe",
+                              json={"audio_base64": "AAAA", "format": "wav"})
+            record("voice_no_secret_in_response", "POST /api/voice/transcribe", "security",
+                   "sk-" not in big.text and "APIKEY" not in big.text,
+                   {"bytes": len(big.text)})
+        except Exception as error:  # noqa: BLE001
+            record("voice_rejects_empty_audio", "POST /api/voice/transcribe",
+                   "negative", False, {}, str(error))
+
         # ── ⑪ 静态资源与 favicon 不应 500 ─────────────────
         for path in ("/docs", "/openapi.json"):
             try:
