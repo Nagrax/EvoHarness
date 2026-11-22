@@ -1456,6 +1456,38 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
   .rpanel{position:absolute;inset:0 0 0 auto;z-index:20;width:min(320px,88vw);
     box-shadow:var(--town-shadow-md)}
 }
+/* ── 消息级操作（Linger chat.messages.ts：回复/转发/表情/复制） ─────────
+   操作条默认透明，hover 或键盘聚焦该消息时才出现，避免每行都挂一排按钮。 */
+.msg{position:relative}
+.msg-acts{position:absolute;top:-2px;right:8px;display:flex;align-items:center;gap:1px;
+  padding:2px;border-radius:8px;background:var(--app-surface);
+  box-shadow:var(--town-shadow-outline);
+  opacity:0;pointer-events:none;transition:opacity .14s var(--ease-town);z-index:5}
+.msg:hover .msg-acts,.msg:focus-within .msg-acts{opacity:1;pointer-events:auto}
+.msg-act{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;
+  color:var(--app-muted);transition:background var(--dur) var(--ease-town),
+    color var(--dur) var(--ease-town)}
+.msg-act:hover{background:var(--app-hover);color:var(--app-ink)}
+.msg-act svg{display:block}
+
+/* 回应 chips：气泡下方左对齐（Linger message-reaction-bar.tsx L16-22） */
+.msg-reactions{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.msg-reactions[hidden]{display:none}
+.msg-reaction{display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 8px;
+  border-radius:999px;font-size:13px;line-height:1;background:var(--app-surface);
+  box-shadow:var(--town-shadow-outline);transition:background var(--dur) var(--ease-town)}
+.msg-reaction:hover{background:var(--app-hover)}
+.msg-reaction.on{background:hsl(var(--town-primary)/.10);
+  box-shadow:inset 0 0 0 1px hsl(var(--town-primary)/.35)}
+
+/* 表情选择器浮层（Linger message-reaction-picker） */
+.msg-reaction-picker{position:absolute;top:100%;right:0;margin-top:4px;z-index:20;
+  display:flex;gap:2px;padding:5px;border-radius:10px;background:var(--app-surface);
+  box-shadow:var(--town-shadow-md)}
+.msg-reaction-opt{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;
+  font-size:15px;line-height:1}
+.msg-reaction-opt:hover{background:var(--app-hover)}
+
 /* ── 语音输入（Linger voice-mode：麦克风按钮 + 可编辑草稿） ───────────── */
 .mic-btn{
   width:28px;height:28px;flex:none;border-radius:8px;display:grid;place-items:center;
@@ -1826,6 +1858,9 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
                 <button class="mode" aria-pressed="false" data-mode="bypassPermissions" title="不再逐条确认，全部直接执行">完全放行</button>
               </div>
               <span class="spacer"></span>
+              <button class="mic-btn" id="chatMention" aria-label="提及 Agent" title="提及 Agent">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>
+              </button>
               <button class="mic-btn" id="chatMic" aria-label="语音输入" title="语音输入（会占用麦克风）" aria-pressed="false">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v4"/></svg>
               </button>
@@ -2357,7 +2392,10 @@ function addUser(text){
   const el=document.createElement('div');el.className='msg user';
   el.innerHTML='<span class="avatar face">'+initials(workIdentity()?.owner||'我')+'</span>'
     +'<div class="content"><div class="bubble">'+esc(text)+'</div></div>';
-  chatIn.appendChild(el);scrollBottom(true);
+  chatIn.appendChild(el);
+  /* Linger：每条消息都有操作条（回复/转发/表情/复制） */
+  attachMsgActions(el,{content:text},chatIn.querySelectorAll('.msg').length-1);
+  scrollBottom(true);
 }
 function addAssistant(done){
   showChat();
@@ -2371,6 +2409,14 @@ function addAssistant(done){
   chatIn.appendChild(el);
   state.curActs=0;
   return el;
+}
+/* 回复结束后挂操作条（流式期间挂会让操作条跟着正文跳动） */
+function attachAssistantActions(){
+  const el=state.cur;
+  if(!el)return;
+  const body=el.querySelector('.md');
+  const text=body?body.textContent:'';
+  attachMsgActions(el,{content:text},chatIn.querySelectorAll('.msg').length-1);
 }
 function ensureActs(el){
   let a=el.querySelector('.acts');
@@ -2433,6 +2479,8 @@ function finishBlock(ev){
   if(ev&&ev.tokens&&ev.tokens.input!=null)parts.push('<span>tokens '+ev.tokens.input+' 进 / '+ev.tokens.output+' 出</span>');
   if(ev&&ev.turns!=null)parts.push('<span>'+ev.turns+' 轮</span>');
   if(parts.length)foot.innerHTML=parts.join('');
+  /* 这一步执行完再挂操作条：Linger 的消息操作条只对已完成的消息出现 */
+  attachAssistantActions();
 }
 const ARROW='<path d="M12 19V5"/><path d="m5 12 7-7 7 7"/>';
 const STOPICON='<rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" stroke="none"/>';
@@ -2650,6 +2698,10 @@ if(_chatMic)_chatMic.onclick=()=>{
   if(voice.rec&&voice.rec.state==='recording')voiceStop();
   else voiceStart();
 };
+/* @提及：Linger mentionAuthor —— 本 Harness 只有一个 Agent，插入 @EvoHarness */
+const _chatMention=$('#chatMention');
+if(_chatMention)_chatMention.onclick=()=>insertMention();
+
 const _voiceClose=$('#voiceDraftClose');
 if(_voiceClose)_voiceClose.onclick=()=>{voiceRelease();voiceCloseDraft()};
 const _voiceRetry=$('#voiceRetry');
@@ -2669,6 +2721,132 @@ if(_voiceInsert)_voiceInsert.onclick=()=>{
 };
 /* 离开页面/切板块时释放麦克风（Linger 同样要求切换即释放） */
 window.addEventListener('beforeunload',()=>voiceRelease());
+
+/* ═══════════ 消息级操作（照 Linger chat.messages.ts / message-reactions） ═══════════
+   Linger 的每条消息 hover 出操作条：回复 / 转发 / 表情 / 复制 / 更多。
+   这里全部落成真实行为，不留死按钮。 */
+const MSG_ACTIONS=[
+  {key:'reply',label:'回复',icon:'<path d="M9 17H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v4"/><path d="m9 21 6-6-6-6"/>'},
+  {key:'forward',label:'转发',icon:'<path d="M4 4v7a4 4 0 0 0 4 4h12"/><path d="m15 10 5 5-5 5"/>'},
+  {key:'reaction',label:'表情',icon:'<circle cx="12" cy="12" r="9"/><path d="M8.5 14a4.5 4.5 0 0 0 7 0"/><path d="M9 9h.01M15 9h.01"/>'},
+  {key:'copy',label:'复制',icon:'<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/>'},
+];
+/* Linger reaction-catalog.ts 的产品精选表情（不是自定义乱选） */
+const REACTIONS=[
+  {id:'heart',glyph:'❤️',name:'爱心'},
+  {id:'ok_hand',glyph:'👌',name:'好的'},
+  {id:'+1',glyph:'👍',name:'赞'},
+  {id:'smile',glyph:'😄',name:'开心'},
+  {id:'tada',glyph:'🎉',name:'庆祝'},
+  {id:'joy',glyph:'😂',name:'笑哭'},
+];
+/* 本机消息回应：key = 会话 id + 消息序号，value = 表情 id 数组。
+   EvoHarness 没有后端 reaction 表，先本机保存；接口就绪后换存储即可。 */
+function msgReactionKey(sid,idx){return 'evo.reactions.'+sid+'.'+idx}
+function readReactions(sid,idx){
+  try{return JSON.parse(localStorage.getItem(msgReactionKey(sid,idx))||'[]')}catch{return []}
+}
+function toggleReaction(sid,idx,id){
+  const cur=readReactions(sid,idx);
+  const next=cur.includes(id)?cur.filter(x=>x!==id):cur.concat([id]);
+  try{localStorage.setItem(msgReactionKey(sid,idx),JSON.stringify(next))}catch{}
+  return next;
+}
+
+/* 给一条消息挂上操作条与回应 chips（Linger：hover 出操作条，chips 在气泡下方） */
+function attachMsgActions(el,message,idx){
+  if(!el||el.dataset.actionsReady)return;
+  el.dataset.actionsReady='1';
+  const sid=activeSessionId()||'local';
+  const bar=document.createElement('div');
+  bar.className='msg-acts';
+  bar.innerHTML=MSG_ACTIONS.map(a=>
+    '<button class="msg-act" data-msg-act="'+a.key+'" title="'+a.label+'" aria-label="'+a.label+'">'
+    +'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+    +'stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+a.icon+'</svg></button>').join('');
+  el.appendChild(bar);
+
+  /* 回应 chips：气泡下方左对齐（Linger message-reaction-bar.tsx L16-22） */
+  const chipRow=document.createElement('div');
+  chipRow.className='msg-reactions';
+  const paint=()=>{
+    const ids=readReactions(sid,idx);
+    chipRow.innerHTML=ids.map(id=>{
+      const r=REACTIONS.find(x=>x.id===id);
+      if(!r)return '';
+      return '<button class="msg-reaction on" data-reaction="'+id+'" title="'+r.name+'" '
+        +'aria-pressed="true">'+r.glyph+'</button>';
+    }).join('');
+    chipRow.hidden=!ids.length;
+    chipRow.querySelectorAll('[data-reaction]').forEach(b=>{
+      b.onclick=e=>{e.stopPropagation();toggleReaction(sid,idx,b.dataset.reaction);paint()};
+    });
+  };
+  paint();
+  el.querySelector('.content').appendChild(chipRow);
+
+  bar.querySelectorAll('[data-msg-act]').forEach(btn=>{
+    btn.onclick=e=>{
+      e.stopPropagation();
+      const act=btn.dataset.msgAct;
+      const text=(message&&message.content)||(el.querySelector('.md')||{}).textContent||'';
+      if(act==='copy'){
+        /* 复制消息正文（Linger copyMessage） */
+        const body=String(text).trim();
+        if(!body){toast('这条消息没有可复制的内容');return}
+        if(navigator.clipboard&&navigator.clipboard.writeText){
+          navigator.clipboard.writeText(body).then(()=>toast('已复制'),()=>fallbackCopy(body));
+        }else fallbackCopy(body);
+      }else if(act==='reply'){
+        /* 回复：把被引用的消息作为引用块带进输入框（Linger replyToMessage） */
+        const body=String(text).trim().slice(0,200);
+        const quoted=body.split('\n').map(l=>'> '+l).join('\n');
+        insertComposer(quoted+'\n\n');
+        toast('已引用这条消息');
+      }else if(act==='forward'){
+        /* 转发：把内容放进输入框，用户切到目标会话再发送（线性会话没有多 Room） */
+        insertComposer(String(text).trim());
+        toast('已放入输入框，切到目标会话后发送');
+      }else if(act==='reaction'){
+        openReactionPicker(bar,id=>{toggleReaction(sid,idx,id);paint()});
+      }
+    };
+  });
+}
+function fallbackCopy(text){
+  try{
+    const ta=document.createElement('textarea');
+    ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);ta.select();
+    document.execCommand('copy');ta.remove();toast('已复制');
+  }catch{toast('复制失败（浏览器不允许）')}
+}
+function insertComposer(text){
+  const inp=$('#input');
+  if(!inp)return;
+  inp.value=(inp.value?inp.value+'\n':'')+text;
+  autoGrow();inp.focus();
+  /* 光标放到末尾，方便接着打字 */
+  try{inp.setSelectionRange(inp.value.length,inp.value.length)}catch{}
+}
+/* 表情选择器：Linger 的产品精选 6 个（reaction-catalog.ts L54-61） */
+function openReactionPicker(anchor,onPick){
+  const old=$('.msg-reaction-picker');if(old)old.remove();
+  const box=document.createElement('div');
+  box.className='msg-reaction-picker';
+  box.innerHTML=REACTIONS.map(r=>
+    '<button class="msg-reaction-opt" data-pick="'+r.id+'" title="'+r.name+'">'+r.glyph+'</button>').join('');
+  anchor.appendChild(box);
+  const close=e=>{if(!box.contains(e.target)){box.remove();document.removeEventListener('click',close,true)}};
+  setTimeout(()=>document.addEventListener('click',close,true),0);
+  box.querySelectorAll('[data-pick]').forEach(b=>{
+    b.onclick=e=>{e.stopPropagation();onPick(b.dataset.pick);box.remove()};
+  });
+}
+/* @提及：Linger 的 mentionAuthor（本 Harness 只有一个 Agent，直接 @EvoHarness） */
+function insertMention(){
+  insertComposer('@EvoHarness ');
+}
 
 /* ═══════════ composer ═══════════ */
 const input=$('#input');
