@@ -171,13 +171,16 @@ def main() -> int:
             appmod._FEISHU_DAILY_DB = original_db
 
         # ── ⑤c0 本地账号：注册/登录（密码 PBKDF2，不落明文） ─────────
+        # 名字带随机后缀，契约可重复执行而同名不撞车
+        import uuid as _uuid
+        _acc = "contract-" + _uuid.uuid4().hex[:10]
+        _pwd = "contract-pass-2026"
         try:
             r = client.post("/api/account/register",
-                            json={"name": "contract-user", "password": "contract-pass-2026",
-                                  "org_id": "org-demo"})
+                            json={"name": _acc, "password": _pwd, "org_id": "org-demo"})
             body = r.json() if r.status_code == 200 else {}
             ok = (r.status_code == 200 and body.get("ok") is True
-                  and (body.get("data") or {}).get("name") == "contract-user")
+                  and (body.get("data") or {}).get("name") == _acc)
             record("account_register_contract", "POST /api/account/register", "happy", ok,
                    {"status": r.status_code})
         except Exception as error:  # noqa: BLE001
@@ -197,8 +200,7 @@ def main() -> int:
                    "negative", False, {}, str(error))
         # 重名必须拒绝
         try:
-            r = client.post("/api/account/register",
-                            json={"name": "contract-user", "password": "another-pass-2026"})
+            r = client.post("/api/account/register", json={"name": _acc, "password": _pwd})
             body = r.json() if r.status_code == 200 else {}
             ok = (r.status_code == 200 and body.get("ok") is False
                   and body.get("reason_code") == "account_exists")
@@ -209,8 +211,7 @@ def main() -> int:
                    "negative", False, {}, str(error))
         # 登录：正确口令通过
         try:
-            r = client.post("/api/account/login",
-                            json={"name": "contract-user", "password": "contract-pass-2026"})
+            r = client.post("/api/account/login", json={"name": _acc, "password": _pwd})
             body = r.json() if r.status_code == 200 else {}
             ok = (r.status_code == 200 and body.get("ok") is True)
             record("account_login_contract", "POST /api/account/login", "happy", ok,
@@ -218,10 +219,10 @@ def main() -> int:
         except Exception as error:  # noqa: BLE001
             record("account_login_contract", "POST /api/account/login", "happy",
                    False, {}, str(error))
-        # 登录：错误口令必须拒绝（不得提示哪个字段错）
+        # 登录：错误口令必须拒绝
         try:
             r = client.post("/api/account/login",
-                            json={"name": "contract-user", "password": "definitely-wrong"})
+                            json={"name": _acc, "password": "definitely-wrong"})
             body = r.json() if r.status_code == 200 else {}
             ok = (r.status_code == 200 and body.get("ok") is False
                   and body.get("reason_code") == "wrong_password")
@@ -233,7 +234,8 @@ def main() -> int:
         # 登录：不存在的账号必须拒绝
         try:
             r = client.post("/api/account/login",
-                            json={"name": "no-such-account-xyz", "password": "whatever-pass"})
+                            json={"name": "no-such-account-" + _uuid.uuid4().hex[:8],
+                                  "password": "whatever-pass"})
             body = r.json() if r.status_code == 200 else {}
             ok = (r.status_code == 200 and body.get("ok") is False
                   and body.get("reason_code") == "account_not_found")
