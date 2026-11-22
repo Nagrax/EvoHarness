@@ -139,9 +139,11 @@ def test_chat_board_is_flat_and_others_are_cards():
     """单文件零构建：不内嵌大图/字体，也不带 Linger 品牌资产。"""
     t = _t()
     assert HTML.stat().st_size < 400_000, "载荷超出 400 KB"
-    # 只允许项目自己的 logo：CSS 变量 + favicon 各一份，单份 < 12 KB
+    # 只允许项目自己的 logo，单份 < 12 KB。
+    # 1~2 份都合法：favicon 现在由 --logo-img 派生，只留一份真实载荷；
+    # 断言意图是"别内嵌大图、别带别人的品牌资产"，不是"必须重复两次"。
     logos = re.findall(r'data:image/png;base64,([^\")]+)', t)
-    assert len(logos) == 2, f"logo 应只有 CSS 变量与 favicon 两份，实际 {len(logos)}"
+    assert 1 <= len(logos) <= 2, f"logo 份数异常：{len(logos)}"
     assert all(len(m) < 12_000 for m in logos), [len(m) for m in logos]
     assert "linger-wordmark" not in t.lower(), "不得携带 Linger 品牌资产"
     assert "© 2026 SIMPLEX" not in t
