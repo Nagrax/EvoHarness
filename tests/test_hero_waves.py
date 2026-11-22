@@ -153,15 +153,19 @@ def test_mobile_layout_and_dock():
 
 
 def test_no_single_character_logos():
-    """任何位置都不许出现单字 logo（用户明确禁止）。"""
+    """禁止单字 logo；头像统一用 EvoHarness logo（用户 2026-11-22 明确要求）。"""
     t = _t()
-    # 统一用确定性头像（DiceBear critters 风格自实现），不再有字母块或单字
-    assert 'class="avatar face"' in t, "应使用确定性头像"
-    assert "function avatarSvg(" in t, "缺头像生成器"
-    assert "AVATAR_BG" in t, "缺头像配色"
-    # 头像 SVG 必须画在 40×40 画布内，形状不许越界
-    assert 'viewBox="0 0 40 40"' in t
-    # 不存在「单个汉字当头像」的写法
+    # 头像用真实 logo 图，不再是字母/单字
+    assert "class=\"av-logo\"" in t, "头像应使用 EvoHarness logo"
+    assert ".av-logo img{" in t or "av-logo" in t, "缺 logo 头像样式"
+    # 旧的拟人动物脸与字母缩写都不得残留
+    assert "avatarSvg(" not in t, "不应保留拟人动物脸生成器"
+    assert "earKind" not in t, "不应保留耳朵造型"
+    assert 'class="av-ini"' not in t, "不应再用字母缩写块"
+    # 头像容器必须有确定尺寸，否则 logo 会渲染成 0×0
+    assert ".av-logo{" in t
+    assert "min-width:16px" in t, "logo 头像需最小尺寸兜底"
+    # 不存在「单个汉字当头像/logo」的写法
     for single in ('>助<', '>新<', '>数<', '>受<', '>修<'):
         assert single not in t, single
 

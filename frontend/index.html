@@ -815,6 +815,38 @@ textarea.input{height:auto;padding:8px 10px;line-height:1.5;resize:vertical}
 .acc-form .input{width:100%}
 .acc-err{font-size:12px;color:var(--app-danger);min-height:16px}
 
+
+/* ── 聊天头部：Linger 三栏（左导航 / 中间头像+名称胶囊 / 右侧操作）── */
+.chat-head{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(max-content,1fr);
+  align-items:center;gap:8px;
+}
+.ch-left{display:flex;align-items:center;min-width:0}
+.ch-center{display:flex;align-items:center;justify-content:center;min-width:0}
+.ch-right{display:flex;align-items:center;justify-content:flex-end;gap:4px;min-width:0}
+.chat-chip{
+  display:flex;align-items:center;gap:8px;height:32px;min-width:0;
+  padding:2px 12px 2px 4px;border-radius:999px;
+  background:var(--app-surface);box-shadow:var(--town-shadow-outline);
+  transition:background .15s var(--ease-town);
+}
+.chat-chip:hover{background:var(--app-hover)}
+/* 头像必须严格 26px，否则里面的 SVG 会撑破胶囊 */
+.chat-chip-avatar{
+  width:26px;height:26px;border-radius:50%;flex:none;overflow:hidden;
+  display:grid;place-items:center;background:hsl(var(--town-muted));
+}
+.chat-chip-avatar svg{width:26px;height:26px;display:block}
+.chat-chip h1{
+  font-size:13.5px;font-weight:500;line-height:18px;color:var(--app-ink);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;
+}
+.ch-nav{display:none}
+@media (max-width:900px){
+  .ch-nav{display:flex}
+  .ch-left{flex:0 0 auto}
+}
+
 .app-group-label{font-size:11.5px;color:var(--app-placeholder);margin:12px 0 8px 2px}
 /* 组织页：按岗位分组的担任者 + 成员表 */
 .og-meta{font-size:12.5px;color:var(--app-muted);margin:0 0 6px;line-height:1.6}
@@ -1002,6 +1034,21 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .seg button{padding:0 7px}
 }
+
+/* EvoHarness logo 头像：用户要求用 logo，不用字母缩写。
+   关键：父容器必须给尺寸，.av-logo 自己也要有最小尺寸兜底，
+   否则 100% 无从计算会渲染成 0×0（曾经整片头像空白）。 */
+.av-logo{
+  display:grid;place-items:center;width:100%;height:100%;min-width:16px;min-height:16px;
+  border-radius:50%;overflow:hidden;background:hsl(var(--town-muted));
+}
+.av-logo img{width:100%;height:100%;object-fit:contain;display:block}
+.avatar{width:32px;height:32px;flex:none;border-radius:50%;overflow:hidden;display:grid;place-items:center}
+.avatar .av-logo{width:100%;height:100%}
+.chat-chip-avatar{width:26px;height:26px;border-radius:50%;flex:none;overflow:hidden;display:grid;place-items:center}
+.chat-chip-avatar .av-logo{width:26px;height:26px}
+.rail-avatar{width:26px;height:26px;border-radius:50%;flex:none;overflow:hidden;display:grid;place-items:center}
+.rail-avatar .av-logo{width:26px;height:26px}
 </style>
 </head>
 <body data-view="chat">
@@ -1026,7 +1073,7 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
     </nav>
     <div class="rail-foot">
       <button class="rail-item" id="railAccount" title="账户" aria-label="账户">
-        <span class="rail-avatar" id="railAvatar">·</span>
+        <span class="rail-avatar" id="railAvatar"><span class="av-logo" aria-hidden="true"></span></span>
       </button>
     </div>
   </aside>
@@ -2343,49 +2390,61 @@ function viewFromHash(hash){
 }
 const TINTS=[['#EFE0BF','#E2C1E2'],['#CFE4F0','#D9E8CB'],['#F2CFD8','#EFE0BF'],['#E6DCC8','#CFE4F0']];
 const SESSION_TINTS=['#E2C1E2','#EFE0BF','#CFE4F0','#F2CFD8','#D9E8CB','#E6DCC8','#D6D4F0'];
-/* ── 确定性头像（DiceBear critters 风格，CC0 思路自实现）──────────────
-   同一 seed 永远同一张脸；所有形状都画在 40×40 画布内并留出内边距。 */
-const AVATAR_BG=['#E2C1E2','#EFE0BF','#CFE4F0','#F2CFD8','#D9E8CB','#E6DCC8','#D6D4F0',
-                 '#F0DCC8','#CDE6DE','#EBD6E8','#DCE4C6','#F3DCD2'];
+/* ── 头像规则（照 Linger 的 actor-avatar.tsx）────────────────────────
+   Agent：插画或头像图；人：最多两个字母的缩写。
+   绝不使用单字，也不再自画拟人动物脸（用户明确否定过那种图形）。 */
+const AVATAR_BG=['#E7DDF0','#F0E4D0','#D6E5F2','#F3DCE2','#DDEBD0','#EBE2D2',
+                 '#DCDAF2','#F2E3D2','#D2E8E0','#EFDCEC','#E2E9CE','#F5E0D8'];
 function avatarSeed(text){
   let h=2166136261;
   for(const ch of String(text||'')){h^=ch.codePointAt(0);h=Math.imul(h,16777619)}
   return h>>>0;
 }
-function avatarSvg(seedText){
+/* 人类头像：最多两个字母的缩写（中文取前两字，英文取首字母组） */
+function initialsOf(name){
+  const text=String(name||'').trim();
+  if(!text)return'?';
+  if(/^[\u4e00-\u9fa5]/.test(text))return text.slice(0,2);
+  const parts=text.split(/[\s._\-·]+/).filter(Boolean);
+  if(parts.length>=2)return(parts[0][0]+parts[1][0]).toUpperCase();
+  return text.slice(0,2).toUpperCase();
+}
+/* Agent 头像：几何标记（同心环+核心点），中性、不像动物脸 */
+function agentAvatarSvg(seedText){
   const s=avatarSeed(seedText);
-  const pick=(n,shift)=>(s>>>(shift||0))%n;
-  const bg=AVATAR_BG[pick(AVATAR_BG.length)];
-  const ink='#20201d';
-  const earKind=pick(4);
-  const eyeKind=pick(2,3);
-  const mouthKind=pick(3,5);
-  const blush=pick(2,7);
-  const ears=[
-    '<circle cx="15" cy="15" r="4.4" fill="'+ink+'"/><circle cx="25" cy="15" r="4.4" fill="'+ink+'"/>',
-    '<path d="M14 18 15.5 8.5l4.2 6.2z" fill="'+ink+'"/><path d="M26 18 24.5 8.5l-4.2 6.2z" fill="'+ink+'"/>',
-    '<path d="M15 15c0-3.4 1.5-5 2.4-5s1.6 2.6 1.6 5" stroke="'+ink+'" stroke-width="1.9" fill="none" stroke-linecap="round"/><path d="M25 15c0-3.4-1.5-5-2.4-5s-1.6 2.6-1.6 5" stroke="'+ink+'" stroke-width="1.9" fill="none" stroke-linecap="round"/>',
-    '<path d="M17.5 11.5c-.8-3 .4-4 1.2-4M22.5 11.5c.8-3-.4-4-1.2-4" stroke="'+ink+'" stroke-width="1.7" fill="none" stroke-linecap="round"/><circle cx="17.6" cy="7.6" r="1.4" fill="'+ink+'"/><circle cx="22.4" cy="7.6" r="1.4" fill="'+ink+'"/>',
-  ][earKind];
-  const eyes=[
-    '<circle cx="16" cy="21" r="1.9" fill="'+ink+'"/><circle cx="24" cy="21" r="1.9" fill="'+ink+'"/>',
-    '<path d="M14 22c.9-1.4 2.6-1.4 3.4 0" stroke="'+ink+'" stroke-width="1.9" fill="none" stroke-linecap="round"/><path d="M22.6 22c.9-1.4 2.6-1.4 3.4 0" stroke="'+ink+'" stroke-width="1.9" fill="none" stroke-linecap="round"/>',
-  ][eyeKind];
-  const mouth=[
-    '<path d="M17.8 26.4c1.2 1.5 3.2 1.5 4.4 0" stroke="'+ink+'" stroke-width="1.9" fill="none" stroke-linecap="round"/>',
-    '<circle cx="20" cy="26.8" r="1.9" fill="'+ink+'"/>',
-    '<path d="M17.8 26.8h4.4" stroke="'+ink+'" stroke-width="1.9" stroke-linecap="round"/>',
-  ][mouthKind];
-  const cheeks=blush
-    ?'<circle cx="13" cy="24.4" r="2.1" fill="hsl(0 0% 100% / .5)"/><circle cx="27" cy="24.4" r="2.1" fill="hsl(0 0% 100% / .5)"/>'
-    :'';
-  return '<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false" style="display:block;width:100%;height:100%;border-radius:20%">'
-    +'<rect width="40" height="40" rx="8" fill="'+bg+'"/>'
-    +'<ellipse cx="20" cy="24" rx="11" ry="10.5" fill="'+ink+'" opacity=".07"/>'
-    +ears+eyes+mouth+cheeks
+  const bg=AVATAR_BG[s%AVATAR_BG.length];
+  const ink='#3c3a35';
+  return '<svg viewBox="0 0 40 40" aria-hidden="true" focusable="false" '
+    +'style="display:block;width:100%;height:100%;border-radius:50%">'
+    +'<rect width="40" height="40" fill="'+bg+'"/>'
+    +'<circle cx="20" cy="20" r="9.5" fill="none" stroke="'+ink+'" stroke-width="1.6" opacity=".55"/>'
+    +'<circle cx="20" cy="20" r="4.2" fill="'+ink+'" opacity=".82"/>'
+    +'<circle cx="20" cy="20" r="1.5" fill="'+bg+'"/>'
     +'</svg>';
 }
-function initials(name){return avatarSvg(name)}
+/* 统一入口：kind='agent' 用几何标记，否则用人名缩写 */
+/* 用户要求：Agent/EvoHarness 头像直接用 EvoHarness 的 logo，不要字母缩写。
+   --logo-img 已内联为 data URI，直接铺满即可，不发额外请求。 */
+
+/* 从 CSS 变量 --logo-img 取出 data URI，避免在 HTML 里存两份 9KB base64 */
+let _evoLogoCache;
+function evoLogoUri(){
+  if(_evoLogoCache!==undefined)return _evoLogoCache;
+  try{
+    const raw=getComputedStyle(document.documentElement)
+      .getPropertyValue('--logo-img').trim();
+    const match=raw.match(/url\(["']?([^"')]+)["']?\)/);
+    _evoLogoCache=match?match[1]:'';
+  }catch{_evoLogoCache=''}
+  return _evoLogoCache;
+}
+
+function initials(name,kind){
+  /* 直接内联 <img>：background-image 在这个 data URI 上渲染不稳，img 的宽高和 object-fit 行为可预期。 */
+  const src=evoLogoUri();
+  return '<span class="av-logo" aria-hidden="true">'
+    +(src?'<img alt="" src="'+src+'" draggable="false">':'')+'</span>';
+}
 
 
 function tintFor(seed){
@@ -3083,53 +3142,59 @@ function renderAccountSection(){
     };
     return;
   }
-  box.innerHTML='<div class="acc-tabs">'
-    +'<button class="acc-tab on" data-acc="register">注册</button>'
-    +'<button class="acc-tab" data-acc="login">登录</button></div>'
-    +'<div class="acc-form">'
-    +'<input class="input" id="accName" placeholder="用户名" autocomplete="username" spellcheck="false">'
-    +'<input class="input" id="accPass" type="password" placeholder="密码（至少 8 位）" autocomplete="new-password">'
-    +'<div class="acc-err" id="accErr" role="alert"></div>'
-    +'<button class="btn btn-pri" id="accSubmit">注册</button>'
-    +'</div>';
-  let mode='register';
-  box.querySelectorAll('.acc-tab').forEach(t=>t.onclick=()=>{
-    mode=t.dataset.acc;
-    box.querySelectorAll('.acc-tab').forEach(x=>x.classList.toggle('on',x===t));
-    $('#accSubmit').textContent=mode==='register'?'注册':'登录';
-    $('#accPass').autocomplete=mode==='register'?'new-password':'current-password';
-    $('#accErr').textContent='';
-  });
-  const submit=async()=>{
-    const name=$('#accName').value.trim(),pass=$('#accPass').value;
-    const err=$('#accErr');
-    if(!name||!pass){err.textContent='请填写用户名和密码';return}
-    const button=$('#accSubmit');button.disabled=true;err.textContent='';
+  /* 飞书登录：用已配置的飞书机器人 app_id，用户点一下去飞书授权，无需自己建 OAuth 应用 */
+  box.innerHTML='<button class="btn btn-pri acc-feishu" id="accFeishu">用飞书账号登录</button>'
+    +'<div class="acc-err" id="accErr" role="alert"></div>';
+  const button=$('#accFeishu'),err=$('#accErr');
+  button.onclick=async()=>{
+    button.disabled=true;err.textContent='';
     try{
-      const endpoint=mode==='register'
-        ?'/api/account/register'
-        :'/api/account/login';
-      const r=await apiFetch(endpoint,{method:'POST',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({name,password:pass,org_id:orgId()})});
-      const j=await r.json();
-      if(!j.ok){
-        err.textContent={account_exists:'这个名字已被注册，换一个或直接登录',
-          account_not_found:'没有这个账号，先注册',wrong_password:'密码不对',
-          password_too_short:'密码至少 8 位',name_required:'请填写用户名'}[j.reason_code]
-          ||('失败：'+j.reason_code);
+      const r=await fetchJson('/api/auth/feishu/start');
+      if(!r||!r.ok){
+        err.textContent=r&&r.reason_code==='feishu_credentials_missing'
+          ?'服务端还没配置飞书机器人凭据':'暂时无法开始飞书登录';
         return;
       }
-      localStorage.setItem('evo.identity',JSON.stringify({tenant:'local',owner:name}));
-      if(j.data&&j.data.org_id)localStorage.setItem('evo.orgId',j.data.org_id);
-      toast(mode==='register'?'注册成功':'已登录');
-      renderAccountSection();updateRailIdentity();
-      loadHome();
+      err.textContent='正在打开飞书授权页…';
+      const popup=window.open(r.data.authorize_url,'evoFeishuLogin',
+        'width=520,height=680,menubar=no,toolbar=no');
+      if(!popup){err.textContent='浏览器拦截了弹窗，请允许后重试';return}
+      const onMessage=event=>{
+        const payload=event.data||{};
+        if(payload.type!=='evo.feishu.login')return;
+        window.removeEventListener('message',onMessage);
+        if(!payload.ok){err.textContent=payload.message||'登录失败';return}
+        localStorage.setItem('evo.identity',JSON.stringify({
+          tenant:'feishu',owner:payload.open_id,name:payload.name}));
+        toast('已用飞书登录'+(payload.name?('：'+payload.name):''));
+        renderAccountSection();updateRailIdentity();
+        try{closeSettings()}catch{}
+        loadHome();
+      };
+      window.addEventListener('message',onMessage);
+      /* 兜底：弹窗被用户手动关掉时，读它写入的身份 */
+      const timer=setInterval(()=>{
+        if(!popup||popup.closed){
+          clearInterval(timer);
+          window.removeEventListener('message',onMessage);
+          try{
+            const raw=localStorage.getItem('evo.feishu.identity');
+            if(raw){
+              const payload=JSON.parse(raw);
+              localStorage.removeItem('evo.feishu.identity');
+              if(payload&&payload.ok){
+                localStorage.setItem('evo.identity',JSON.stringify({
+                  tenant:'feishu',owner:payload.open_id,name:payload.name}));
+                toast('已用飞书登录');
+                renderAccountSection();updateRailIdentity();loadHome();
+              }
+            }
+          }catch{}
+        }
+      },800);
     }catch(e){err.textContent='网络错误：'+e.message}
     finally{button.disabled=false}
   };
-  $('#accSubmit').onclick=submit;
-  $('#accPass').addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
 }
 
 function openSettings(){
