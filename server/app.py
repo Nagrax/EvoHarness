@@ -12,6 +12,7 @@ import asyncio
 import contextvars
 import ipaddress
 import json
+import secrets
 import os
 import sqlite3
 import time
@@ -1820,6 +1821,115 @@ async def docs_delete(payload: DocWrite):
     except _WorkUnavailable as exc:
         return {"ok": False, "reason_code": exc.code, "data": None}
     return {"ok": True, "data": {"doc_id": payload.doc_id.strip()}}
+
+
+
+class AccountRegister(BaseModel):
+    name: str
+    password: str
+    org_id: str = ""
+
+
+def _accounts_conn():
+    """账号表用原生 sqlite3 访问同一个库：注册/登录不需要 ORM 会话。"""
+    from evoharness.config import resolve_config
+    config = resolve_config()
+    url = getattr(config, "database_url", "") or ""
+    if not url.startswith("sqlite:///"):
+        raise _WorkUnavailable("database_not_configured")
+    path = Path(url.replace("sqlite:///", ""))
+    if not path.is_absolute():
+        path = Path.cwd() / path
+    conn = sqlite3.connect(str(path), timeout=5.0)
+    conn.execute(
+        "create table if not exists local_accounts ("
+        "  name text primary key,"
+        "  password_hash text not null,"
+        "  salt text not null,"
+        "  org_id text not null default '',"
+        "  created_at text not null,"
+        "  last_login_at text not null default ''"
+        ")")
+    conn.commit()
+    return conn
+
+
+def _hash_password(password: str, salt: str) -> str:
+    import hashlib
+    return hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"),
+                               salt.encode("utf-8"), 120_000).hex()
+
+
+@app.post("/api/account/register")
+async def account_register(payload: AccountRegister):
+    """本地注册：用户名 + 密码，存 SQLite（PBKDF2 哈希，不存明文）。"""
+    name = (payload.name or "").strip()
+    password = payload.password or ""
+    if not name:
+        return {"ok": False, "reason_code": "name_required", "data": None}
+    if len(name) > 64:
+        return {"ok": False, "reason_code": "name_too_long", "data": None}
+    if len(password) < 8:
+        return {"ok": False, "reason_code": "password_too_short", "data": None}
+    from datetime import datetime, timezone
+    salt = secrets.token_hex(16)
+    digest = _hash_password(password, salt)
+    now = datetime.now(timezone.utc).isoformat()
+    try:
+        conn = _accounts_conn()
+    except (_WorkUnavailable, sqlite3.Error) as exc:
+        return {"ok": False, "reason_code": getattr(exc, "code", "database_unavailable"),
+                "data": None}
+    try:
+        if conn.execute("select 1 from local_accounts where name = ?", (name,)).fetchone():
+            return {"ok": False, "reason_code": "account_exists", "data": None}
+        conn.execute(
+            "insert into local_accounts (name, password_hash, salt, org_id, created_at)"
+            " values (?, ?, ?, ?, ?)",
+            (name, digest, salt, (payload.org_id or "").strip(), now))
+        conn.commit()
+    except sqlite3.Error:
+        return {"ok": False, "reason_code": "write_failed", "data": None}
+    finally:
+        conn.close()
+    return {"ok": True, "data": {"name": name, "org_id": (payload.org_id or "").strip()}}
+
+
+@app.post("/api/account/login")
+async def account_login(payload: AccountRegister):
+    """本地登录：校验密码，成功后前端把身份写进 localStorage。"""
+    name = (payload.name or "").strip()
+    password = payload.password or ""
+    if not name or not password:
+        return {"ok": False, "reason_code": "name_and_password_required", "data": None}
+    try:
+        conn = _accounts_conn()
+    except (_WorkUnavailable, sqlite3.Error) as exc:
+        return {"ok": False, "reason_code": getattr(exc, "code", "database_unavailable"),
+                "data": None}
+    try:
+        row = conn.execute(
+            "select name, password_hash, salt, org_id from local_accounts where name = ?",
+            (name,)).fetchone()
+        if row is None:
+            return {"ok": False, "reason_code": "account_not_found", "data": None}
+        expected = _hash_password(password, row[2])
+        if not secrets_compare(expected, row[1]):
+            return {"ok": False, "reason_code": "wrong_password", "data": None}
+        from datetime import datetime, timezone
+        conn.execute("update local_accounts set last_login_at = ? where name = ?",
+                     (datetime.now(timezone.utc).isoformat(), name))
+        conn.commit()
+    except sqlite3.Error:
+        return {"ok": False, "reason_code": "read_failed", "data": None}
+    finally:
+        conn.close()
+    return {"ok": True, "data": {"name": row[0], "org_id": row[3] or ""}}
+
+
+def secrets_compare(a: str, b: str) -> bool:
+    import hmac
+    return hmac.compare_digest(a, b)
 
 
 @app.get("/api/connectors")

@@ -170,6 +170,79 @@ def main() -> int:
         finally:
             appmod._FEISHU_DAILY_DB = original_db
 
+        # ── ⑤c0 本地账号：注册/登录（密码 PBKDF2，不落明文） ─────────
+        try:
+            r = client.post("/api/account/register",
+                            json={"name": "contract-user", "password": "contract-pass-2026",
+                                  "org_id": "org-demo"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and (body.get("data") or {}).get("name") == "contract-user")
+            record("account_register_contract", "POST /api/account/register", "happy", ok,
+                   {"status": r.status_code})
+        except Exception as error:  # noqa: BLE001
+            record("account_register_contract", "POST /api/account/register", "happy",
+                   False, {}, str(error))
+        # 密码太短必须拒绝，不得写入弱口令账号
+        try:
+            r = client.post("/api/account/register",
+                            json={"name": "short-pass-user", "password": "123"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "password_too_short")
+            record("account_register_weak_password", "POST /api/account/register",
+                   "negative", ok, {"reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("account_register_weak_password", "POST /api/account/register",
+                   "negative", False, {}, str(error))
+        # 重名必须拒绝
+        try:
+            r = client.post("/api/account/register",
+                            json={"name": "contract-user", "password": "another-pass-2026"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "account_exists")
+            record("account_register_duplicate", "POST /api/account/register",
+                   "negative", ok, {"reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("account_register_duplicate", "POST /api/account/register",
+                   "negative", False, {}, str(error))
+        # 登录：正确口令通过
+        try:
+            r = client.post("/api/account/login",
+                            json={"name": "contract-user", "password": "contract-pass-2026"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is True)
+            record("account_login_contract", "POST /api/account/login", "happy", ok,
+                   {"status": r.status_code})
+        except Exception as error:  # noqa: BLE001
+            record("account_login_contract", "POST /api/account/login", "happy",
+                   False, {}, str(error))
+        # 登录：错误口令必须拒绝（不得提示哪个字段错）
+        try:
+            r = client.post("/api/account/login",
+                            json={"name": "contract-user", "password": "definitely-wrong"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "wrong_password")
+            record("account_login_wrong_password", "POST /api/account/login",
+                   "negative", ok, {"reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("account_login_wrong_password", "POST /api/account/login",
+                   "negative", False, {}, str(error))
+        # 登录：不存在的账号必须拒绝
+        try:
+            r = client.post("/api/account/login",
+                            json={"name": "no-such-account-xyz", "password": "whatever-pass"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "account_not_found")
+            record("account_login_unknown_user", "POST /api/account/login",
+                   "negative", ok, {"reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("account_login_unknown_user", "POST /api/account/login",
+                   "negative", False, {}, str(error))
+
         # ── ⑤c2 连接器目录：只报真实接入状态，未接入必须显式 false ─────
         try:
             r = client.get("/api/connectors", params={"org": "org-demo"})

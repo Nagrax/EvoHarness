@@ -739,6 +739,82 @@ textarea.input{height:auto;padding:8px 10px;line-height:1.5;resize:vertical}
 .app-body{min-width:0;flex:1}
 .app-name{display:flex;align-items:center;gap:8px;font-size:14.5px;font-weight:500;line-height:1.4}
 .app-meta{font-size:12.5px;color:var(--app-muted);margin-top:2px;line-height:1.4}
+
+/* ── 资料库（照 Linger：最近卡片 + 列表行）──────────────────────────── */
+.lib-block{margin:0 0 20px}
+.lib-block-h{font-size:13px;color:var(--app-muted);margin:0 0 10px 2px}
+.lib-recent{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:10px}
+.lib-card{
+  display:flex;flex-direction:column;align-items:flex-start;gap:8px;
+  padding:14px;border-radius:12px;text-align:left;min-width:0;
+  background:var(--app-surface);box-shadow:var(--town-shadow-outline);
+  transition:box-shadow .18s var(--ease-town);
+}
+.lib-card:hover{box-shadow:var(--town-shadow-md)}
+.lib-card-icon{
+  width:34px;height:34px;border-radius:9px;flex:none;display:grid;place-items:center;
+  background:hsl(var(--town-muted));color:var(--app-muted);overflow:hidden;
+}
+.lib-card-icon svg{width:18px;height:18px;display:block}
+.lib-card-title{
+  font-size:13.5px;font-weight:500;color:var(--app-ink);line-height:1.4;
+  display:block;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.lib-card-meta{font-size:12px;color:var(--app-muted)}
+.lib-filter-row{display:flex;align-items:center;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+.lib-list{
+  background:var(--app-surface);border-radius:14px;overflow:hidden;
+  box-shadow:var(--town-shadow-outline);
+}
+.lib-row{
+  display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;text-align:left;
+  border-bottom:1px solid var(--app-border);min-width:0;
+  transition:background .14s var(--ease-town);
+}
+.lib-row:last-child{border-bottom:0}
+.lib-row:hover{background:var(--app-hover)}
+.lib-row .lib-card-icon{width:30px;height:30px;border-radius:8px}
+.lib-row .lib-card-icon svg{width:16px;height:16px}
+.lib-row-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.lib-row-title{
+  font-size:13.5px;font-weight:500;color:var(--app-ink);line-height:1.4;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.lib-row-meta{font-size:12px;color:var(--app-muted)}
+.lib-row .chev{color:var(--app-placeholder);flex:none;display:grid;place-items:center}
+.lib-row .chev svg{width:15px;height:15px;display:block}
+.lib-empty{padding:36px 16px;text-align:center;font-size:13.5px;color:var(--app-muted)}
+.lib-search{display:flex;align-items:center;gap:8px;margin:0 0 16px;flex-wrap:wrap}
+.lib-search .input{flex:1;min-width:180px}
+.lib-claim{
+  padding:12px 14px;border-bottom:1px solid var(--app-border);
+}
+.lib-claim:last-child{border-bottom:0}
+.lib-claim .l1{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--app-muted);margin-bottom:4px}
+.lib-claim .kv{font-size:13.5px;color:var(--app-ink);line-height:1.5}
+.lib-claim .meta{font-size:12px;color:var(--app-muted);margin-top:4px}
+/* 文档编辑器 */
+.doc-editor{display:flex;flex-direction:column;gap:10px;max-width:760px}
+.doc-title{font-size:18px;font-weight:560;padding:8px 10px}
+.doc-body{
+  min-height:340px;resize:vertical;padding:12px;line-height:1.7;font-size:13.5px;
+  font-family:inherit;
+}
+.doc-actions{display:flex;align-items:center;gap:8px}
+
+
+/* 设置弹窗里的身份区 */
+.set-sep{height:1px;background:var(--app-border);margin:6px 0}
+.set-account-head{font-size:12.5px;font-weight:500;color:var(--app-muted);margin:0 0 8px}
+.set-account-row{display:flex;align-items:center;gap:8px;min-height:32px}
+.set-account-row .who{font-size:13.5px;color:var(--app-ink);font-weight:500}
+.acc-tabs{display:flex;gap:4px;margin:0 0 10px}
+.acc-tab{height:30px;padding:0 12px;border-radius:8px;font-size:13px;color:var(--app-muted)}
+.acc-tab.on{background:var(--app-hover);color:var(--app-ink);font-weight:500}
+.acc-form{display:flex;flex-direction:column;gap:8px}
+.acc-form .input{width:100%}
+.acc-err{font-size:12px;color:var(--app-danger);min-height:16px}
+
 .app-group-label{font-size:11.5px;color:var(--app-placeholder);margin:12px 0 8px 2px}
 /* 组织页：按岗位分组的担任者 + 成员表 */
 .og-meta{font-size:12.5px;color:var(--app-muted);margin:0 0 6px;line-height:1.6}
@@ -2856,6 +2932,8 @@ function openIdentity(){
   body.innerHTML='<label>租户 ID<input id="idTenant" placeholder="tenant" spellcheck="false"></label>'
     +'<label>本人 ID（owner）<input id="idOwner" placeholder="open_id 或用户标识" spellcheck="false"></label>'
     +'<div class="set-note">个人视图只看本人工作项；组织视图按空间 ID 查看，审批与发送走独立批准。</div>';
+  renderAccountSection();
+  renderAccountSection();
   const foot=$('#setModal .set-foot');
   foot.style.display='flex';
   foot.innerHTML='<button class="btn btn-ghost" id="idCancel">取消</button><button class="btn btn-pri" id="idSave">保存</button>';
@@ -2886,6 +2964,82 @@ function updateRailIdentity(){
 function loadApiCfg(){
   try{return JSON.parse(localStorage.getItem('evo.api')||'null')}catch{return null}
 }
+
+/* ── 设置里的身份区：本地注册 / 登录 ─────────────────────────────── */
+function currentIdentity(){
+  if(managedWorkspace)return{name:managedWorkspace.subject||managedWorkspace.owner,managed:true};
+  try{
+    const id=JSON.parse(localStorage.getItem('evo.identity')||'null');
+    if(id&&id.owner)return{name:id.owner,managed:false};
+  }catch{}
+  return null;
+}
+function renderAccountSection(){
+  const box=$('#setAccountBody');
+  if(!box)return;
+  const who=currentIdentity();
+  if(who){
+    box.innerHTML='<div class="set-account-row"><span class="who">'
+      +esc(who.name)+'</span><span class="tag ok">已登录</span>'
+      +'<span class="spacer"></span>'
+      +(who.managed?'':'<button class="btn btn-sm btn-ghost" id="accSignOut">退出</button>')
+      +'</div>';
+    const out=$('#accSignOut');
+    if(out)out.onclick=()=>{
+      localStorage.removeItem('evo.identity');
+      toast('已退出');renderAccountSection();updateRailIdentity();
+    };
+    return;
+  }
+  box.innerHTML='<div class="acc-tabs">'
+    +'<button class="acc-tab on" data-acc="register">注册</button>'
+    +'<button class="acc-tab" data-acc="login">登录</button></div>'
+    +'<div class="acc-form">'
+    +'<input class="input" id="accName" placeholder="用户名" autocomplete="username" spellcheck="false">'
+    +'<input class="input" id="accPass" type="password" placeholder="密码（至少 8 位）" autocomplete="new-password">'
+    +'<div class="acc-err" id="accErr" role="alert"></div>'
+    +'<button class="btn btn-pri" id="accSubmit">注册</button>'
+    +'</div>';
+  let mode='register';
+  box.querySelectorAll('.acc-tab').forEach(t=>t.onclick=()=>{
+    mode=t.dataset.acc;
+    box.querySelectorAll('.acc-tab').forEach(x=>x.classList.toggle('on',x===t));
+    $('#accSubmit').textContent=mode==='register'?'注册':'登录';
+    $('#accPass').autocomplete=mode==='register'?'new-password':'current-password';
+    $('#accErr').textContent='';
+  });
+  const submit=async()=>{
+    const name=$('#accName').value.trim(),pass=$('#accPass').value;
+    const err=$('#accErr');
+    if(!name||!pass){err.textContent='请填写用户名和密码';return}
+    const button=$('#accSubmit');button.disabled=true;err.textContent='';
+    try{
+      const endpoint=mode==='register'
+        ?'/api/account/register'
+        :'/api/account/login';
+      const r=await apiFetch(endpoint,{method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({name,password:pass,org_id:orgId()})});
+      const j=await r.json();
+      if(!j.ok){
+        err.textContent={account_exists:'这个名字已被注册，换一个或直接登录',
+          account_not_found:'没有这个账号，先注册',wrong_password:'密码不对',
+          password_too_short:'密码至少 8 位',name_required:'请填写用户名'}[j.reason_code]
+          ||('失败：'+j.reason_code);
+        return;
+      }
+      localStorage.setItem('evo.identity',JSON.stringify({tenant:'local',owner:name}));
+      if(j.data&&j.data.org_id)localStorage.setItem('evo.orgId',j.data.org_id);
+      toast(mode==='register'?'注册成功':'已登录');
+      renderAccountSection();updateRailIdentity();
+      loadHome();
+    }catch(e){err.textContent='网络错误：'+e.message}
+    finally{button.disabled=false}
+  };
+  $('#accSubmit').onclick=submit;
+  $('#accPass').addEventListener('keydown',e=>{if(e.key==='Enter')submit()});
+}
+
 function openSettings(){
   const cfg=loadApiCfg()||{};
   const body=$('#setModal .set-body');
@@ -2894,7 +3048,15 @@ function openSettings(){
     +'<label>API Key<input id="setKey" type="password" placeholder="sk-..." spellcheck="false"></label>'
     +'<label>模型名<input id="setModel" placeholder="DeepSeek-V3.2" spellcheck="false"></label>'
     +'<label>访问令牌（本标签页）<input id="setAccessToken" type="password" autocomplete="off" spellcheck="false"></label>'
-    +'<div class="set-note">公开部署使用 <b>自带 Key</b> 模式：配置只存在浏览器 localStorage，随请求发送给服务端，不写盘。修改后建议<b>新建对话</b>。</div>';
+    +'<div class="set-note">公开部署使用 <b>自带 Key</b> 模式：配置只存在浏览器 localStorage，随请求发送给服务端，不写盘。修改后建议<b>新建对话</b>。</div>'
+    /* ── 身份：本地账号注册 / 登录（此前只有模型配置，用户找不到注册入口）── */
+    +'<div class="set-sep"></div>'
+    +'<div class="set-account" id="setAccount">'
+    +'<div class="set-account-head">工作台身份</div>'
+    +'<div id="setAccountBody"></div>'
+    +'</div>';
+  /* 身份区必须在 body.innerHTML 写入之后渲染，否则拿不到 #setAccountBody */
+  renderAccountSection();
   const foot=$('#setModal .set-foot');
   foot.style.display='flex';
   foot.innerHTML='<button class="btn btn-ghost" id="setClear">清除</button><button class="btn btn-pri" id="setSave">保存</button>';
@@ -2914,7 +3076,8 @@ function openWorkbenchSettings(){
   if(document.body.dataset.publicDemo){location.assign('/workspace/');return}
   openSettings();
 }
-$('#srv').addEventListener('click',()=>{setPanel(false,compactNav.matches);openWorkbenchSettings()});
+const srvBtn=$('#srv');
+if(srvBtn)srvBtn.addEventListener('click',()=>{setPanel(false,compactNav.matches);openWorkbenchSettings()});
 $('#chatModel').addEventListener('click',openWorkbenchSettings);
 $('#setClose').onclick=closeSettings;
 $('#setMask').onclick=closeSettings;
