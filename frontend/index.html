@@ -229,7 +229,7 @@ code{font-family:var(--app-font-mono);font-size:.92em;background:hsl(var(--town-
   overflow:hidden;transition:width .45s var(--ease-town),height .45s var(--ease-town);
 }
 .pinned .pin-portrait svg{width:100%;height:100%;display:block}
-.pinned.on .pin-portrait{width:64px;height:64px;border-radius:8px 0 0 8px}
+.pinned.on .pin-portrait{width:64px;height:64px;border-radius:20%}
 .pinned .pin-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .pinned .pin-name{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:18px}
 .pinned .pin-preview{font-size:12px;color:var(--app-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:16px}
@@ -1049,6 +1049,49 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
 .chat-chip-avatar .av-logo{width:26px;height:26px}
 .rail-avatar{width:26px;height:26px;border-radius:50%;flex:none;overflow:hidden;display:grid;place-items:center}
 .rail-avatar .av-logo{width:26px;height:26px}
+
+/* ── 头像统一规范（照 Linger 的 actor-avatar.tsx）─────────────────────
+   Linger 的 shapeClass 是 rounded-[20%]：人与 Agent 共享同一个圆角方块，
+   圆角是比例而非固定 px，所以 20px 到 144px 的头像看起来是同一族。
+   之前混用 50% 圆形 / 11px / 0px，同一页出现三种形状，这是"丑"的根源。 */
+.av-logo,.avatar,.chat-chip-avatar,.rail-avatar,.msg .avatar{
+  border-radius:20%!important;
+}
+.av-logo{
+  display:grid;place-items:center;width:100%;height:100%;
+  overflow:hidden;background:hsl(var(--town-muted));
+}
+.av-logo img{
+  width:100%;height:100%;object-fit:contain;display:block;
+  border-radius:0;   /* 圆角交给容器，图片本身不裁 */
+}
+/* 头像尺寸只有一个来源：容器给定，图片铺满 */
+.avatar{width:32px;height:32px;flex:none;overflow:hidden}
+.chat-chip-avatar{width:26px;height:26px;flex:none;overflow:hidden}
+.rail-avatar{width:26px;height:26px;flex:none;overflow:hidden}
+/* 置顶卡的大头像 */
+.pinned .pin-portrait{border-radius:20%}
+
+/* 置顶卡的大头像独立圆角：卡片贴边裁切不应改变头像形状 */
+.pinned .pin-portrait,.pinned.on .pin-portrait{border-radius:20%!important}
+
+/* ── 头像：EvoHarness logo 放在浅色底块里（Linger 的 20% 圆角方块）──────
+   logo 本身是深色 App 图标，铺满会成黑块；内缩后像品牌标记，视觉更轻。 */
+.av-logo{
+  display:grid;place-items:center;width:100%;height:100%;
+  overflow:hidden;border-radius:20%;
+  background:hsl(var(--town-muted));
+  padding:12%;
+}
+.av-logo img{
+  width:100%;height:100%;object-fit:contain;display:block;border-radius:14%;
+}
+/* 大尺寸头像（置顶卡 64px、会话 40px）内缩少一点，让细节看得清 */
+.pinned .pin-portrait .av-logo,
+.msg .avatar .av-logo{padding:8%}
+/* 小尺寸（26px）保持较高内缩，避免黑块过重 */
+.chat-chip-avatar .av-logo,
+.rail-avatar .av-logo{padding:14%}
 </style>
 </head>
 <body data-view="chat">
