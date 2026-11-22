@@ -1175,6 +1175,12 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
         <button class="icon-btn" id="panelSearch" aria-label="搜索">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/></svg>
         </button>
+        <button class="icon-btn" id="quickMeeting" aria-label="会议" title="会议">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3Z"/></svg>
+        </button>
+        <button class="icon-btn" id="quickNote" aria-label="随手记" title="随手记">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </button>
         <button class="icon-btn" id="panelAction" aria-label="新建">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
         </button>
@@ -1190,6 +1196,9 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
   <div id="pinnedCard"></div>
         <div class="panel-label-group">
           <span class="panel-label-text" id="sessGroupLabel">消息</span>
+          <button class="icon-btn sm" id="hideList" aria-label="隐藏消息列表" title="隐藏消息列表">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></svg>
+          </button>
           <button class="icon-btn sm" id="newChat" aria-label="新消息" title="新消息">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           </button>
@@ -3378,6 +3387,23 @@ if(_chatSideToggle)_chatSideToggle.onclick=()=>{
   if(rpIsOpen()){rpOpenTabs=[];rpActive=null;rpShow()}
   else rpOpenTab('info');
 };
+
+
+/* 消息页工具条：会议 / 随手记 / 隐藏列表（Linger 的二级栏快捷入口） */
+const _quickMeeting=$('#quickMeeting');
+if(_quickMeeting)_quickMeeting.onclick=()=>rpOpenTab('meeting');
+const _quickNote=$('#quickNote');
+if(_quickNote)_quickNote.onclick=()=>rpOpenTab('notes');
+const _hideList=$('#hideList');
+if(_hideList)_hideList.onclick=()=>{
+  const app=$('#app');
+  const collapsed=!app.classList.contains('side-closed');
+  setChatHistory(!collapsed);
+};
+
+
+const _hideListBtn=$('#hideList');
+if(_hideListBtn)_hideListBtn.onclick=()=>setChatHistory(false);
 
 function updateRailIdentity(){
   const id=workIdentity()||{};
