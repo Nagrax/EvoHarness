@@ -125,9 +125,11 @@ def test_webgl_ambient_is_gone():
 
 def test_controls_still_addressable():
     t = _t()
+    # #srv（模型/账号入口）已由左下角账号菜单取代，见 test_account_menu_replaces_dual_buttons
     for cid in ("nav", "newChat", "sessList", "skRefresh", "skTable", "input",
                 "homeTasks", "homeOrg", "dyBody", "status", "modeRow",
-                "srv", "drawer", "workDrawer", "boardPanel", "mobileDock"):
+                "railAccount", "chatChip", "drawer", "workDrawer",
+                "boardPanel", "mobileDock"):
         assert f'id="{cid}"' in t, f"控件 {cid} 丢失"
 
 
@@ -196,3 +198,17 @@ def test_chat_board_is_flat_and_others_are_cards():
     assert "linger-wordmark" not in t.lower(), "不得携带 Linger 品牌资产"
     assert "© 2026 SIMPLEX" not in t
     assert "package.json" not in t and "node_modules" not in t
+
+
+def test_account_menu_replaces_dual_buttons():
+    """Linger 左下角是一个账号菜单（头像→设置/退出/版本），
+    不是齿轮和身份两个并列按钮。"""
+    t = _t()
+    # 合并后的单一入口
+    assert 'id="railAccount"' in t
+    assert 'id="railAvatar"' in t
+    # 旧的并列按钮不得残留
+    assert 'id="srv"' not in t, "齿轮按钮应已合并进账号菜单"
+    assert 'id="railIdentity"' not in t, "身份按钮应已合并进账号菜单"
+    # 菜单项
+    assert 'data-am="settings"' in t and 'data-am="logout"' in t

@@ -1004,7 +1004,7 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
 }
 </style>
 </head>
-<body data-view="home">
+<body data-view="chat">
 <div class="app" id="app" data-board="work">
   <aside class="rail" id="workspaceNav" aria-label="主导航">
     <div class="rail-top">
@@ -1025,12 +1025,8 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
       </button>
     </nav>
     <div class="rail-foot">
-      <button class="rail-item" id="srv" title="设置" aria-label="设置">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
-      </button>
-      <button class="rail-item" id="railIdentity" title="身份" aria-label="身份">
+      <button class="rail-item" id="railAccount" title="账户" aria-label="账户">
         <span class="rail-avatar" id="railAvatar">·</span>
-        <span class="sr" id="railIdentityText">未设置</span>
       </button>
     </div>
   </aside>
@@ -1198,12 +1194,27 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
 
     <section class="view" id="chatView" aria-label="对话">
       <header class="chat-head">
-        <h1 id="chatTitle">新消息</h1>
-        <button class="icon-btn" id="chatHistory" aria-controls="boardPanel" aria-expanded="true" aria-label="会话列表" title="会话列表">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></svg>
-        </button>
-        <div class="spacer" style="flex:1"></div>
-        <div class="status" id="status"><span class="spinner"></span><span id="statusTxt">空闲</span></div>
+        <div class="ch-left">
+          <button class="icon-btn ch-nav" id="chatNavBtn" aria-label="导航" title="导航">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+        </div>
+        <div class="ch-center">
+          <!-- Linger：头像+名称是一个胶囊，点它开右侧栏 -->
+          <button class="chat-chip" id="chatChip" aria-expanded="false" title="Agent 信息与设置">
+            <span class="chat-chip-avatar" id="chatChipAvatar" aria-hidden="true"></span>
+            <h1 id="chatTitle">EvoHarness</h1>
+          </button>
+        </div>
+        <div class="ch-right">
+          <span class="status" id="status" aria-label="状态"><span class="spinner"></span><span class="sr" id="statusTxt">空闲</span></span>
+          <button class="icon-btn" id="chatHistory" aria-controls="boardPanel" aria-expanded="true" aria-label="隐藏消息列表" title="隐藏消息列表">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></svg>
+          </button>
+          <button class="icon-btn" id="chatSideToggle" aria-label="显示侧栏" title="显示侧栏">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M15 5v14"/></svg>
+          </button>
+        </div>
       </header>
       <div class="chat" id="chat"><div class="chat-in" id="chatIn"></div></div>
       <div class="composer">
@@ -1525,7 +1536,7 @@ document.addEventListener('click',e=>{
 
 /* ═══════════ 视图路由（4 板块 / 10 视图） ═══════════ */
 const VIEWS=['home','apps','chat','approvals','work','org','goals','knowledge','skills','daily'];
-const HASH={home:'',chat:'#/chat',approvals:'#/approvals',work:'#/work',org:'#/org',goals:'#/goals',knowledge:'#/knowledge',skills:'#/skills',eval:'#/eval',daily:'#/daily'};
+const HASH={home:'#/home',chat:'',approvals:'#/approvals',work:'#/work',org:'#/org',goals:'#/goals',knowledge:'#/knowledge',skills:'#/skills',eval:'#/eval',daily:'#/daily'};
 const BOARD_OF={chat:'chat',knowledge:'library',skills:'library',daily:'wiki',org:'wiki',goals:'wiki',apps:'app',
   home:'app',work:'app',approvals:'app',eval:'app'};
 const BOARD_TITLE={chat:'消息',library:'资料库',wiki:'Wiki',app:'连接器'};
@@ -2062,7 +2073,9 @@ function setView(v,keepHash){
     tab.setAttribute('aria-selected',String(Boolean(inGroup&&wants)));
   });
   if(!keepHash&&location.hash!==(HASH[v]||''))history.replaceState(null,'',HASH[v]||location.pathname);
-  if(v==='chat'){renderSessions();setChatHistory(!$('#app').classList.contains('side-closed'))}
+  if(v==='chat'){renderSessions();paintChatChipAvatar();setChatHistory(!$('#app').classList.contains('side-closed'))}
+  /* 子页面标题前插入「← 返回」（Linger 的二级栏返回） */
+  ensureBackButton();
   if(v==='skills'){
     if(!$('#skOrg').value.trim())$('#skOrg').value=workOrg()||orgId();
     skInitialized=true;
@@ -2950,9 +2963,87 @@ function openIdentity(){
   $('#setModal').classList.add('open');$('#setMask').classList.add('open');
   setTimeout(()=>$('#idTenant').focus(),80);
 }
-$('#wkIdBtn').onclick=openIdentity;
-$('#wkIdBtn2').onclick=openIdentity;
-$('#railIdentity').onclick=openIdentity;
+const _wkIdBtn=$('#wkIdBtn');if(_wkIdBtn)_wkIdBtn.onclick=openIdentity;
+const _wkIdBtn2=$('#wkIdBtn2');if(_wkIdBtn2)_wkIdBtn2.onclick=openIdentity;
+const _railIdentity=$('#railIdentity');if(_railIdentity)_railIdentity.onclick=openIdentity;
+
+/* ═══════════ 账户菜单（Linger：头像点开后是 Settings / Log out / 版本号） ═══════════ */
+function initialsText(name){
+  const text=String(name||'').trim();
+  if(!text)return'?';
+  /* Linger：人用最多两个字母的缩写，绝不用单字当头像 */
+  const parts=text.split(/[\s_\-·]+/).filter(Boolean);
+  if(parts.length>=2)return(parts[0][0]+parts[1][0]).toUpperCase();
+  return text.slice(0,2).toUpperCase();
+}
+function paintChatChipAvatar(){
+  const box=$('#chatChipAvatar');
+  if(!box||box.dataset.painted)return;
+  box.innerHTML=initials('EvoHarness');
+  box.dataset.painted='1';
+}
+function openAccountMenu(){
+  const existing=$('#accountMenu');
+  if(existing){existing.remove();return}
+  const id=workIdentity()||{};
+  const who=id.owner||managedWorkspace?.username||'未设置';
+  const menu=document.createElement('div');
+  menu.id='accountMenu';
+  menu.className='account-menu';
+  menu.innerHTML='<div class="am-head"><span class="am-avatar">'+esc(initialsText(who))+'</span>'
+    +'<span class="am-who"><b>'+esc(who)+'</b>'
+    +'<span class="am-sub">'+(id.tenant?esc(id.tenant+' · '+(orgId()||'—')):'未设置工作台身份')+'</span></span></div>'
+    +'<div class="am-sep"></div>'
+    +'<button class="am-item" data-am="settings">设置</button>'
+    +'<button class="am-item" data-am="logout">退出登录</button>'
+    +'<div class="am-sep"></div>'
+    +'<div class="am-ver">EvoHarness '+(window._online?'在线':'离线')+'</div>';
+  document.body.appendChild(menu);
+  const anchor=$('#railAccount');
+  if(anchor){
+    const rect=anchor.getBoundingClientRect();
+    menu.style.left=Math.round(rect.right+10)+'px';
+    menu.style.bottom=Math.max(10,Math.round(window.innerHeight-rect.bottom))+'px';
+  }
+  menu.querySelectorAll('[data-am]').forEach(btn=>btn.onclick=()=>{
+    const key=btn.dataset.am;
+    menu.remove();
+    if(key==='settings')openWorkbenchSettings();
+    if(key==='logout'){localStorage.removeItem('evo.identity');updateRailIdentity();toast('已退出登录')}
+  });
+  setTimeout(()=>{
+    const close=e=>{if(!menu.contains(e.target)){menu.remove();document.removeEventListener('click',close)}};
+    document.addEventListener('click',close);
+  },0);
+}
+const _railAccountBtn=$('#railAccount');
+if(_railAccountBtn)_railAccountBtn.onclick=(event)=>{event.stopPropagation();openAccountMenu()};
+
+/* ═══════════ 子页面返回（Linger 的「← 返回」） ═══════════ */
+const BOARD_HOME_VIEW={app:'apps',wiki:'daily',library:'knowledge',chat:'chat'};
+function currentBoardHome(){return BOARD_HOME_VIEW[$('#app').dataset.board]||'chat'}
+function ensureBackButton(){
+  /* 视图由 body[data-view] 控制显示（CSS display），不是 hidden 属性 */
+  const current=document.body.dataset.view;
+  const view=document.getElementById(current+'View')||document.getElementById('approvalView');
+  if(!view)return;
+  const head=view.querySelector('.vhead');
+  if(!head)return;
+  const name=view.id.replace(/View$/,'');
+  const boardHome=currentBoardHome();
+  const isTop=(name===boardHome)||(name==='home'&&boardHome==='apps');
+  const existing=head.querySelector('.v-back');
+  if(isTop){if(existing)existing.remove();return}
+  if(existing)return;
+  const btn=document.createElement('button');
+  btn.className='btn btn-sm btn-ghost v-back';
+  btn.type='button';
+  btn.setAttribute('aria-label','返回');
+  btn.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg><span>返回</span>';
+  btn.onclick=()=>setView(currentBoardHome());
+  head.insertBefore(btn, head.firstChild);
+}
+
 function updateRailIdentity(){
   const id=workIdentity()||{};
   const owner=id.owner||managedWorkspace?.username||'';
@@ -3085,14 +3176,14 @@ $('#setClose').onclick=closeSettings;
 $('#setMask').onclick=closeSettings;
 function updateSrvModel(){
   if(document.body.dataset.publicDemo){
-    $('#srv').title='只读演示';
+    const _srvA=$('#srv');if(_srvA)_srvA.title='只读演示';
     $('#chatModel').textContent='登录工作区';
     return;
   }
   const cfg=loadApiCfg();
   const model=cfg?.key?(cfg.model||'自定义模型'):(window._serverKeyDefault?window._serverModel:'');
   const label=$('#srv span');if(label)label.textContent='模型';
-  $('#srv').title=model||(window._online?'未配置模型':'离线');
+  const _srvB=$('#srv');if(_srvB)_srvB.title=model||(window._online?'未配置模型':'离线');
   const button=$('#chatModel');
   button.textContent=model||'配置模型';
   button.title=button.textContent;
@@ -3729,8 +3820,6 @@ async function initManagedWorkspace(){
   workScope='org';$('#wkOrg').value=org.id;$('#wkOrg').readOnly=$('#approvalOrg').readOnly=true;
   $('#workspaceAccount').hidden=false;
   $('#taskNew').hidden=false;
-  $('#srv').setAttribute('aria-label','账号与组织');$('#srv').title='账号与组织';
-  $('#srv span').textContent='账号';$('#srvModel').textContent=session.data.username;
   $('#taskNew').onclick=async()=>{
     const draft=$('#taskDraft'),form=$('#taskForm');
     const result=await fetchJson('/api/work/org?org='+encodeURIComponent(org.id));
@@ -3766,13 +3855,15 @@ async function initManagedWorkspace(){
       form.reset();$('#taskDraft').close();loadHome();openWorkDrawer(result.data.id);
     }catch(error){$('#taskDraftError').textContent=error.message}finally{button.disabled=false}
   };
-  setView(VIEWS.find(view=>HASH[view]===location.hash)||'home',true);
+  setView(VIEWS.find(view=>HASH[view]===location.hash)||'chat',true);
   return true;
 }
 (async()=>{
   try{if(await initManagedWorkspace())return}catch(error){$('#homeState').textContent=error.message;return}
   newSession();
-  const initialView=VIEWS.find(view=>HASH[view]===location.hash)||'home';
+  paintChatChipAvatar();
+  /* Linger 启动后进消息，工作台只是连接器板块里的一个页签 */
+  const initialView=VIEWS.find(view=>HASH[view]===location.hash)||'chat';
   setView(initialView,true);
   let j={};
   try{
