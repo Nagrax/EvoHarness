@@ -2003,17 +2003,28 @@ async def connectors_view(org: str = ""):
     # 分组与 Linger 的 Connectors 一致：邮件日历 / 会议 / 办公 / 消息 / 设计 / 多模态。
     # 数字员工真正用得上的只有能读消息、读邮件、读日程、读写文档这几类；
     # Figma/Canva 这类设计工具对"处理工作"没有直接帮助，不列。
+    # 分组与 Linger 的 Connectors 一致（app-groups.ts 的 APP_GROUPS）。
+    # 数字员工日常真正用得上的：读写邮件日历、会议纪要、消息、办公协作；
+    # 设计/多模态工具与"处理工作"无直接关系，暂不列。
     catalog = [
         {"id": "feishu", "name": "飞书", "group": "messaging", "connected": True,
          "note": "群消息读取、回复审批、日报投递"},
-        {"id": "gmail", "name": "Gmail", "group": "mail", "connected": False, "note": ""},
-        {"id": "outlook", "name": "Outlook", "group": "mail", "connected": False, "note": ""},
-        {"id": "google_calendar", "name": "Google Calendar", "group": "mail", "connected": False, "note": ""},
+        {"id": "gmail", "name": "Gmail", "group": "mail-calendar", "connected": False, "note": ""},
+        {"id": "outlook", "name": "Outlook", "group": "mail-calendar", "connected": False, "note": ""},
+        {"id": "google_calendar", "name": "Google Calendar", "group": "mail-calendar",
+         "connected": False, "note": ""},
+        {"id": "outlook_calendar", "name": "Outlook Calendar", "group": "mail-calendar",
+         "connected": False, "note": ""},
+        {"id": "calendly", "name": "Calendly", "group": "mail-calendar", "connected": False, "note": ""},
         {"id": "google_meet", "name": "Google Meet", "group": "meetings", "connected": False, "note": ""},
+        {"id": "granola", "name": "Granola", "group": "meetings", "connected": False, "note": ""},
         {"id": "notion", "name": "Notion", "group": "productivity", "connected": False, "note": ""},
         {"id": "github", "name": "GitHub", "group": "productivity", "connected": False, "note": ""},
         {"id": "linear", "name": "Linear", "group": "productivity", "connected": False, "note": ""},
         {"id": "slack", "name": "Slack", "group": "messaging", "connected": False, "note": ""},
+        {"id": "discord", "name": "Discord", "group": "messaging", "connected": False, "note": ""},
+        {"id": "figma", "name": "Figma", "group": "design-creative", "connected": False, "note": ""},
+        {"id": "canva", "name": "Canva", "group": "design-creative", "connected": False, "note": ""},
     ]
     return {
         "ok": True,
