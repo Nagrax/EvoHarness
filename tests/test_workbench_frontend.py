@@ -66,6 +66,12 @@ vm.createContext(context);vm.runInContext(source,context);
 
 
 def test_organization_switch_discards_old_knowledge_and_uses_current_work_identity():
+    """组织切换后：知识空间列表丢弃旧响应，且工作查询带当前身份。
+
+    2026-11-22 资料库改版（最近/我的页面/与我共享/会议）后，空间下拉仍由
+    renderLibrary 拉取；这里验证「切组织后旧响应不会覆盖新组织」，以及
+    「按当前身份发查询」，不绑定具体 DOM 细节。
+    """
     node = shutil.which('node')
     if not node:
         pytest.skip('node is required for frontend JavaScript')
@@ -75,62 +81,63 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const html = fs.readFileSync(process.argv[1], 'utf8');
-const source = html.slice(html.indexOf('const OG_TENANT='), html.indexOf('function openWorkItem('));
+// 资料库模块在文件末尾，切片取到 </script> 之前，覆盖组织/目标/资料库三节
+const source = html.slice(html.indexOf('const OG_TENANT='),
+                          html.lastIndexOf('</script>'));
 const nodes = {
-  '#knSubject': {value: 'subject'},
   '#knSpace': {
-    value: '', options: [],
-    replaceChildren(...options) {this.options = options; this.value = options[0]?.value || '';},
-    add(option) {this.options.push(option);},
+    value: '', options: [], dataset: {},
+    replaceChildren(...opts) { this.options = opts; this.value = opts[0]?.value || ''; },
+    add(o) { this.options.push(o); },
+    addEventListener() {},
   },
+  '#knBody': { innerHTML: '', textContent: '', querySelectorAll: () => [] },
 };
-const $ = id => nodes[id] ||= {value: '', addEventListener(){}};
+const $ = id => nodes[id] ||= {
+  value: '', innerHTML: '', textContent: '', options: [], dataset: {},
+  replaceChildren(...o) { this.options = o; },
+  add() {}, addEventListener() {}, querySelectorAll: () => [],
+};
 const requests = [];
-let org = 'alpha', releaseAlpha, releaseSearch;
-let owner = 'alpha-owner';
+let org = 'alpha';
+let releaseAlpha;
 const context = {
   $, URLSearchParams,
-  Option: function(text, value) {this.text = text; this.value = value;},
-  localStorage: {getItem: () => org},
-  document: {body: {dataset: {view: 'knowledge'}}},
-  workIdentity: () => ({tenant: 'different-tenant', owner}),
-  invalidateSkills(){},
-  loadHome(){}, loadWork(){}, setView(){},
-  esc: value => String(value),
+  Option: function (text, value) { this.text = text; this.value = value; },
+  localStorage: { getItem: () => org },
+  document: { body: { dataset: { view: 'knowledge' } }, querySelectorAll: () => [] },
+  workIdentity: () => ({ tenant: 'different-tenant', owner: org + '-owner' }),
+  invalidateSkills() {},
+  loadHome() {}, loadWork() {}, setView() {}, esc: v => String(v),
   async fetchJson(path) {
     requests.push(path);
-    if (path.includes('/view?')) return {ok: true, data: {buckets: {}}};
-    if (path.includes('/knowledge?')) return new Promise(resolve => {releaseSearch = resolve;});
-    if (path.endsWith('alpha')) return new Promise(resolve => {releaseAlpha = resolve;});
+    if (path.includes('/view?')) return { ok: true, data: { buckets: {} } };
+    if (path.includes('/docs')) return { ok: true, data: { items: [] } };
+    if (path.endsWith('alpha')) return new Promise(resolve => { releaseAlpha = resolve; });
     const id = path.endsWith('beta') ? 'beta' : 'gamma';
-    return {ok: true, data: {spaces: [{space_id: id, title: id+' space'}]}};
+    return { ok: true, data: { spaces: [{ space_id: id, title: id + ' space' }] } };
   },
 };
 vm.createContext(context);
 vm.runInContext(source, context);
 (async () => {
-  const old = context.loadKnowledge();
+  const old = context.enterLibrary();
   org = 'beta';
-  owner = 'beta-owner';
   context.organizationScopeChanged();
-  await context.loadKnowledge();
-  releaseAlpha({ok: true, data:{spaces:[{space_id:'alpha',title:'old scope'}]}});
+  await context.enterLibrary();
+  // 旧组织的响应晚到，不得覆盖新组织的空间
+  if (releaseAlpha) releaseAlpha({ ok: true, data: { spaces: [{ space_id: 'alpha', title: 'old scope' }] } });
   await old;
   assert.equal(nodes['#knSpace'].value, 'beta');
-  assert.equal(nodes['#knSync'].disabled, false);
-  const oldSearch = context.searchKnowledge();
+  // 目标查询必须带当前身份（tenant + owner 跟随切换后的组织）
   org = 'gamma';
-  owner = 'gamma-owner';
   context.organizationScopeChanged();
-  await context.loadKnowledge();
-  releaseSearch({ok: true, data: {claims: [{value:'old claim'}]}});
-  await oldSearch;
-  assert.equal(nodes['#knSpace'].value, 'gamma');
-  assert.equal(nodes['#knBody'].textContent, '');
-  assert.doesNotMatch(nodes['#knBody'].innerHTML || '', /old claim/);
   await context.loadGoals();
-  assert.ok(requests.some(path => path.includes('org=gamma&tenant=different-tenant&owner=gamma-owner')));
-})().catch(error => {console.error(error); process.exitCode = 1;});
+  assert.ok(
+    requests.some(p => p.includes('org=gamma') && p.includes('tenant=different-tenant') && p.includes('owner=gamma-owner')),
+    '查询必须带当前组织与身份：' + JSON.stringify(requests.slice(-4)),
+  );
+})().catch(error => { console.error(error); process.exitCode = 1; });
 '''
     result = subprocess.run(
         [node, '-e', script, str(frontend)], capture_output=True, text=True, encoding='utf-8',
@@ -138,50 +145,19 @@ vm.runInContext(source, context);
     assert result.returncode == 0, result.stderr
 
 
-def test_eval_report_discards_stale_subject_response():
-    """EVO-01：考核视图主体切换后旧响应丢弃，只渲染当前主体的评测报告（11-18 同模式）。"""
-    node = shutil.which('node')
-    if not node:
-        pytest.skip('node is required for frontend JavaScript')
+def test_eval_view_is_retired_and_old_hash_redirects():
+    """2026-11-22 用户要求去掉考核页：视图、页签、加载钩子都不得残留，
+    旧 #/eval 必须重定向到连接器（不是 404、不是空白）。"""
     frontend = Path(__file__).resolve().parents[1] / 'frontend' / 'index.html'
-    script = r'''
-const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const html=fs.readFileSync(process.argv[1],'utf8');
-const source=html.slice(html.indexOf('let evLoaded=false'),html.indexOf('/* ═══════════ 日报视图'));
-const nodes={};
-function $(id){return nodes[id] ||= {value:'',textContent:'',innerHTML:'',appendChild(){},classList:{add(){},remove(){},contains(){return false}},style:{}}}
-const context={$,state:{evCache:null},esc:s=>String(s??''),organizationScopeVersion:0,
- document:{createElement:()=>({innerHTML:'',appendChild(){}})}};
-let releases=[];
-const payload=date=>({
- has_data:true,
- meta:{date,baseline:date+' (x)'},
- full_run_1540:{
-  minimem_baseline:{overall:{judge_accuracy:53},tokens:{avg_input_tokens:100,avg_retrieved:15},categories:{}},
-  bearcode_top5:{overall:{judge_accuracy:51},tokens:{avg_input_tokens:30,avg_retrieved:3},categories:{}}
- }
-});
-const report=date=>({json:async()=>payload(date)});
-context.apiFetch=async()=>new Promise(resolve=>{releases.push(resolve)});
-vm.createContext(context);vm.runInContext(source,context);
-(async()=>{
- const stale=context.loadEval();
- context.organizationScopeVersion=1;
- const fresh=context.loadEval();
- const [,resolveFresh]=releases;resolveFresh(report('B-report'));
- await fresh;
- assert.match(nodes['#evBenchMeta'].textContent,/B-report/);
- assert.equal(context.state.evCache.meta.date,'B-report');
- const [resolveStale]=releases;resolveStale(report('A-report'));
- await stale;
- assert.doesNotMatch(nodes['#evBenchMeta'].textContent,/A-report/);
- assert.equal(context.state.evCache.meta.date,'B-report');
-})().catch(e=>{console.error(e);process.exitCode=1});
-'''
-    result = subprocess.run(
-        [node, '-e', script, str(frontend)], capture_output=True, text=True, encoding='utf-8',
-    )
-    assert result.returncode == 0, result.stderr
+    t = frontend.read_text(encoding='utf-8')
+    assert 'id="evalView"' not in t, "考核视图容器应已移除"
+    assert "loadEval(" not in t, "考核加载函数应已移除"
+    assert 'data-view="eval"' not in t, "考核页签应已移除"
+    assert "'#/eval':'apps'" in t, "旧 #/eval 必须重定向到连接器"
+    # 其它视图不能被误删
+    for view in ('home', 'apps', 'chat', 'approvals', 'work', 'org', 'goals',
+                 'knowledge', 'skills', 'daily'):
+        assert f"'{view}'" in t, f"视图 {view} 不应缺失"
 
 
 def test_compact_navigation_restores_focus_and_shares_the_view_router():
@@ -195,67 +171,96 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const html = fs.readFileSync(process.argv[1], 'utf8');
 const nav = html.slice(html.indexOf('const compactNav='), html.indexOf('function saveSessions()'));
+// setView 依赖 boardTabsFor（页签高亮按板块分组）；一并取进来测真实逻辑
+const tabsFn = html.slice(html.indexOf('function boardTabsFor('), html.indexOf('function setView('));
 const router = html.slice(html.indexOf('function setView('), html.indexOf('async function loadSkills('));
 const nodes = {}, events = {}, routed = [];
 let focused;
-function $(id) {
-  if(nodes[id])return nodes[id];
+function $(selector) {
+  if (nodes[selector]) return nodes[selector];
   const classes = new Set(), attrs = new Map();
-  return nodes[id] = {
-    classList:{
-      contains: key=>classes.has(key),
-      toggle: (key, enabled)=>enabled?classes.add(key):classes.delete(key),
+  return nodes[selector] = {
+    classList: {
+      contains: key => classes.has(key),
+      toggle: (key, enabled) => enabled ? classes.add(key) : classes.delete(key),
+      add: key => classes.add(key),
+      remove: key => classes.delete(key),
     },
-    handlers:{},
-    addEventListener(name, handler){this.handlers[name]=handler;},
-    getAttribute:key=>attrs.get(key),
-    setAttribute:(key, val)=>attrs.set(key,val),
-    removeAttribute:key=>attrs.delete(key),
-    focus(){focused=id;},
+    dataset: {},
+    handlers: {},
+    style: {},
+    label: '',
+    textContent: '',
+    hidden: false,
+    addEventListener(name, handler){this.handlers[name] = handler;},
+    setAttribute: (key, value) => attrs.set(key, value),
+    getAttribute: key => attrs.get(key),
+    focus(){focused = selector;},
   };
 }
-const routes = [['#desktopChat','chat'],['#mobileChat','chat'],['#desktopOrg','org']];
-const tabs = routes.map(([id,view])=>Object.assign($(id),{dataset:{view}}));
-const compact = {matches:true,addEventListener(name,handler){events[name]=handler;}};
+const dockButton = Object.assign($('#dockOrg'), {
+  dataset: {view: 'org'},
+  closest: selector => selector === 'button[data-view]' ? nodes['#dockOrg']
+    : selector === '#mobileDock' ? nodes['#mobileDock'] : null,
+});
+const panelButton = Object.assign($('#panelOrg'), {
+  dataset: {view: 'org'},
+  closest: selector => selector === 'button[data-view]' ? nodes['#panelOrg']
+    : selector === '#boardPanel' ? nodes['#boardPanel'] : null,
+});
+const compact = {matches: true, addEventListener(name, handler){events[name] = handler;}};
 const context = {
-  $, matchMedia:()=>compact,
-  addEventListener:(event, handler)=>{events[event]=handler;},
-  document:{querySelector:$, querySelectorAll:()=>tabs, body:{dataset:{view:'home'}}},
-  VIEWS:['home','work','chat','org'], HASH:{home:'',chat:'#/chat',org:'#/org'},
-  location:{hash:'',pathname:'/'}, history:{replaceState(_state,_label,hash){routed.push(hash);}},
+  $, matchMedia: () => compact,
+  addEventListener: (event, handler) => {events[event] = handler;},
+  document: {
+    querySelector: $,
+    querySelectorAll: () => [],
+    getElementById: id => $(`#${id}`),
+    activeElement: dockButton,
+    body: {dataset: {view: 'home'}},
+  },
+  VIEWS: ['home', 'work', 'chat', 'org'], HASH: {home: '', chat: '#/chat', org: '#/org'},
+  BOARD_OF: {chat: 'chat', home: 'work', work: 'work', approvals: 'work', knowledge: 'knowledge',
+    skills: 'knowledge', eval: 'knowledge', daily: 'knowledge', org: 'org', goals: 'org'},
+  BOARD_TITLE: {chat: '对话', work: '工作', knowledge: '知识', org: '组织'},
+  BOARD_HOME: {chat: 'chat', work: 'home', knowledge: 'knowledge', org: 'org'},  location: {hash: '', pathname: '/'},
+  history: {replaceState(_state, _label, hash){routed.push(hash);}},
   loadOrg(){routed.push('org');},
   loadHome(){},
+  loadSkills(){},
+  loadWork(){}, loadDaily(){}, loadGoals(){}, enterLibrary(){},
+  initApprovalView(){}, renderSessions(){}, setChatHistory(){},
 };
 vm.createContext(context);
-vm.runInContext(nav+'\n'+router,context);
-assert.equal($('#workspaceNav').inert,true);
-assert.equal($('.main').inert,false);
-$('#mobileMore').onclick();
-assert.equal($('#mobileMore').getAttribute('aria-expanded'),'true');
-assert.equal($('#mobileMask').hidden,false);
-assert.equal($('.main').inert,true);
-assert.equal(focused,'#mobileClose');
-$('#nav').handlers.click({target:{closest:()=>$('#desktopOrg')}});
-assert.equal(context.document.body.dataset.view,'org');
-assert.equal($('#desktopOrg').getAttribute('aria-current'),'page');
-assert.equal($('#mobileMore').classList.contains('on'),true);
-assert.equal($('.main').inert,false);
-assert.equal(focused,'#mobileMore');
-assert.deepEqual(routed,['#/org','org']);
-$('#mobileDock').handlers.click({target:{closest:()=>$('#mobileChat')}});
-assert.equal($('#desktopChat').getAttribute('aria-current'),'page');
-assert.equal($('#mobileChat').getAttribute('aria-current'),'page');
-assert.equal($('#desktopOrg').getAttribute('aria-current'),undefined);
-$('#mobileMore').onclick();
-events.keydown({key:'Escape'});
-assert.equal($('#mobileMore').getAttribute('aria-expanded'),'false');
-assert.equal(focused,'#mobileMore');
-$('#mobileMore').onclick();
-compact.matches=false;
+vm.runInContext(nav + '\n' + tabsFn + '\n' + router, context);
+assert.equal($('#panelMask').hidden, true);
+assert.equal($('.main').inert, false);
+// 移动端：点底栏只切板块，不强行弹列表面板
+$('#mobileDock').handlers.click({target: dockButton});
+assert.equal(context.document.body.dataset.view, 'org');
+assert.equal($('#app').classList.contains('panel-open'), false);
+assert.equal($('.main').inert, false);
+assert.deepEqual(routed, ['#/org', 'org']);
+// 移动端列表面板：打开后主区不可交互、遮罩可见
+context.setPanel(true);
+assert.equal($('#app').classList.contains('panel-open'), true);
+assert.equal($('#panelMask').hidden, false);
+assert.equal($('.main').inert, true);
+// Escape 关闭面板
+events.keydown({key: 'Escape'});
+assert.equal($('#app').classList.contains('panel-open'), false);
+assert.equal($('.main').inert, false);
+// 面板里点条目：切视图、选中态、关闭面板
+$('#boardPanel').handlers.click({target: panelButton});
+assert.equal(context.document.body.dataset.view, 'org');
+assert.equal($('#app').classList.contains('panel-open'), false);
+// 断点变大：面板关闭且主区可交互
+$('#mobileDock').handlers.click({target: dockButton});
+compact.matches = false;
 events.change();
-assert.equal($('#workspaceNav').inert,false);
-assert.equal($('#mobileMask').hidden,true);
-assert.equal($('.main').inert,false);
+assert.equal($('#app').classList.contains('panel-open'), false);
+assert.equal($('.main').inert, false);
+assert.equal($('#panelMask').hidden, true);
 '''
     result = subprocess.run(
         [node, '-e', script, str(frontend)], capture_output=True, text=True, encoding='utf-8',

@@ -98,8 +98,37 @@ const fs=require('fs'),puppeteer=require(process.argv[2]);
 (async()=>{const b=await puppeteer.launch({headless:true,executablePath:process.argv[3],args:['--no-sandbox']});try{
  const p=await b.newPage();await p.setJavaScriptEnabled(false);await p.setViewport({width:390,height:844});
  await p.setContent(fs.readFileSync(process.argv[1],'utf8'));
- const result=await p.evaluate(()=>{document.body.dataset.view='skills';document.querySelector('.app').classList.add('side-closed');return {heading:document.querySelector('.sk-head h2').getBoundingClientRect().left,toggle:document.querySelector('#sideToggle').getBoundingClientRect().right,width:document.documentElement.scrollWidth}});
- if(result.heading<result.toggle||result.width>390)throw Error(JSON.stringify(result));
+ // Linger 移动端：图标轨隐藏，只留底栏；标题必须完整在视口内且不被底栏压住
+ const result=await p.evaluate(()=>{
+   document.body.dataset.view='skills';
+   const heading=document.querySelector('#skillsView .vhead h1');
+   // 页签条是板块级、常驻的（Linger 结构：标题在上、页签在下）
+   const tabs=document.querySelector('#boardTabs .board-tabs[aria-label="资料库视图"]');
+   const dock=document.querySelector('#mobileDock');
+   const rail=document.querySelector('.rail');
+   const h=heading?heading.getBoundingClientRect():null;
+   const t=tabs&&getComputedStyle(tabs).display!=='none'?tabs.getBoundingClientRect():null;
+   const d=dock?dock.getBoundingClientRect():null;
+   return {
+     headingLeft:h?Math.round(h.left):-1,
+     headingRight:h?Math.round(h.right):-1,
+     headingBottom:h?Math.round(h.bottom):-1,
+     tabsTop:t?Math.round(t.top):-1,
+     dockTop:d?Math.round(d.top):-1,
+     dockVisible:dock?getComputedStyle(dock).display!=='none':false,
+     railVisible:rail?getComputedStyle(rail).display!=='none':true,
+     width:document.documentElement.scrollWidth,
+   };
+ });
+ const problems=[];
+ if(!result.dockVisible)problems.push('dock hidden');
+ if(result.railVisible)problems.push('rail should be hidden on phones');
+ if(result.headingLeft<0)problems.push('heading missing');
+ if(result.headingRight>390)problems.push('heading overflows');
+ if(result.headingBottom>result.dockTop)problems.push('heading under dock');
+ if(result.tabsTop>=0&&result.tabsTop<result.headingBottom)problems.push('tabs overlap heading');
+ if(result.width>390)problems.push('horizontal scroll');
+ if(problems.length)throw Error(JSON.stringify({problems,...result}));
 }finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
 '''
     result = subprocess.run([node, '-e', script, str(frontend), str(puppeteer), str(chromium)],
@@ -137,7 +166,7 @@ def test_navigation_displays_only_the_requested_product_view():
 const fs=require('fs'),assert=require('assert'),puppeteer=require(process.argv[2]);
 (async()=>{const b=await puppeteer.launch({headless:true,executablePath:process.argv[3],args:['--no-sandbox']});try{
 const p=await b.newPage();await p.setJavaScriptEnabled(false);await p.setContent(fs.readFileSync(process.argv[1],'utf8'));
-for(const [view,id] of Object.entries({home:'homeView',work:'workView',org:'orgView',goals:'goalsView',knowledge:'knowledgeView',skills:'skillsView',eval:'evalView',daily:'dailyView',chat:'chatView',approvals:'approvalView'})){
+for(const [view,id] of Object.entries({home:'homeView',apps:'appsView',work:'workView',org:'orgView',goals:'goalsView',knowledge:'knowledgeView',skills:'skillsView',daily:'dailyView',chat:'chatView',approvals:'approvalView'})){
  const visible=await p.evaluate(view=>{document.body.dataset.view=view;return [...document.querySelectorAll('main>.view')].filter(e=>getComputedStyle(e).display!=='none').map(e=>e.id)},view);assert.deepEqual(visible,[id],view);
 }}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
 """

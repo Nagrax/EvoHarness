@@ -23,8 +23,11 @@ import eval.frontend_api_map as fam
 
 # 当前明确"后端有、前端无"的端点（不含根路径 /）。
 # 这些入口服务于 CLI / panel / agent，不在工作台首轮承接；新增前端绑定会打破本表。
+# 2026-11-22 用户要求去掉考核页，前端不再引用 /api/eval/report，故它回到未接线集合，
+# 由 CLI 与评测脚本继续使用（不是死按钮）。
 KNOWN_UNWIRED = {
     "/api/eval/skills",
+    "/api/eval/report",
     "/api/skills/tiers",
     "/api/skills/tiers/action",
     # DE-36 搜索命名空间：观测/控制入口由评测与 agent 使用

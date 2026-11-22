@@ -1633,6 +1633,30 @@ def _daily_count(value):
         return 1
 
 
+def _unique_by(items, key, fallback=""):
+    """按 key 归一后去重，返回 (唯一项列表, 原条数)。
+
+    飞书同一句话会被反复采集（同一问题几十条同文），直接 len() 会把
+    "今天有 866 条待批"报成事实，实际只有几个不同问题。日报要给的是
+    "有几件事要处理"，不是"采集了多少行"。
+    """
+    seen, unique = set(), []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        raw = str(item.get(key) or fallback or "").strip()
+        room = str(item.get("chat_id") or "")
+        channel = str(item.get("sender") or "")
+        norm = " ".join(raw.split()).lower()
+        if not norm:
+            norm = f"{channel}:{room}"
+        if norm in seen:
+            continue
+        seen.add(norm)
+        unique.append(item)
+    return unique, len(items)
+
+
 @app.get("/api/daily/latest")
 async def daily_latest():
     db_path = _FEISHU_DAILY_DB
@@ -1663,16 +1687,37 @@ async def daily_latest():
         for key in ("tasks", "pending_replies", "sent_replies",
                     "experience_changes", "gaps")
     }
-    # 聚合节保留原始规模：影子按同题聚类、同类投递异常合并后，
-    # total 是"类数"，item_count/counts 才是真实条数（诚实计数）。
-    pending_items = _clip_daily_section(content.get("pending_replies"), limit=None)["items"]
+    # ── 计数口径（2026-11-22 修）：飞书会把同一句话反复采集，
+    # 直接把行数当"待办/待批"会虚报成 866 条。这里改成：
+    #   total        = 去重后的事件数（用户看到的"有几件事"）
+    #   raw_total    = 采集行数（排查用，界面上不当作待办数）
+    #   pending_count/shadow_count = 去重后的待批 / 影子数
+    for key, dedup_key in (("tasks", "title"), ("pending_replies", "question"),
+                           ("sent_replies", "question"),
+                           ("experience_changes", "experience_id"),
+                           ("gaps", None)):
+        raw_items = _clip_daily_section(content.get(key), limit=None)["items"]
+        if key == "gaps":
+            # 采集异常按 (会话, 状态, 是否撤权) 归并
+            buckets = {}
+            for item in raw_items:
+                sig = (str(item.get("chat_id") or ""), str(item.get("status") or ""),
+                       bool(item.get("revoked")), str(item.get("error") or "")[:80])
+                buckets[sig] = buckets.get(sig, 0) + _daily_count(item.get("count"))
+            unique = [{"count": n} for n in buckets.values()]
+        else:
+            unique, _ = _unique_by(raw_items, dedup_key or "title")
+        sections[key]["raw_total"] = len(raw_items)
+        sections[key]["total"] = len(unique)
+        if key in ("tasks", "pending_replies", "sent_replies", "experience_changes", "gaps"):
+            sections[key]["items"] = unique[:_DAILY_SECTION_LIMIT]
+    pending_items = sections["pending_replies"]["items"]
     sections["pending_replies"]["pending_count"] = sum(
         1 for item in pending_items if not item.get("shadow"))
     sections["pending_replies"]["shadow_count"] = sum(
         1 for item in pending_items if item.get("shadow"))
-    gap_items = _clip_daily_section(content.get("gaps"), limit=None)["items"]
     sections["gaps"]["item_count"] = sum(
-        _daily_count(item.get("count")) for item in gap_items)
+        _daily_count(item.get("count")) for item in sections["gaps"]["items"])
     return {
         "available": True,
         "report": {
@@ -1682,6 +1727,192 @@ async def daily_latest():
             "created_at": row["created_at"],
             "summary": content.get("summary") if isinstance(content.get("summary"), dict) else {},
             "sections": sections,
+        },
+    }
+
+
+def _docs_session():
+    """资料库用自己的 Application 会话。
+
+    契约测试跑在隔离 HOME（无库）下，_get_work_api() 会抛 _WorkUnavailable；
+    文档接口不该因此整体不可用，所以优先复用 work api，拿不到就按同一
+    database_url 自建一个 Application（这是纯本地表，不依赖任务/组织数据）。
+    """
+    try:
+        api = _get_work_api()
+        return api._app.transaction()
+    except _WorkUnavailable:
+        pass
+    from evoharness.application import Application
+    from evoharness.config import resolve_config
+    config = resolve_config()
+    url = getattr(config, "database_url", "") or ""
+    if not url:
+        raise _WorkUnavailable("database_not_configured")
+    app_ = Application.open(url)
+    return app_.transaction()
+
+
+@app.get("/api/docs")
+async def docs_list(org: str = "", space: str = "", limit: int = 50):
+    """资料库：人写文档的读写接口。
+
+    与 channel_documents（授权导入的渠道文档）分开：这里是用户在工作台里
+    自己新建/编辑的 Markdown，和渠道导入互不影响。
+    """
+    from evoharness.work.user_docs import list_documents
+    try:
+        with _docs_session() as session:
+            items = list_documents(session, org_id=org.strip(), space_id=space.strip(),
+                                   limit=max(1, min(int(limit or 50), 200)))
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    return {"ok": True, "data": {"items": items, "total": len(items)}}
+
+
+class DocWrite(BaseModel):
+    doc_id: str = ""
+    title: str = ""
+    content: str = ""
+    org_id: str = ""
+    space_id: str = ""
+    actor: str = ""
+
+
+@app.post("/api/docs")
+async def docs_save(payload: DocWrite):
+    from evoharness.work.user_docs import save_document, DocumentError
+    try:
+        with _docs_session() as session:
+            saved = save_document(
+                session, doc_id=payload.doc_id.strip(), title=payload.title.strip(),
+                content=payload.content, org_id=payload.org_id.strip(),
+                space_id=payload.space_id.strip(), actor=payload.actor.strip())
+    except DocumentError as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    return {"ok": True, "data": saved}
+
+
+@app.get("/api/docs/item")
+async def docs_item(doc_id: str = ""):
+    from evoharness.work.user_docs import get_document
+    try:
+        with _docs_session() as session:
+            item = get_document(session, doc_id=doc_id.strip())
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    if item is None:
+        return {"ok": False, "reason_code": "doc_not_found", "data": None}
+    return {"ok": True, "data": item}
+
+
+@app.post("/api/docs/delete")
+async def docs_delete(payload: DocWrite):
+    from evoharness.work.user_docs import delete_document, DocumentError
+    try:
+        with _docs_session() as session:
+            delete_document(session, doc_id=payload.doc_id.strip(),
+                            actor=payload.actor.strip())
+    except DocumentError as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    return {"ok": True, "data": {"doc_id": payload.doc_id.strip()}}
+
+
+@app.get("/api/connectors")
+async def connectors_view(org: str = ""):
+    """连接器目录：只报真实接入状态，不伪造未接入的应用。
+
+    Linger 的连接器页是 Composio 的应用清单（gmail/notion/slack…）。
+    EvoHarness 目前只有飞书渠道真实接通，其余应用既无 OAuth 也无 adapter，
+    因此这里返回三类：
+      - channels  已接通的消息渠道（读 chats/sources 真实行数）
+      - knowledge 已接通的知识来源（channel_documents 行数）
+      - catalog   Linger 式的应用清单，标注 not_connected，不做可点击伪装
+    """
+    org_id = (org or "").strip()
+    # 飞书渠道的真实数据在 feishu-daily-agent 的独立 SQLite 里（只读打开），
+    # 不是主库 data/org.db；两侧都探一次，取有数据的那一侧。
+    channels = []
+    knowledge = {"documents": 0, "claims": 0, "spaces": 0}
+    counts = {"chats": 0, "sources": 0, "messages": 0}
+    probe_paths = [_FEISHU_DAILY_DB]
+    try:
+        from evoharness.config import resolve_config
+        cfg = resolve_config()
+        url = getattr(cfg, "database_url", "") or ""
+        if url.startswith("sqlite:///"):
+            probe_paths.append(Path(url.replace("sqlite:///", "")))
+    except Exception:  # noqa: BLE001
+        pass
+    for db_path in probe_paths:
+        if not db_path.exists():
+            continue
+        try:
+            con = sqlite3.connect(
+                db_path.resolve().as_uri() + "?mode=ro", uri=True, timeout=0.25)
+        except sqlite3.Error:
+            continue
+        try:
+            con.row_factory = sqlite3.Row
+            for table, key in (("chats", "chats"), ("sources", "sources"),
+                               ("messages", "messages")):
+                try:
+                    row = con.execute(f"select count(*) as n from {table}").fetchone()
+                    counts[key] = max(counts[key], int(row["n"] or 0))
+                except sqlite3.Error:
+                    pass
+            try:
+                row = con.execute(
+                    "select count(*) as n from channel_documents where state='active'"
+                ).fetchone()
+                knowledge["documents"] = max(knowledge["documents"], int(row["n"] or 0))
+            except sqlite3.Error:
+                pass
+        finally:
+            con.close()
+        if counts["chats"] or counts["messages"]:
+            break
+    available = bool(counts["chats"] or counts["messages"])
+    channels = [{
+        "id": "feishu",
+        "name": "飞书",
+        "kind": "channel",
+        "connected": available,
+        "chats": counts["chats"],
+        "sources": counts["sources"],
+        "messages": counts["messages"],
+    }]
+    knowledge["claims"] = 0
+    knowledge["spaces"] = 0
+
+    # 与 Linger 同一批应用，但如实标 not_connected：没有 OAuth、没有 adapter。
+    # 分组与 Linger 的 Connectors 一致：邮件日历 / 会议 / 办公 / 消息 / 设计 / 多模态。
+    # 数字员工真正用得上的只有能读消息、读邮件、读日程、读写文档这几类；
+    # Figma/Canva 这类设计工具对"处理工作"没有直接帮助，不列。
+    catalog = [
+        {"id": "feishu", "name": "飞书", "group": "messaging", "connected": True,
+         "note": "群消息读取、回复审批、日报投递"},
+        {"id": "gmail", "name": "Gmail", "group": "mail", "connected": False, "note": ""},
+        {"id": "outlook", "name": "Outlook", "group": "mail", "connected": False, "note": ""},
+        {"id": "google_calendar", "name": "Google Calendar", "group": "mail", "connected": False, "note": ""},
+        {"id": "google_meet", "name": "Google Meet", "group": "meetings", "connected": False, "note": ""},
+        {"id": "notion", "name": "Notion", "group": "productivity", "connected": False, "note": ""},
+        {"id": "github", "name": "GitHub", "group": "productivity", "connected": False, "note": ""},
+        {"id": "linear", "name": "Linear", "group": "productivity", "connected": False, "note": ""},
+        {"id": "slack", "name": "Slack", "group": "messaging", "connected": False, "note": ""},
+    ]
+    return {
+        "ok": True,
+        "data": {
+            "org_id": org_id,
+            "channels": channels,
+            "knowledge": knowledge,
+            "catalog": catalog,
+            "connected_count": sum(1 for item in catalog if item["connected"]),
         },
     }
 

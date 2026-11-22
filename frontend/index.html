@@ -168,8 +168,9 @@ code{font-family:var(--app-font-mono);font-size:.92em;background:hsl(var(--town-
 .rail-foot{margin-top:auto;display:flex;flex-direction:column;gap:8px;align-items:center;flex:none}
 /* Linger 的品牌位 / 账户位用真实 logo，不用单字（单字当 logo 很难看） */
 .rail-avatar{
-  width:26px;height:26px;border-radius:7px;flex:none;display:block;
-  background-image:var(--logo-img);background-size:cover;background-position:center;
+  width:26px;height:26px;border-radius:50%;flex:none;display:grid;place-items:center;
+  background:hsl(var(--town-muted));color:hsl(var(--town-foreground)/.7);
+  font-size:11px;font-weight:600;text-transform:uppercase;
 }
 
 /* ── 列表栏 ───────────────────────────────────────────────── */
@@ -224,10 +225,10 @@ code{font-family:var(--app-font-mono);font-size:.92em;background:hsl(var(--town-
 .pinned:hover{box-shadow:var(--town-shadow-md)}
 .pinned.on{background:var(--pin-b,#e2c1e2);box-shadow:none;gap:14px;padding:0 12px 0 0}
 .pinned .pin-portrait{
-  width:52px;height:52px;border-radius:10px;flex:none;display:block;
-  background-image:var(--logo-img);background-size:cover;background-position:center;
-  transition:width .45s var(--ease-town),height .45s var(--ease-town),border-radius .45s var(--ease-town);
+  width:52px;height:52px;border-radius:10px;flex:none;display:grid;place-items:center;
+  overflow:hidden;transition:width .45s var(--ease-town),height .45s var(--ease-town);
 }
+.pinned .pin-portrait svg{width:100%;height:100%;display:block}
 .pinned.on .pin-portrait{width:64px;height:64px;border-radius:8px 0 0 8px}
 .pinned .pin-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .pinned .pin-name{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:18px}
@@ -286,8 +287,9 @@ code{font-family:var(--app-font-mono);font-size:.92em;background:hsl(var(--town-
 .row-icon{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none;
   background:hsl(var(--town-muted));color:var(--app-muted)}
 .row-icon svg{width:15px;height:15px}
-/* Agent 头像：用官方 logo，不用单字 */
-.avatar.mark{background:transparent;background-image:var(--logo-img);background-size:cover;background-position:center;border-radius:20%}
+/* Agent 头像用确定性插画（与人类同一套），不再重复品牌 logo */
+.avatar.face{background:none;display:grid;place-items:center;overflow:hidden;border-radius:20%}
+.avatar.face svg{width:100%;height:100%;display:block;border-radius:20%}
 
 /* ── 主区 ─────────────────────────────────────────────────────
    实测 Linger：聊天板块三栏平铺到底（rail / 列表 / 会话各自成列，无浮起卡片）；
@@ -471,9 +473,6 @@ textarea.input{height:auto;padding:8px 10px;line-height:1.5;resize:vertical}
 .chat-head .avatar{width:32px;height:32px;border-radius:10px;font-size:13px}
 .chat-head h1{font-size:16px;font-weight:580;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-head .status{display:flex;align-items:center;gap:6px;margin-left:14px;font-size:12px;color:var(--app-muted);flex:none}
-.chat-with{display:flex;align-items:center;gap:7px;height:34px;padding:0 10px 0 4px;border-radius:999px;background:var(--app-surface);box-shadow:var(--town-shadow-outline);font-size:13px;font-weight:500;flex:none}
-.chat-with .dot{width:6px;height:6px}
-.chat-agent-mark{width:26px;height:26px;border-radius:7px;flex:none;background-image:var(--logo-img);background-size:cover;background-position:center}
 .spinner{width:12px;height:12px;border-radius:50%;border:2px solid hsl(var(--town-border-hover));border-top-color:var(--app-ink);animation:spin .8s linear infinite;display:none}
 .status.busy .spinner{display:block}
 .status.busy{color:var(--app-ink)}
@@ -922,8 +921,7 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
   .hero-card{padding:16px 16px;margin-bottom:16px}
   .hero-card h2{font-size:19px}
   .welcome-card{max-width:100%}
-  .chat-with{display:none}
-}
+  }
 @media (max-width:560px){
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .seg button{padding:0 7px}
@@ -1129,11 +1127,6 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></svg>
         </button>
         <div class="spacer" style="flex:1"></div>
-        <div class="chat-with" id="chatWith">
-          <span class="chat-agent-mark" aria-hidden="true"></span>
-          <span id="chatAgentName">EvoHarness</span>
-          <span class="dot up" aria-hidden="true"></span>
-        </div>
         <div class="status" id="status"><span class="spinner"></span><span id="statusTxt">空闲</span></div>
       </header>
       <div class="chat" id="chat"><div class="chat-in" id="chatIn"></div></div>
@@ -1322,6 +1315,40 @@ function apiFetch(input,init={}){
   });
 }
 
+
+/* ── 工具函数（2026-11-22 从编码破坏中补回）──────────────���────────── */
+/* 统一的 JSON 请求：失败返回 null，不抛异常，调用方自己降级 */
+async function fetchJson(url,init){
+  try{
+    const r=await apiFetch(url,init);
+    if(!r)return null;
+    return await r.json();
+  }catch{return null}
+}
+/* 相对时间：用于会话列表、文档列表 */
+function fmtRel(ts){
+  if(!ts||Number.isNaN(ts))return'';
+  const diff=Date.now()-ts;
+  if(diff<60e3)return'刚刚';
+  if(diff<3600e3)return Math.round(diff/60e3)+' 分钟前';
+  if(diff<86400e3)return Math.round(diff/3600e3)+' 小时前';
+  if(diff<30*86400e3)return Math.round(diff/86400e3)+' 天前';
+  return new Date(ts).toISOString().slice(0,10);
+}
+/* 侧栏小计数：日报异常数 / 技能待修数；元素不存在时安静跳过 */
+function updateNavBadges(){
+  try{
+    const dy=document.querySelector('#pnDaily');
+    if(dy)dy.textContent=(window.__dailyGaps!=null&&window.__dailyGaps!=='')?String(window.__dailyGaps):'';
+    const sk=document.querySelector('#pnSkills');
+    if(sk){
+      const errors=Array.isArray(window.__skillLoadErrors)?window.__skillLoadErrors:[];
+      const n=errors.filter(e=>e&&e.state==='repairable').length;
+      sk.textContent=n?String(n):'';
+    }
+  }catch{/* 计数只是装饰 */}
+}
+
 /* ═════════ icons ═════════ */
 function svg(p){return '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>'}
 const ICONS={
@@ -1480,7 +1507,7 @@ function renderSessions(){
   const current=state.sessions.find(s=>s.id===state.sid)||{title:'EvoHarness'};
   const active=document.body.dataset.view==='chat';
   $('#pinnedCard').innerHTML='<button class="pinned'+(active?' on':'')+'" id="pinnedCurrent" style="--pin-b:'+tintFor('assistant')+'">'
-    +'<span class="pin-portrait"></span>'
+    +'<span class="pin-portrait">'+initials('EvoHarness')+'</span>'
     +'<span class="pin-body"><span class="pin-name">EvoHarness</span>'
     +'<span class="pin-preview">'+esc(latestLine(current)||'你的专属 Agent')+'</span></span></button>';
   $('#pinnedCurrent').onclick=()=>{setView('chat');setPanel(false);$('#input').focus()};
@@ -1540,7 +1567,7 @@ function newSession(){
 function renderWelcome(){
   chatIn.innerHTML='<div class="date-divider">'+esc(new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'}))+'</div>';
   const el=document.createElement('div');el.className='msg ai';
-  el.innerHTML='<span class="avatar mark" aria-hidden="true"></span>'
+  el.innerHTML='<span class="avatar face" aria-hidden="true">'+initials('EvoHarness')+'</span>'
     +'<div class="content"><div class="who"><span>EvoHarness</span></div>'
     +'<div class="welcome-card">'
     +'<div class="welcome-head">希望我先帮你做点什么？</div>'
@@ -1613,7 +1640,7 @@ function addAssistant(done){
   const rs=done
     ?'<span class="rs"><span class="dot"></span><span class="rs-txt">历史记录</span></span>'
     :'<span class="rs"><span class="dot run"></span><span class="rs-txt busy">执行中…</span></span>';
-  el.innerHTML='<span class="avatar mark" aria-hidden="true"></span>'
+  el.innerHTML='<span class="avatar face" aria-hidden="true">'+initials('EvoHarness')+'</span>'
     +'<div class="content"><div class="who"><span>EvoHarness</span><span class="meta">'+rs+'</span></div>'
     +'<div class="acts"></div><div class="md"></div><div class="foot"></div></div>';
   chatIn.appendChild(el);
@@ -1925,7 +1952,7 @@ function setView(v,keepHash){
       action.innerHTML='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>';
       action.title='刷新';action.setAttribute('aria-label','刷新');
       action.onclick=()=>{
-        const loaders={home:loadHome,work:loadWork,approvals:loadApprovalView,knowledge:loadKnowledge,
+        const loaders={home:loadHome,work:loadWork,approvals:loadApprovalView,knowledge:()=>enterLibrary(),
           skills:loadSkills,daily:()=>loadDaily(true),org:loadOrg,goals:loadGoals};
         loaders[document.body.dataset.view]?.();
       };
@@ -1968,7 +1995,7 @@ function setView(v,keepHash){
   if(v==='daily')loadDaily();
   if(v==='org')loadOrg();
   if(v==='goals')loadGoals();
-  if(v==='knowledge'){loadKnowledge();enterLibrary();}
+  if(v==='knowledge')enterLibrary();
   if(v==='home')loadHome();
   if(v==='apps')loadApps();
   if(v==='work')loadWork();
@@ -2316,9 +2343,12 @@ let homeRequestSequence=0;
 async function loadHome(){
   const requestSequence=++homeRequestSequence;
   const state=$('#homeState'),metrics=$('#homeMetrics'),tasks=$('#homeTasks'),orgBox=$('#homeOrg');
+  /* 视图可能尚未挂载或已被替换：缺元素时安静退出，不让整页抛错 */
+  if(!state||!metrics||!tasks||!orgBox)return;
   state.className='dash-state';state.textContent='正在加载…';metrics.innerHTML='';tasks.innerHTML='';orgBox.innerHTML='';
   const scope=$('#homeScope');
   const orgInput=$('#homeScopeOrg');
+  if(!scope||!orgInput)return;
   scope.value=workScope;
   orgInput.value=$('#wkOrg').value||localStorage.getItem('evo.orgId')||'';
   $('#wkOrg').value=orgInput.value;
@@ -3143,7 +3173,7 @@ function organizationScopeChanged(){
   organizationScopeVersion++;
   invalidateSkills();skInitialized=false;
   const readers={home:loadHome,work:loadWork,org:loadOrg,goals:loadGoals,
-    knowledge:loadKnowledge,skills:()=>setView('skills')};
+    knowledge:()=>enterLibrary(),skills:()=>setView('skills')};
   readers[document.body.dataset.view]?.();
 }
 function scopedWorkQuery(org){
@@ -3306,6 +3336,8 @@ async function loadGoals(){
 
 /* ═══════════ 资料库（照 Linger：最近 / 我的页面 / 与我共享 / 会议） ═══════════ */
 let knMode='recent';
+/* 渲染序号：切组织时 +1，旧响应回来发现序号变了就丢弃 */
+let libraryRenderSequence=0;
 let docEditing=null;
 let knDocs=null;
 
@@ -3318,14 +3350,22 @@ async function loadDocsData(force){
 async function renderLibrary(){
   const box=$('#knBody');
   const sel=$('#knSpace');
+  /* 竞态保护：切组织会并发触发渲染，旧请求晚到不得覆盖新组织的空间 */
+  const request=++libraryRenderSequence;
+  const stale=()=>request!==libraryRenderSequence;
   box.innerHTML='<div class="empty">加载中…</div>';
 
   if(!sel.options.length||sel.dataset.org!==orgId()){
-    const orgR=await fetchJson('/api/work/org?org='+encodeURIComponent(orgId()));
+    const org=orgId();
+    const orgR=await fetchJson('/api/work/org?org='+encodeURIComponent(org));
+    if(stale())return;
     const spaces=(orgR&&orgR.ok&&orgR.data&&orgR.data.spaces)||[];
-    sel.replaceChildren(new Option('全部空间',''),...spaces.map(s=>new Option(s.title||s.space_id,s.space_id)));
-    sel.dataset.org=orgId();
+    /* 默认选中第一个空间：新建文档必须有归属，不能停在"全部空间" */
+    sel.replaceChildren(...spaces.map(sp=>new Option(sp.title||sp.space_id,sp.space_id)));
+    if(!spaces.length)sel.replaceChildren(new Option('暂无空间',''));
+    sel.dataset.org=org;
   }
+  if(stale())return;
 
   if(knMode==='search'){renderSearchTab();return}
   if(knMode==='meetings'){box.innerHTML='<div class="lib-empty">会议记录还没有接入。接入后这里会按时间列出每场会议。</div>';return}
@@ -3476,31 +3516,112 @@ $('#knSpace').addEventListener('change',()=>{knDocs=null;renderLibrary()});
 async function enterLibrary(){await renderLibrary()}
 
 
-/* ═══════════ 知识视图 ═══════════ */
-async function loadKnowledge(){
-  const scope=organizationScopeVersion,request=++knowledgeRequest;
-  knowledgeSearch++;
-  const box=$('#knBody'),sel=$('#knSpace'),submit=$('#knSearchBtn'),sync=$('#knSync');
-  const previous=sel.value;
-  sel.replaceChildren(new Option('加载空间…',''));
-  sel.disabled=submit.disabled=sync.disabled=true;
-  box.textContent='';
-  const orgR=await fetchJson('/api/work/org?org='+encodeURIComponent(orgId()));
-  if(scope!==organizationScopeVersion||request!==knowledgeRequest)return;
-  if(!orgR?.ok){
-    sel.replaceChildren(new Option('空间不可用',''));
-    box.textContent='知识空间不可用：'+(orgR?.reason_code||'请重试');
-    return;
+
+async function loadDelegation(task,button,select){
+  const result=await fetchJson('/api/work/org?org='+encodeURIComponent(task.org_id));
+  if(!button.isConnected)return;
+  const members=(result?.data?.memberships||[]).filter(member=>member.principal_kind==='ai_service'&&member.status==='active');
+  select.replaceChildren(new Option(members.length?'选择数字员工':'请先添加数字员工',''));
+  for(const member of members){
+    const profile=(result.data.employees||[]).find(employee=>employee.membership_id===member.membership_id);
+    select.add(new Option(profile?.display_name||member.principal_id,member.principal_id));
   }
-  const spaces=orgR.data?.spaces||[];
-  sel.replaceChildren(...spaces.map(space=>new Option(space.title||space.space_id,space.space_id)));
-  if(spaces.some(space=>space.space_id===previous))sel.value=previous;
-  if(!spaces.length)sel.add(new Option('无可访问空间',''));
-  sel.disabled=submit.disabled=sync.disabled=!spaces.length;
-  const panel=$('#panelSkills');if(panel)panel.textContent=spaces.length?spaces.map(s=>s.title||s.space_id).join(' · '):'暂无空间';
-  if(!box.textContent)box.innerHTML='<div class="empty">输入主题后检索</div>';
+  select.disabled=!members.length;
+  select.onchange=()=>{button.disabled=!select.value};
+  button.onclick=async()=>{
+    button.disabled=true;select.disabled=true;
+    try{
+      const result=await fetchJson('/api/access/delegate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({task_id:task.id,employee:select.value})});
+      if(!result?.ok){toast('派工失败：'+(result?failText(result):'服务不可用'));return}
+      toast('已派工');openWorkDrawer(task.id);loadWork();
+      if(document.body.dataset.view==='home')loadHome();
+    }finally{button.disabled=false;select.disabled=false}
+  };
 }
 
+async function initManagedWorkspace(){
+  if(workspacePrefix!=='/workspace')return false;
+  const response=await apiFetch('/api/access/me');
+  if(response.status===404)return false;
+  if(response.status===401){location.replace('/workspace/access');return true}
+  const session=await response.json();
+  if(!session.ok)throw new Error('工作区暂不可用');
+  const requested=new URLSearchParams(location.search).get('org');
+  const org=session.data.organizations.find(item=>item.id===requested)||session.data.organizations[0];
+  if(!org){location.replace('/workspace/access');return true}
+  managedWorkspace={...session.data,org:org.id};
+  document.body.dataset.workspace=org.id;
+  workScope='org';$('#wkOrg').value=org.id;$('#wkOrg').readOnly=$('#approvalOrg').readOnly=true;
+  $('#workspaceAccount').hidden=false;
+  $('#taskNew').hidden=false;
+  $('#srv').setAttribute('aria-label','账号与组织');$('#srv').title='账号与组织';
+  $('#srv span').textContent='账号';$('#srvModel').textContent=session.data.username;
+  $('#taskNew').onclick=async()=>{
+    const draft=$('#taskDraft'),form=$('#taskForm');
+    const result=await fetchJson('/api/work/org?org='+encodeURIComponent(org.id));
+    if(!result?.ok){toast('组织加载失败');return}
+    form.elements.space.replaceChildren(...result.data.spaces.map(space=>new Option(space.title,space.space_id)));
+    const updateFeishu=()=>{
+      const bound=(org.feishu_spaces||[]).includes(form.elements.space.value);
+      $('#taskFeishuLabel').hidden=!bound;form.elements.feishu.disabled=!bound;
+      if(!bound)form.elements.feishu.value='';
+    };
+    form.elements.space.onchange=updateFeishu;updateFeishu();
+    const reviewers=(result.data.memberships||[]).filter(member=>member.principal_kind==='human'&&member.status==='active'&&member.principal_id!==managedWorkspace.subject);
+    form.elements.reviewer.replaceChildren(new Option('自己验收',''),...reviewers.map(member=>{
+      const profile=(result.data.employees||[]).find(employee=>employee.membership_id===member.membership_id);
+      return new Option(profile?.display_name||member.principal_id,member.principal_id);
+    }));
+    draft.showModal();
+  };
+  $('#taskDraftCancel').onclick=()=>$('#taskDraft').close();
+  $('#taskForm').onsubmit=async event=>{
+    event.preventDefault();const form=event.currentTarget,button=event.submitter;
+    button.disabled=true;$('#taskDraftError').textContent='';
+    try{
+      const values=Object.fromEntries(new FormData(form));
+      if(!values.feishu&&!values.goal.trim()){$('#taskDraftError').textContent='请填写任务目标。';return}
+      const result=values.feishu?.trim()?await fetchJson('/api/access/feishu/task',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({org_id:org.id,space_id:values.space,
+          message_id:values.feishu.trim(),title:values.title,criteria:values.criteria,reviewer:values.reviewer})
+      }):await opCall('create_work_item',{tenant:managedWorkspace.tenant,owner:managedWorkspace.subject,
+        title:values.title,goal:values.goal,action:'answer',workflow_kind:'delegated_delivery',org_id:org.id,space_id:values.space,
+        assignee_id:values.reviewer,acceptance:[{kind:'qa',criteria:values.criteria,required_artifacts:['answer','evidence']}]});
+      if(!result?.ok){$('#taskDraftError').textContent=result?failText(result):'请求未完成，请重试。';return}
+      form.reset();$('#taskDraft').close();loadHome();openWorkDrawer(result.data.id);
+    }catch(error){$('#taskDraftError').textContent=error.message}finally{button.disabled=false}
+  };
+  setView(VIEWS.find(view=>HASH[view]===location.hash)||'home',true);
+  return true;
+}
+(async()=>{
+  try{if(await initManagedWorkspace())return}catch(error){$('#homeState').textContent=error.message;return}
+  newSession();
+  const initialView=VIEWS.find(view=>HASH[view]===location.hash)||'home';
+  setView(initialView,true);
+  let j={};
+  try{
+    const r=await apiFetch('/api/health');j=await r.json();
+    window._serverModel=j.model;
+    window._serverKeyDefault=!!j.server_key_default;
+    if(j.public_demo){
+      document.body.dataset.publicDemo='true';
+      const demoEntry=$('#publicDemoEntry');if(demoEntry)demoEntry.hidden=false;
+      workScope='org';
+      $('#wkOrg').value='org-demo';
+      $('#wkOrg').readOnly=$('#homeScopeOrg').readOnly=true;
+      const heroTitle=document.querySelector('#hero h1');if(heroTitle)heroTitle.textContent='对话预览';
+      setView(document.body.dataset.view,true);
+    }
+    window._online=true;
+    if(j.server_key_default){const srv=$('#srv');if(srv)srv.classList.add('up');}
+  }catch{window._serverModel='离线';window._online=false}
+  const idot=$('#idDot');
+  if(idot)idot.className='dot '+(window._online?'up':'down');
+  const idState=$('#idState');
+  if(idState)idState.textContent=window._online?'在线':'离线';
+  updateSrvModel();
+})();
 </script>
 </body>
 </html>

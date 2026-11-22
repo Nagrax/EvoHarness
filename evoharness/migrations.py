@@ -28,6 +28,7 @@ import evoharness.knowledge.models  # noqa: F401
 import evoharness.knowledge.skill_scope_events  # noqa: F401  # DE-06 撤权事件
 import evoharness.channels.documents  # noqa: F401
 import evoharness.channels.meeting_notes  # noqa: F401
+import evoharness.work.user_docs  # noqa: F401  # 资料库：人写文档表
 
 SCHEMA_VERSION = 16
 logger = logging.getLogger(__name__)

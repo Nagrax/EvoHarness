@@ -170,6 +170,124 @@ def main() -> int:
         finally:
             appmod._FEISHU_DAILY_DB = original_db
 
+        # ── ⑤c2 连接器目录：只报真实接入状态，未接入必须显式 false ─────
+        try:
+            r = client.get("/api/connectors", params={"org": "org-demo"})
+            body = r.json() if r.status_code == 200 else {}
+            data = body.get("data") or {}
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and isinstance(data.get("channels"), list)
+                  and isinstance(data.get("catalog"), list)
+                  and all(isinstance(a.get("connected"), bool) for a in data["catalog"]))
+            record("connectors_contract", "GET /api/connectors", "happy", ok,
+                   {"status": r.status_code, "connected": data.get("connected_count")})
+        except Exception as error:  # noqa: BLE001
+            record("connectors_contract", "GET /api/connectors", "happy", False, {}, str(error))
+        # 未接入应用必须显式 connected=false，不得凭 catalog 存在就当已接入
+        try:
+            r = client.get("/api/connectors", params={"org": ""})
+            body = r.json() if r.status_code == 200 else {}
+            data = body.get("data") or {}
+            catalog = data.get("catalog") or []
+            only_feishu = [a for a in catalog if a.get("connected") is True]
+            ok = (r.status_code == 200
+                  and all(a.get("id") == "feishu" for a in only_feishu))
+            record("connectors_only_real_connected", "GET /api/connectors", "negative", ok,
+                   {"connected_ids": [a.get("id") for a in only_feishu]})
+        except Exception as error:  # noqa: BLE001
+            record("connectors_only_real_connected", "GET /api/connectors", "negative",
+                   False, {}, str(error))
+
+        # ── ⑤c3 资料库文档 CRUD：列表/保存/读取/删除都返回可读信封 ─────
+        try:
+            r = client.get("/api/docs", params={"org": "org-demo"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and isinstance((body.get("data") or {}).get("items"), list))
+            record("docs_list_contract", "GET /api/docs", "happy", ok,
+                   {"status": r.status_code})
+        except Exception as error:  # noqa: BLE001
+            record("docs_list_contract", "GET /api/docs", "happy", False, {}, str(error))
+        # 越界/非法 limit 必须被夹到合法范围，不得 5xx 也不得无限取
+        try:
+            r = client.get("/api/docs", params={"org": "org-demo", "limit": "99999"})
+            body = r.json() if r.status_code == 200 else {}
+            items = (body.get("data") or {}).get("items")
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and isinstance(items, list) and len(items) <= 200)
+            record("docs_list_limit_clamped", "GET /api/docs", "negative", ok,
+                   {"status": r.status_code, "count": len(items) if isinstance(items, list) else None})
+        except Exception as error:  # noqa: BLE001
+            record("docs_list_limit_clamped", "GET /api/docs", "negative", False, {}, str(error))
+        try:
+            r = client.post("/api/docs", json={
+                "title": "契约用例", "content": "# 标题\n正文", "org_id": "org-demo",
+                "space_id": "contract", "actor": "contract-test",
+            })
+            body = r.json() if r.status_code == 200 else {}
+            data = body.get("data") or {}
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and bool(data.get("doc_id")) and isinstance(data.get("revision"), int))
+            record("docs_save_contract", "POST /api/docs", "happy", ok,
+                   {"status": r.status_code, "action": data.get("action")})
+            saved_id = data.get("doc_id") if ok else ""
+        except Exception as error:  # noqa: BLE001
+            record("docs_save_contract", "POST /api/docs", "happy", False, {}, str(error))
+            saved_id = ""
+        try:
+            r = client.get("/api/docs/item", params={"doc_id": saved_id or "no-such-doc"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = r.status_code == 200 and isinstance(body.get("ok"), bool)
+            record("docs_item_contract", "GET /api/docs/item", "happy", ok,
+                   {"status": r.status_code})
+        except Exception as error:  # noqa: BLE001
+            record("docs_item_contract", "GET /api/docs/item", "happy", False, {}, str(error))
+        # 不存在的文档必须给出可读失败信封，不得 5xx、不得返回别的文档
+        try:
+            r = client.get("/api/docs/item", params={"doc_id": "no-such-doc-id"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "doc_not_found")
+            record("docs_item_missing_contract", "GET /api/docs/item", "negative", ok,
+                   {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_item_missing_contract", "GET /api/docs/item", "negative",
+                   False, {}, str(error))
+        try:
+            r = client.post("/api/docs/delete", json={"doc_id": saved_id or "no-such-doc",
+                                                      "actor": "contract-test"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = r.status_code == 200 and isinstance(body.get("ok"), bool)
+            record("docs_delete_contract", "POST /api/docs/delete", "happy", ok,
+                   {"status": r.status_code})
+        except Exception as error:  # noqa: BLE001
+            record("docs_delete_contract", "POST /api/docs/delete", "happy", False, {}, str(error))
+        # 删除不存在的文档必须可读失败
+        try:
+            r = client.post("/api/docs/delete", json={"doc_id": "no-such-doc-id",
+                                                      "actor": "contract-test"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "doc_not_found")
+            record("docs_delete_missing_contract", "POST /api/docs/delete", "negative", ok,
+                   {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_delete_missing_contract", "POST /api/docs/delete", "negative",
+                   False, {}, str(error))
+        # 保存空标题/空正文不得产生空文档
+        try:
+            r = client.post("/api/docs", json={"title": "", "content": "",
+                                               "org_id": "org-demo", "actor": "contract-test"})
+            body = r.json() if r.status_code == 200 else {}
+            data = body.get("data") or {}
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and bool(data.get("title")))
+            record("docs_save_empty_title_defaults", "POST /api/docs", "negative", ok,
+                   {"title": data.get("title")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_save_empty_title_defaults", "POST /api/docs", "negative",
+                   False, {}, str(error))
+
         # ── ⑤d /api/work/* 组织契约：无库时也必须是可读信封（不 5xx）──
         work_gets = [
             ("work_skills_envelope", "/api/work/skills", {}),
