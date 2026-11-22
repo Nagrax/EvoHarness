@@ -1368,6 +1368,64 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
 .rp-url-a{font-size:12.5px;color:hsl(var(--town-primary));word-break:break-all;text-decoration:none}
 .rp-url-a:hover{text-decoration:underline}
 
+/* ── 连接器页（Linger connected-apps-page.tsx）────────────────────────
+   顶部一行：分类 tabs + Connected only；无筛选时按分组分节，有筛选时平铺；
+   Web Search 是独立分节；卡片 40px logo + 名称 + 一行摘要 + Connect。 */
+.conn-toolbar{display:flex;align-items:center;gap:12px;margin:0 0 14px;flex-wrap:wrap}
+.conn-tabs{display:flex;align-items:center;gap:2px;overflow-x:auto;min-width:0;flex:1;
+  scrollbar-width:none}
+.conn-tabs::-webkit-scrollbar{display:none}
+.conn-tab{height:30px;padding:0 10px;border-radius:8px;font-size:13px;
+  color:var(--app-muted);white-space:nowrap;flex:none;
+  transition:background var(--dur) var(--ease-town),color var(--dur) var(--ease-town)}
+.conn-tab:hover{background:var(--app-hover);color:var(--app-ink)}
+.conn-tab.on{background:var(--app-hover);color:var(--app-ink);font-weight:550}
+.conn-only{flex:none}
+.conn-only.on{background:hsl(var(--town-primary));color:hsl(var(--town-primary-foreground))}
+
+.conn-group{margin:0 0 22px}
+.conn-group-h{font-size:13px;font-weight:550;color:var(--app-muted);margin:0 0 8px;
+  letter-spacing:.01em}
+/* 卡片网格：两列起，宽屏三列（Linger APP_GRID_CLASS 的观感） */
+.conn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:8px}
+.conn-card{display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:11px;
+  background:var(--app-surface);box-shadow:var(--town-shadow-outline);
+  transition:background var(--dur) var(--ease-town)}
+.conn-card:hover{background:var(--app-hover)}
+.conn-card.on{background:hsl(var(--town-primary)/.035)}
+.conn-card-main{display:flex;align-items:center;gap:10px;min-width:0;flex:1;text-align:left}
+/* 40px logo 块：与 Linger 的 size-10 圆角块一致 */
+.conn-logo{width:34px;height:34px;border-radius:9px;flex:none;display:grid;place-items:center;
+  background:var(--app-surface);box-shadow:var(--town-shadow-outline);overflow:hidden}
+.conn-logo svg{width:20px;height:20px;display:block}
+.conn-logo-fb{font-size:11.5px;font-weight:600;color:var(--app-muted);
+  background:hsl(var(--town-muted));width:100%;height:100%;display:grid;place-items:center;
+  text-transform:uppercase;letter-spacing:.02em}
+.conn-body{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.conn-name{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:550;
+  color:var(--app-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 已接入的小绿点（Linger size-1.5 rounded-full bg-status-success） */
+.conn-dot{width:6px;height:6px;border-radius:50%;flex:none;
+  background:hsl(150 45% 42%)}
+.conn-meta{font-size:11.5px;color:var(--app-muted);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.conn-connect{flex:none}
+.conn-websearch{margin-top:26px}
+
+/* Composio 引导条 */
+.composio-guide{margin:0 0 14px}
+.composio-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+
+/* 应用管理对话框（Linger app-manage-dialog.tsx） */
+.conn-dialog-mask{position:fixed;inset:0;z-index:80;display:grid;place-items:center;
+  background:hsl(var(--town-foreground)/.28);padding:20px}
+.conn-dialog{width:min(440px,94vw);max-height:84vh;overflow:auto;border-radius:14px;
+  background:var(--app-surface);box-shadow:var(--town-shadow-md);padding:16px 18px}
+.conn-dialog-head{display:flex;align-items:center;gap:10px;padding-bottom:12px;
+  margin-bottom:14px;border-bottom:1px solid var(--app-border);font-size:14px;
+  font-weight:600;color:var(--app-ink)}
+.conn-dialog-body{display:flex;flex-direction:column;gap:2px}
+
 /* 账号区：本地登录/注册 + 飞书登录 */
 .acc-form{display:flex;flex-direction:column;gap:6px}
 .acc-row{display:flex;gap:6px}
@@ -5015,6 +5073,52 @@ const APP_LOGO={
   canva: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="currentColor" d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12s12-5.373 12-12S18.627 0 12 0M6.962 7.68c.754 0 1.337.549 1.405 1.2c.069.583-.171 1.097-.822 1.406c-.343.171-.48.172-.549.069c-.034-.069 0-.137.069-.206c.617-.514.617-.926.548-1.508c-.034-.378-.308-.618-.583-.618c-1.2 0-2.914 2.674-2.674 4.629c.103.754.549 1.646 1.509 1.646c.308 0 .65-.103.96-.24c.5-.264.799-.47 1.097-.8c-.073-.885.704-2.046 1.851-2.046c.515 0 .926.205.96.583c.068.514-.377.582-.514.582s-.378-.034-.378-.17c-.034-.138.309-.07.275-.378c-.035-.206-.24-.274-.446-.274c-.72 0-1.131.994-1.029 1.611c.035.275.172.549.447.549c.205 0 .514-.31.617-.755c.068-.308.343-.514.583-.514c.102 0 .17.034.205.171v.138c-.034.137-.137.548-.102.651c0 .069.034.171.17.171c.092 0 .436-.18.777-.459c.117-.59.253-1.298.253-1.357c.034-.24.137-.48.617-.48c.103 0 .171.034.205.171v.138l-.136.617c.445-.583 1.097-.994 1.508-.994c.172 0 .309.102.309.274c0 .103 0 .274-.069.446c-.137.377-.309.96-.412 1.474c0 .137.035.274.207.274s.685-.206 1.096-.754l.007-.004c-.002-.068-.007-.134-.007-.202c0-.411.035-.754.104-.994c.068-.274.411-.514.617-.514c.103 0 .205.069.205.171c0 .035 0 .103-.034.137c-.137.446-.24.857-.24 1.269c0 .24.034.582.102.788c0 .034.035.069.07.069c.068 0 .548-.445.89-1.028c-.308-.206-.48-.549-.48-.96c0-.72.446-1.097.858-1.097c.343 0 .617.24.617.72c0 .308-.103.65-.274.96h.102a.77.77 0 0 0 .584-.24a.3.3 0 0 1 .134-.117c.335-.425.83-.74 1.41-.74c.48 0 .924.205.959.582c.068.515-.378.618-.515.618l-.002-.002c-.138 0-.377-.035-.377-.172s.309-.068.274-.376c-.034-.206-.24-.275-.446-.275c-.686 0-1.13.891-1.028 1.611c.034.275.171.583.445.583c.206 0 .515-.308.652-.754c.068-.274.343-.514.583-.514c.103 0 .17.034.205.171c0 .069 0 .206-.137.652c-.17.308-.171.48-.137.617c.034.274.171.48.309.583c.034.034.068.102.068.102c0 .069-.034.138-.137.138c-.034 0-.068 0-.103-.035c-.514-.205-.72-.548-.789-.891c-.205.24-.445.377-.72.377c-.445 0-.89-.411-.96-.926a1.6 1.6 0 0 1 .075-.649c-.203.13-.422.203-.623.203h-.17c-.447.652-.927 1.098-1.27 1.303a.9.9 0 0 1-.377.104c-.068 0-.171-.035-.205-.104c-.095-.152-.156-.392-.193-.667c-.481.527-1.145.805-1.453.805c-.343 0-.548-.206-.582-.55v-.376c.102-.754.377-1.2.377-1.337a.074.074 0 0 0-.069-.07c-.24 0-1.028.824-1.166 1.373l-.103.445c-.068.309-.377.515-.582.515c-.103 0-.172-.035-.206-.172v-.137l.046-.233c-.435.31-.87.508-1.075.508c-.308 0-.48-.172-.514-.412c-.206.274-.445.412-.754.412c-.352 0-.696-.24-.862-.593c-.244.275-.523.553-.852.764c-.48.309-1.028.549-1.68.549c-.582 0-1.097-.309-1.371-.583c-.412-.377-.651-.96-.686-1.509c-.205-1.68.823-3.84 2.4-4.8c.378-.205.755-.343 1.132-.343m9.77 3.291c-.104 0-.172.172-.172.343c0 .274.137.583.309.755a1.7 1.7 0 0 0 .102-.583c0-.343-.137-.515-.24-.515z"/></svg>',
 };
 let appsLoaded=false;
+/* 分类筛选与 Connected only 的状态（Linger connected-apps-page.tsx L166-186） */
+let appsFilter='all';
+let appsConnectedOnly=false;
+
+/* 每张卡的一句话摘要（Linger app-groups.ts L63-86 的 APP_SUMMARIES）。
+   语言与 Linger 一致：说这个应用里有什么，不写营销话术。 */
+const APP_SUMMARY={
+  feishu:'群消息与会议',
+  gmail:'邮件',
+  outlook:'邮件',
+  google_calendar:'日历与日程',
+  outlook_calendar:'日历与日程',
+  calendly:'预约链接与日程',
+  google_meet:'视频会议记录',
+  granola:'会议纪要',
+  notion:'页面与数据库',
+  github:'仓库与活动',
+  linear:'任务与项目',
+  slack:'工作区与频道',
+  discord:'服务器与频道',
+  figma:'设计文件',
+  canva:'设计与演示',
+};
+
+/* Composio 托管授权：用户明确说「没有 COMPOSIO_API_KEY，你辅助我，应该有管线」。
+   这里给出真实的注册引导，并把 key 存在 localStorage（仅本机，不发往别处）。 */
+function composioKey(){
+  try{return localStorage.getItem('evo.composioKey')||''}catch{return ''}
+}
+function composioGuideHtml(){
+  const has=Boolean(composioKey());
+  return '<div class="rp-callout composio-guide">'
+    +'<b>'+(has?'Composio 已配置':'接入应用需要一次 Composio 配置')+'</b>'
+    +'<span>Composio 托管各应用的 OAuth：配一次 API Key，之后每个应用点一下就能授权，'
+    +'不需要自己注册 OAuth 应用。</span>'
+    +(has?'<span class="rp-muted">已保存 Key（仅存本机 localStorage）。</span>'
+         :'<span class="rp-muted">还没有 Key。点下面按钮去 Composio 注册，然后粘贴 Key。</span>')
+    +'<div class="composio-row">'
+    +'<a class="btn btn-sm" href="https://app.composio.dev/developers" target="_blank" rel="noopener noreferrer">去 Composio 注册</a>'
+    +'<input class="rp-input" id="composioKeyInput" placeholder="COMPOSIO_API_KEY" '
+    +'aria-label="Composio API Key" style="max-width:260px">'
+    +'<button class="btn btn-pri btn-sm" id="composioKeySave">'+(has?'更新':'保存')+'</button>'
+    +(has?'<button class="btn btn-sm" id="composioKeyClear">清除</button>':'')
+    +'</div></div>';
+}
+
 async function loadApps(force){
   if(appsLoaded&&!force)return;
   const box=$('#appsBody');
@@ -5026,43 +5130,135 @@ async function loadApps(force){
   const data=d.data||{};
   const channels=data.channels||[];
   const catalog=data.catalog||[];
-  const connected=data.connected_count||0;
-  $('#appsSub').textContent=connected+' / '+catalog.length+' 已接入';
+  /* 管理对话框要按 id 查应用（名称、摘要、已接入状态） */
+  window.__connCatalog=catalog;
+  window.__connChannels=channels;
+  const connectedChannels=channels.filter(c=>c.connected).length;
+  $('#appsSub').textContent=connectedChannels+' / '+catalog.length+' 已接入';
 
-  /* 已接入渠道：显示真实群数、授权数、消息数 */
-  let html='<section class="sec"><div class="sec-h"><h3>已接入</h3><span class="n">'+channels.filter(c=>c.connected).length+'</span></div>';
-  const live=channels.filter(c=>c.connected);
-  if(live.length){
-    html+='<div class="app-grid">'+live.map(c=>'<article class="app-card on">'
-      +'<span class="app-logo" aria-hidden="true">'+(APP_LOGO[c.id]||'<b class="app-logo-fallback">'+esc(String(c.name||'?').slice(0,1))+'</b>')+'</span>'
-      +'<div class="app-body"><div class="app-name">'+esc(c.name)
-      +'<span class="tag ok">已接入</span></div>'
-      +'<div class="app-meta">'+c.chats+' 个群 · '+c.sources+' 条授权 · '+c.messages+' 条消息</div>'
-      +'</div></article>').join('')+'</div>';
+  /* 分类 tabs：All + 各分组（Linger UnderlineTabs） */
+  const groups=APP_GROUPS.map(([id,label])=>({id,label}));
+  const tabsHtml='<div class="conn-toolbar">'
+    +'<div class="conn-tabs" id="connTabs" role="tablist" aria-label="连接器分类">'
+    +[{id:'all',label:'全部'}].concat(groups).map(g=>
+      '<button class="conn-tab'+(appsFilter===g.id?' on':'')+'" role="tab" '
+      +'aria-selected="'+(appsFilter===g.id)+'" data-conn-filter="'+esc(g.id)+'">'
+      +esc(g.label)+'</button>').join('')
+    +'</div>'
+    +'<button class="btn btn-sm conn-only'+(appsConnectedOnly?' on':'')+'" id="connConnectedOnly" '
+    +'aria-pressed="'+appsConnectedOnly+'">只看已接入</button></div>';
+
+  /* 按筛选过滤 */
+  const visible=catalog.filter(a=>appsFilter==='all'||a.group===appsFilter);
+  const shown=appsConnectedOnly?visible.filter(a=>a.connected):visible;
+
+  let html=composioGuideHtml()+tabsHtml;
+
+  /* 应用卡片网格：有筛选平铺，无筛选按分组分节（Linger 两种形态） */
+  const cardOf=a=>{
+    const live=channels.find(c=>c.id===a.id);
+    const summary=APP_SUMMARY[a.id]||a.note||'';
+    const meta=a.connected?('已接入'+(live&&live.chats?(' · '+live.chats+' 个群'):'')):summary;
+    return '<article class="conn-card'+(a.connected?' on':'')+'">'
+      +'<button class="conn-card-main" data-conn-app="'+esc(a.id)+'">'
+      +'<span class="conn-logo">'+(APP_LOGO[a.id]
+        ||('<b class="conn-logo-fb">'+esc(String(a.name||'?').slice(0,2))+'</b>'))+'</span>'
+      +'<span class="conn-body"><span class="conn-name">'+esc(a.name)
+      +(a.connected?'<span class="conn-dot" title="已接入"></span>':'')+'</span>'
+      +'<span class="conn-meta">'+esc(meta)+'</span></span></button>'
+      +(a.connected?'':'<button class="btn btn-sm conn-connect" data-conn-connect="'+esc(a.id)+'">接入</button>')
+      +'</article>';
+  };
+
+  if(appsFilter!=='all'||appsConnectedOnly){
+    html+='<section class="conn-grid">'+shown.map(cardOf).join('')+'</section>';
+    if(!shown.length)html+='<div class="board-empty">这个分类下没有可显示的应用。</div>';
   }else{
-    html+='<div class="board-empty">还没有接入任何渠道</div>';
+    html+='<div id="connGroups">'+APP_GROUPS.map(([id,label])=>{
+      const items=shown.filter(a=>a.group===id);
+      if(!items.length)return '';
+      return '<section class="conn-group"><h2 class="conn-group-h">'+esc(label)+'</h2>'
+        +'<div class="conn-grid">'+items.map(cardOf).join('')+'</div></section>';
+    }).join('')+'</div>';
   }
-  html+='</section>';
 
-  /* 未接入：按 Linger 的分组列出，但明确标未接入，不做可点伪装 */
-  const rest=catalog.filter(a=>!a.connected);
-  if(rest.length){
-    html+='<section class="sec"><div class="sec-h"><h3>可接入</h3><span class="n">'+rest.length+'</span></div>';
-    for(const [groupId,groupLabel] of APP_GROUPS){
-      const items=rest.filter(a=>a.group===groupId);
-      if(!items.length)continue;
-      html+='<div class="app-group-label">'+esc(groupLabel)+'</div><div class="app-grid">'
-        +items.map(a=>'<article class="app-card">'
-        +'<span class="app-logo" aria-hidden="true">'+(APP_LOGO[a.id]||'<b class="app-logo-fallback">'+esc(String(a.name||'?').slice(0,1))+'</b>')+'</span>'
-        +'<div class="app-body"><div class="app-name">'+esc(a.name)+'</div>'
-        +'<div class="app-meta">未接入</div></div></article>').join('')+'</div>';
-    }
-    html+='</section>';
-  }
+  /* Web Search 独立分组（Linger connected-apps-page.tsx L219-226） */
+  html+='<section class="conn-group conn-websearch"><h2 class="conn-group-h">网页搜索</h2>'
+    +'<div class="rp-callout"><b>Web Search</b>'
+    +'<span>给 Agent 联网检索的能力，与上面的应用授权分开管理。</span>'
+    +'<span class="rp-muted">EvoHarness 目前没有接入搜索服务商，接入后这里会出现 Key 与额度管理。</span></div></section>';
+
   box.innerHTML=html;
+
+  /* 绑定 */
+  box.querySelectorAll('[data-conn-filter]').forEach(b=>b.onclick=()=>{
+    appsFilter=b.dataset.connFilter;appsLoaded=false;loadApps(true);
+  });
+  const onlyBtn=$('#connConnectedOnly');
+  if(onlyBtn)onlyBtn.onclick=()=>{
+    appsConnectedOnly=!appsConnectedOnly;appsLoaded=false;loadApps(true);
+  };
+  box.querySelectorAll('[data-conn-app]').forEach(b=>b.onclick=()=>openConnManage(b.dataset.connApp));
+  box.querySelectorAll('[data-conn-connect]').forEach(b=>b.onclick=e=>{
+    e.stopPropagation();
+    openConnManage(b.dataset.connConnect);
+  });
+  const save=$('#composioKeySave');
+  if(save)save.onclick=()=>{
+    const v=($('#composioKeyInput')||{}).value||'';
+    if(!v.trim()){toast('先粘贴 Composio API Key');return}
+    try{localStorage.setItem('evo.composioKey',v.trim())}catch{}
+    toast('Composio Key 已保存到本机');
+    appsLoaded=false;loadApps(true);
+  };
+  const clear=$('#composioKeyClear');
+  if(clear)clear.onclick=()=>{
+    try{localStorage.removeItem('evo.composioKey')}catch{}
+    toast('已清除 Composio Key');
+    appsLoaded=false;loadApps(true);
+  };
   appsLoaded=true;
 }
-$('#appsRefresh').onclick=()=>loadApps(true);
+
+/* 应用管理对话框（Linger app-manage-dialog.tsx）：
+   账号列表、连接状态、接入/断开。没有 Composio Key 时给引导，不假装能连。 */
+function openConnManage(appId){
+  const catalog=(window.__connCatalog||[]);
+  const app=catalog.find(a=>a.id===appId)||{id:appId,name:appId};
+  const hasKey=Boolean(composioKey());
+  const dialog=document.createElement('div');
+  dialog.className='conn-dialog-mask';
+  dialog.innerHTML='<div class="conn-dialog" role="dialog" aria-label="管理 '+esc(app.name)+'">'
+    +'<div class="conn-dialog-head"><span class="conn-logo">'
+    +(APP_LOGO[app.id]||('<b class="conn-logo-fb">'+esc(String(app.name).slice(0,2))+'</b>'))
+    +'</span><b>'+esc(app.name)+'</b><span class="spacer"></span>'
+    +'<button class="icon-btn" id="connDialogClose" aria-label="关闭">×</button></div>'
+    +'<div class="conn-dialog-body">'
+    +'<div class="rp-kv"><span>能读到的内容</span><span>'+esc(APP_SUMMARY[app.id]||'—')+'</span></div>'
+    +'<div class="rp-kv"><span>状态</span><span>'+(app.connected?'<span class="tag ok">已接入</span>':'<span class="tag">未接入</span>')+'</span></div>'
+    +'<div class="rp-sec"><h4>授权</h4>'
+    +(app.connected
+      ? '<p class="rp-muted">已通过飞书机器人授权，可以断开后重新授权。</p>'
+        +'<button class="btn btn-sm" id="connDisconnect" style="margin-top:6px">断开连接</button>'
+      : (hasKey
+        ? '<p class="rp-muted">将跳转 Composio 完成 ' +esc(app.name)+ ' 的授权，不需要自己注册 OAuth 应用。</p>'
+          +'<button class="btn btn-pri btn-sm" id="connAuthorize" style="margin-top:6px">用 Composio 授权</button>'
+        : '<p class="rp-muted">还没有 Composio API Key。去 Composio 注册一次，之后所有应用都能一键授权。</p>'
+          +'<a class="btn btn-pri btn-sm" href="https://app.composio.dev/developers" target="_blank" '
+          +'rel="noopener noreferrer" style="margin-top:6px">去 Composio 注册</a>'))
+    +'</div></div></div>';
+  document.body.appendChild(dialog);
+  const close=()=>dialog.remove();
+  dialog.addEventListener('click',e=>{if(e.target===dialog)close()});
+  const cb=$('#connDialogClose');if(cb)cb.onclick=close;
+  const disc=$('#connDisconnect');
+  if(disc)disc.onclick=()=>{toast('断开连接需要后端授权接口，当前只有飞书渠道已接入');close()};
+  const auth=$('#connAuthorize');
+  if(auth)auth.onclick=()=>{
+    toast('Composio 授权接口尚未接入后端，Key 已保存，接入后即可一键授权');
+    close();
+  };
+}
 
 /* ═══════════ 组织视图 ═══════════ */
 const OG_TENANT='local',OG_OWNER='founder';
