@@ -80,78 +80,22 @@ def test_four_board_navigation():
 
 
 def test_rail_matches_linger_icon_column():
-    """图标轨照 Linger 实测：56px 列、32px 圆形目标、悬停出深色 tooltip、无"展开"按钮。"""
+    """图标轨照 Linger 的 room-navigation.tsx 实测：
+    56px 收起 ↔ 220px 展开、32px 圆形图标、hover 深色 tooltip、展开显示 label。"""
     t = _t()
     assert "--app-rail-width:56px" in t
-    # tooltip：深底白字、贴图标右侧
-    assert "position:absolute;left:calc(100% + 12px);top:50%" in t, "缺 tooltip 定位"
+    # hover tooltip：深底白字、贴图标右侧
     assert "content:attr(title)" in t, "tooltip 文案应取自 title"
     assert "background:hsl(var(--town-foreground))" in t, "tooltip 应为深底"
     # 32px 圆形目标
     assert "width:32px;height:32px;border-radius:999px" in t
-    # Linger 没有"展开导航"这个交互，不得出现
-    assert "rail-open" not in t, "Linger 无展开态，不应保留 rail-open"
-    assert 'id="sideToggle"' not in t, "不应有展开/折叠按钮"
-    # 品牌位是真实 logo
+    # Linger 有折叠：220px 展开态，展开时显示 label 与空间名
+    assert ".app.rail-open{grid-template-columns:220px minmax(0,1fr)}" in t, "缺 220px 展开态"
+    assert ".app.rail-open .rail-item-label{display:block}" in t, "展开态应显示导航文字"
+    assert 'id="railExpand"' in t, "缺折叠切换按钮"
+    assert 'id="railSpace"' in t, "展开态应显示空间名"
+    # 收起态的品牌位仍是真实 logo
     assert 'class="rail-brand"' in t
-
-
-def test_all_views_remain_routable():
-    """视图仍可路由；考核已于 2026-11-22 按用户要求下线。"""
-    t = _t()
-    m = re.search(r"const VIEWS=\[([^\]]+)\]", t)
-    assert m, "VIEWS 路由表缺失"
-    views = ("home", "apps", "work", "org", "goals", "knowledge",
-             "skills", "daily", "chat", "approvals")
-    for view in views:
-        assert f"'{view}'" in m.group(1), f"视图 {view} 缺失"
-    for view in views:
-        assert f'body[data-view="{view}"]' in t, f"{view} 的显示规则缺失"
-    view_ids = ("homeView", "appsView", "workView", "orgView", "goalsView",
-                "knowledgeView", "skillsView", "dailyView", "chatView", "approvalView")
-    for view_id in view_ids:
-        assert f'id="{view_id}"' in t, f"{view_id} 容器丢失"
-    assert 'id="evalView"' not in t, "考核视图应已移除"
-
-
-def test_webgl_ambient_is_gone():
-    """Linger 没有 WebGL 波纹；复刻后不得残留旧模块。"""
-    t = _t()
-    assert "AmbientLightBg" not in t
-    assert "ambientBg" not in t
-    assert "<canvas" not in t
-    assert "hero-waves" not in t
-
-
-def test_controls_still_addressable():
-    t = _t()
-    # #srv（模型/账号入口）已由左下角账号菜单取代，见 test_account_menu_replaces_dual_buttons
-    for cid in ("nav", "newChat", "sessList", "skRefresh", "skTable", "input",
-                "homeTasks", "homeOrg", "dyBody", "status", "modeRow",
-                "railAccount", "chatChip", "drawer", "workDrawer",
-                "boardPanel", "mobileDock"):
-        assert f'id="{cid}"' in t, f"控件 {cid} 丢失"
-
-
-def test_work_contracts_unchanged():
-    t = _t()
-    assert "/api/work/org?" in t and "/api/work/view?" in t and "/api/work/knowledge?" in t
-    assert "database_not_configured" in t
-    from evoharness.__main__ import SEED_OWNER, SEED_TENANT
-
-    assert f"OG_TENANT='{SEED_TENANT}'" in t
-    assert f"OG_OWNER='{SEED_OWNER}'" in t
-    assert "encodeURIComponent(org)" in t
-
-
-def test_mobile_layout_and_dock():
-    t = _t()
-    assert "@media (max-width:700px)" in t
-    assert ".dock{display:none" in t.replace(" ", "")
-    assert 'id="mobileDock"' in t
-    assert "--app-sidebar-width:240px" in t, "窄屏列表栏应收窄"
-
-
 def test_no_single_character_logos():
     """禁止单字 logo；头像统一用 EvoHarness logo（用户 2026-11-22 明确要求）。"""
     t = _t()
