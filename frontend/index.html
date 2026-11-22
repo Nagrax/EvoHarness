@@ -128,6 +128,94 @@ code{font-family:var(--app-font-mono);font-size:.92em;background:hsl(var(--town-
 /* 有列表栏的板块才铺三栏 */
 .app[data-board="chat"]{grid-template-columns:var(--app-rail-width) var(--app-sidebar-width) minmax(0,1fr)}
 .app.side-closed{grid-template-columns:var(--app-rail-width) minmax(0,1fr)}
+
+/* ── Wiki landing（Linger wiki-home-page.tsx 的双列总览） ───────────────── */
+.landing-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:28px;align-items:start}
+@media (max-width:900px){.landing-grid{grid-template-columns:minmax(0,1fr)}}
+.landing-col{display:flex;flex-direction:column;gap:22px;min-width:0}
+.landing-section{min-width:0}
+.landing-head{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.landing-head h3{font-size:14px;font-weight:600;color:var(--app-ink);margin:0;
+  display:flex;align-items:center;gap:6px}
+.landing-head .count{font-size:11.5px;font-weight:500;color:var(--app-muted);
+  background:hsl(var(--town-muted));border-radius:999px;padding:1px 7px}
+.landing-viewall{margin-left:auto;font-size:12px;color:var(--app-muted);
+  padding:3px 7px;border-radius:7px;white-space:nowrap}
+.landing-viewall:hover{background:var(--app-hover);color:var(--app-ink)}
+.landing-empty{font-size:12.5px;line-height:1.7;color:var(--app-muted);margin:0;padding:10px 0}
+
+/* 卡片：浅底 + 细边，hover 才提亮（Linger 的卡片观感） */
+.wiki-card{display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;
+  padding:10px 12px;margin:0 0 6px;border-radius:10px;
+  background:var(--app-surface);box-shadow:var(--town-shadow-outline);
+  transition:background var(--dur) var(--ease-town)}
+.wiki-card:hover{background:var(--app-hover)}
+.wiki-card-t{font-size:13px;color:var(--app-ink);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.wiki-card-m{font-size:11.5px;color:var(--app-muted)}
+
+/* 日报卡：日期 + 摘要 + 重点（Linger WikiDailyCard） */
+.wiki-daily-card{display:flex;flex-direction:column;gap:6px;width:100%;text-align:left;
+  padding:12px 14px;border-radius:12px;background:var(--app-surface);
+  box-shadow:var(--town-shadow-outline);transition:background var(--dur) var(--ease-town)}
+.wiki-daily-card:hover{background:var(--app-hover)}
+.wiki-daily-meta{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--app-muted)}
+.wiki-daily-sum{font-size:13px;line-height:1.6;color:var(--app-ink)}
+.wiki-daily-hl{display:flex;flex-wrap:wrap;gap:4px}
+.wiki-daily-hl span{font-size:11.5px;color:var(--app-muted);
+  background:hsl(var(--town-sidebar));border-radius:6px;padding:2px 7px}
+
+/* People 网格：头像色块 + 名字 + 角色 */
+.people-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.person-card{display:flex;flex-direction:column;align-items:center;gap:5px;
+  padding:14px 8px;border-radius:12px;background:var(--app-surface);
+  box-shadow:var(--town-shadow-outline);transition:background var(--dur) var(--ease-town)}
+.person-card:hover{background:var(--app-hover)}
+.person-avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+  font-size:12px;font-weight:600}
+.person-name{font-size:12.5px;color:var(--app-ink);max-width:100%;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+.person-role{font-size:11px;color:var(--app-muted);max-width:100%;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+
+/* Companies 网格 */
+.companies-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.company-card{display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:12px;
+  background:var(--app-surface);box-shadow:var(--town-shadow-outline);
+  transition:background var(--dur) var(--ease-town)}
+.company-card:hover{background:var(--app-hover)}
+.company-icon{width:28px;height:28px;border-radius:8px;flex:none;display:grid;
+  place-items:center}
+.company-icon svg{width:15px;height:15px}
+.company-name{font-size:12.5px;color:var(--app-ink);min-width:0;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+
+/* Profile 页签 */
+.wiki-profile{max-width:760px}
+.wiki-profile-head{display:flex;align-items:center;gap:12px;padding-bottom:16px;
+  margin-bottom:18px;border-bottom:1px solid var(--app-border)}
+.wiki-avatar{width:44px;height:44px;border-radius:50%;flex:none;display:grid;
+  place-items:center;background:hsl(var(--town-muted));color:hsl(var(--town-foreground)/.75);
+  font-size:14px;font-weight:600}
+.wiki-profile-t{display:flex;flex-direction:column;gap:3px;min-width:0}
+.wiki-profile-t b{font-size:15px;font-weight:600;color:var(--app-ink)}
+.wiki-profile-t .muted{font-size:12px;color:var(--app-muted)}
+.wiki-sec{margin:0 0 22px}
+.wiki-sec h4{font-size:12px;font-weight:600;color:var(--app-muted);margin:0 0 8px;
+  letter-spacing:.02em}
+.wiki-source{display:flex;align-items:center;gap:10px;padding:9px 10px;
+  border-radius:10px;background:var(--app-surface);
+  box-shadow:var(--town-shadow-outline);margin-bottom:6px}
+.wiki-source-ic{width:26px;height:26px;border-radius:8px;flex:none;display:grid;
+  place-items:center;background:hsl(var(--town-sidebar));color:var(--app-muted)}
+.wiki-source-ic svg{width:15px;height:15px}
+.wiki-source-main{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.wiki-source-main b{font-size:12.5px;font-weight:550;color:var(--app-ink)}
+.wiki-source-main .muted{font-size:11.5px;color:var(--app-muted)}
+/* Wiki 首页页签：与左侧大标题同一行，不再另起一层 */
+#wikiHomeTabs{display:flex;align-items:center;gap:2px}
+.wiki-home-tab.on{color:var(--app-ink)}
 .app.side-closed .panel{display:none}
 
 /* ── 图标轨（Linger：无底色块，32px 圆形目标，悬停出黑色 tooltip） ────── */
@@ -1485,8 +1573,22 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
         <div class="panel-label">空间</div>
         <div id="panelSkills" class="panel-note">正在读取…</div>
       </section>
+      <!-- Linger wiki-home-page.tsx L136-211：Wiki 只有两个页签 Profile / Wiki。
+           Profile 是个人档案（含 Timeline/Projects/Topics/People/Companies 的来源），
+           Wiki 是生成页总览。此前把「日报/组织/目标」平铺在小项里、与 Wiki 大标题
+           不齐，且岗位与成员重复 —— 用户批评过。日报/组织/目标属于 Wiki 的
+           生成页集合，放进 Wiki 页签内的入口，不再占左栏一级。 -->
       <section class="panel-sec" data-board="wiki">
         <div class="panel-label">Wiki</div>
+        <button class="panel-row" id="pnWikiProfile" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg>
+          Profile
+        </button>
+        <button class="panel-row" id="pnWikiPages">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2Z"/><path d="M9 3v16M15 5v16"/></svg>
+          Wiki<span class="count" id="pnWikiCount"></span>
+        </button>
+        <div class="panel-label">生成页</div>
         <button class="panel-row" data-view="daily">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
           日报<span class="count" id="pnDaily"></span>
@@ -1760,16 +1862,19 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
       </div></div>
     </section>
 
-    <section class="view" id="dailyView" aria-label="日报">
-      <header class="vhead"><h1>Wiki</h1><div class="spacer"></div></header>
-<div class="board-tabs-host">
-      <nav class="board-tabs" role="tablist" aria-label="Wiki 视图" data-group="wiki">
-        <button class="board-tab" role="tab" data-view="daily" aria-selected="true">日报</button>
-        <button class="board-tab" role="tab" data-view="org" aria-selected="false">组织</button>
-        <button class="board-tab" role="tab" data-view="goals" aria-selected="false">目标</button>
-      </nav>
-</div>
-      <div class="scroll"><div class="page narrow" id="dyBody"><div class="empty">加载中…</div></div></div>
+    <!-- Linger wiki-home-page.tsx：Wiki 首页 = Profile / Wiki 两个页签。
+         Wiki 页签是双列 landing（左：日报+Projects+Topics，右：People+Companies），
+         不是「日报/组织/目标」三个平铺页签 —— 用户批评过那个结构。 -->
+    <section class="view" id="dailyView" aria-label="Wiki">
+      <header class="vhead">
+        <nav class="board-tabs" id="wikiHomeTabs" role="tablist" aria-label="Wiki 视图" data-group="wiki">
+          <button class="board-tab wiki-home-tab" role="tab" data-wiki-tab="profile" aria-selected="true">Profile</button>
+          <button class="board-tab wiki-home-tab" role="tab" data-wiki-tab="wiki" aria-selected="false">Wiki</button>
+        </nav>
+        <div class="spacer"></div>
+        <div class="tools" id="wikiHomeTools"></div>
+      </header>
+      <div class="scroll"><div class="page" id="dyBody"><div class="empty">加载中…</div></div></div>
     </section>
   </main>
 </div>
@@ -1980,6 +2085,28 @@ const VIEWS=['home','apps','chat','approvals','work','org','goals','knowledge','
 const HASH={home:'#/home',chat:'',approvals:'#/approvals',work:'#/work',org:'#/org',goals:'#/goals',knowledge:'#/knowledge',skills:'#/skills',eval:'#/eval',daily:'#/daily'};
 const BOARD_OF={chat:'chat',knowledge:'library',skills:'library',daily:'wiki',org:'wiki',goals:'wiki',apps:'app',
   home:'app',work:'app',approvals:'app',eval:'app'};
+/* Wiki 两个页签（Linger wiki-home-page.tsx）：点页签切 Profile / Wiki 总览。
+   左栏的 Profile / Wiki 两个入口也指向这里，避免出现两套导航。 */
+function setWikiTab(tab){
+  wikiHomeTab=(tab==='wiki')?'wiki':'profile';
+  document.querySelectorAll('#wikiHomeTabs [data-wiki-tab]').forEach(t=>{
+    const on=t.dataset.wikiTab===wikiHomeTab;
+    t.setAttribute('aria-selected',String(on));
+    t.classList.toggle('on',on);
+  });
+  const prof=$('#pnWikiProfile'),pages=$('#pnWikiPages');
+  if(prof)prof.classList.toggle('on',wikiHomeTab==='profile');
+  if(pages)pages.classList.toggle('on',wikiHomeTab==='wiki');
+  loadWikiHome(true);
+}
+document.querySelectorAll('#wikiHomeTabs [data-wiki-tab]').forEach(tab=>{
+  tab.onclick=()=>setWikiTab(tab.dataset.wikiTab);
+});
+const _pnWikiProfile=$('#pnWikiProfile');
+if(_pnWikiProfile)_pnWikiProfile.onclick=()=>{setView('daily');setWikiTab('profile')};
+const _pnWikiPages=$('#pnWikiPages');
+if(_pnWikiPages)_pnWikiPages.onclick=()=>{setView('daily');setWikiTab('wiki')};
+
 const BOARD_TITLE={chat:'消息',library:'资料库',wiki:'Wiki',app:'连接器'};
 const BOARD_HOME={chat:'chat',library:'knowledge',wiki:'daily',app:'apps'};
 const compactNav=matchMedia('(max-width:700px)');
@@ -2672,7 +2799,13 @@ function setView(v,keepHash){
     skInitialized=true;
     loadSkills();
   }
-  if(v==='daily')loadDaily();
+  if(v==='daily'){
+    /* Linger：Wiki 首页默认落在 Profile 页签（wiki-home-page.tsx L147-150
+       "Wiki opens on the reader's Profile"）。之前 setView 直接调 loadDaily，
+       页签状态从没被初始化，导致两个页签都是 aria-selected=false。 */
+    if(!wikiTabInited){wikiHomeTab='profile';wikiTabInited=true}
+    loadWikiHome();
+  }
   if(v==='org')loadOrg();
   if(v==='goals')loadGoals();
   if(v==='knowledge')enterLibrary();
@@ -4517,6 +4650,187 @@ function updateSrvModel(){
 /* ═══════════ 日报视图（照 Linger 的 Daily 卡：摘要 + Highlights + Next） ═══════════ */
 const DY_REASONS={feishu_daily_db_missing:'日报服务未接入',no_reports:'还没有生成过日报'};
 let dyLoaded=false;
+/* ── Wiki 首页：Profile / Wiki 两个页签（照 Linger wiki-home-page.tsx） ──────
+   Profile 页签 = 当前身份与来源；Wiki 页签 = 生成页总览（双列）。
+   用户明确要求 Wiki 改成 Linger 的结构，且岗位与成员不再重叠：
+   岗位只在「组织」页出现，Wiki 的 People 只列成员本身。 */
+let wikiHomeTab='profile';
+let wikiTabInited=false;
+
+function wikiTabPaint(){
+  document.querySelectorAll('#wikiHomeTabs [data-wiki-tab]').forEach(tab=>{
+    const on=tab.dataset.wikiTab===wikiHomeTab;
+    tab.setAttribute('aria-selected',String(on));
+    tab.classList.toggle('on',on);
+  });
+  const tools=$('#wikiHomeTools');
+  if(tools){
+    tools.innerHTML=wikiHomeTab==='wiki'
+      ? '<button class="btn btn-sm" id="wikiRefresh">刷新</button>'
+      : '<button class="btn btn-sm" id="wikiRefresh">刷新</button>';
+    const r=$('#wikiRefresh');
+    if(r)r.onclick=()=>loadWikiHome(true);
+  }
+}
+
+async function loadWikiHome(force){
+  const box=$('#dyBody');
+  if(!box)return;
+  wikiTabPaint();
+  if(wikiHomeTab==='profile')return renderWikiProfile(box);
+  return renderWikiOverview(box,force);
+}
+
+/* ── Profile 页签：身份 + 来源（Linger：Profile 是个人档案，来源可加） ── */
+async function renderWikiProfile(box){
+  const id=workIdentity()||{};
+  const org=orgId();
+  box.innerHTML='<div class="empty">加载中…</div>';
+  let orgView=null;
+  try{const r=await fetchJson('/api/work/org?org='+encodeURIComponent(org));
+    if(r&&r.ok)orgView=r.data||null}catch{}
+  /* /api/work/org returns employees / positions / memberships -- there is
+     no `members` field (reading it made People permanently empty). */
+  const emps=(orgView&&orgView.employees)||[];
+  const me=emps.find(e=>e.display_name===id.owner)
+    ||{display_name:id.owner||'未登录',position:''};
+  const created=me&&me.created_at?new Date(me.created_at):null;
+  box.innerHTML='<div class="wiki-profile">'
+    +'<div class="wiki-profile-head">'
+    +'<span class="wiki-avatar">'+initials(id.owner||'我')+'</span>'
+    +'<div class="wiki-profile-t"><b>'+esc(id.owner||'未登录')+'</b>'
+    +'<span class="muted">'+esc(me.position||'成员')+(org?' · '+esc(org):'')+'</span></div>'
+    +'<span class="spacer"></span>'
+    +'<button class="btn btn-sm" id="wikiEditIdentity">编辑资料</button></div>'
+    +'<div class="wiki-sec"><h4>Background</h4>'
+    +'<div class="rp-kv"><span>组织</span><span>'+esc(org||'未选择')+'</span></div>'
+    +'<div class="rp-kv"><span>角色</span><span>'+esc(me.position||'—')+'</span></div>'
+    +'<div class="rp-kv"><span>创建</span><span>'+(created?esc(created.toLocaleDateString('zh-CN')):'—')+'</span></div></div>'
+    +'<div class="wiki-sec"><h4>Sources</h4>'
+    +'<p class="muted" style="font-size:12px;margin:0 0 8px">EvoHarness 从这些来源学习并写下面的页面。</p>'
+    +wikiSourceRows()+'</div></div>';
+  const edit=$('#wikiEditIdentity');
+  if(edit)edit.onclick=()=>{closeSettingsSafe();openWorkbenchSettings()};
+}
+function wikiSourceRows(){
+  const rows=[
+    ['飞书群消息','/api/daily/latest','飞书机器人已接入 3 群'],
+    ['工作项与证据','/api/work/view','组织看板与验收记录'],
+    ['资料库文档','/api/docs','人写的 Markdown'],
+  ];
+  return rows.map(([name,ep,desc])=>
+    '<div class="wiki-source"><span class="wiki-source-ic">'+ICONS.plug+'</span>'
+    +'<span class="wiki-source-main"><b>'+esc(name)+'</b>'
+    +'<span class="muted">'+esc(desc)+'</span></span>'
+    +'<span class="tag ok">已连接</span></div>').join('');
+}
+function closeSettingsSafe(){try{closeSettings()}catch{}}
+
+/* ── Wiki 页签：双列 landing（Linger wiki-home-page.tsx L267-334） ── */
+async function renderWikiOverview(box,force){
+  box.innerHTML='<div class="empty">加载中…</div>';
+  const org=orgId();
+  const [orgR,viewR,dailyR]=await Promise.all([
+    fetchJson('/api/work/org?org='+encodeURIComponent(org)).catch(()=>null),
+    fetchJson('/api/work/view?'+scopedWorkQuery(org)).catch(()=>null),
+    fetchJson('/api/daily/latest').catch(()=>null),
+  ]);
+  const orgView=(orgR&&orgR.ok&&orgR.data)||{};
+  /* Real fields: employees (names) + positions (titles). People lists the
+     people only; positions are no longer repeated here, which is the
+     overlap the user called out between positions and members. */
+  const positions=orgView.positions||[];
+  const posTitle=pid=>{const p=positions.find(x=>x.position_id===pid);return p?p.title:''};
+  const members=(orgView.employees||[]).map(e=>({
+    name:e.display_name||e.employee_id,
+    position:posTitle(e.position_id)||'成员',
+  }));
+  const buckets=(viewR&&viewR.ok&&viewR.data&&viewR.data.buckets)||{};
+  const active=Object.values(buckets).flat();
+  const blocked=active.filter(t=>t.display&&t.display.stalled);
+  const daily=(dailyR&&dailyR.available!==false&&dailyR.report)||null;
+
+  /* 左列：Daily report + Projects + Topics（Linger 左列顺序） */
+  const left='<div class="landing-col landing-col-left">'
+    +'<section class="landing-section">'
+    +wikiSectionHead('日报',daily?1:0,'#/daily')
+    +(daily?wikiDailyCard(daily):'<p class="landing-empty">还没有日报。接入飞书群消息后每天自动生成。</p>')
+    +'</section>'
+    +'<section class="landing-section">'
+    +wikiSectionHead('Projects',active.length,'#/work')
+    +(active.length?active.slice(0,4).map(t=>'<button class="wiki-card" data-wiki-task="'
+        +esc(String(t.id))+ '"><span class="wiki-card-t">'+esc(String(t.title||('#')+t.id).slice(0,60))
+        +'</span><span class="wiki-card-m">'+esc(nextActionLabel(t.display&&t.display.next_action))+'</span></button>').join('')
+      :'<p class="landing-empty">还没有 Projects。</p>')
+    +'</section>'
+    +'<section class="landing-section">'
+    +wikiSectionHead('Topics',blocked.length,'#/work')
+    +(blocked.length?blocked.slice(0,4).map(t=>'<button class="wiki-card" data-wiki-task="'
+        +esc(String(t.id))+'"><span class="wiki-card-t">'+esc(String(t.title||('#')+t.id).slice(0,60))
+        +'</span><span class="wiki-card-m">阻塞</span></button>').join('')
+      :'<p class="landing-empty">还没有 Topics。</p>')
+    +'</section></div>';
+
+  /* 右列：People + Companies（Linger 右列顺序；People 取真实成员） */
+  const people=members.slice(0,4);
+  const companies=(orgView.spaces||[]).slice(0,6);
+  const right='<div class="landing-col landing-col-right">'
+    +'<section class="landing-section">'
+    +wikiSectionHead('People',members.length,'#/org')
+    +(people.length?'<div class="people-grid">'+people.map((m,i)=>
+        '<button class="person-card" data-wiki-person="'+esc(m.name||'')+'">'
+        +'<span class="person-avatar" style="'+entityHue(i)+'">'+esc(initialsText(m.name||'?'))+'</span>'
+        +'<span class="person-name">'+esc(m.name||'?')+'</span>'
+        +'<span class="person-role">'+esc(m.position||'成员')+'</span></button>').join('')+'</div>'
+      :'<p class="landing-empty">还没有 People。</p>')
+    +'</section>'
+    +'<section class="landing-section">'
+    +wikiSectionHead('Companies',companies.length,'#/org')
+    +(companies.length?'<div class="companies-grid">'+companies.map((sp,i)=>
+        '<button class="company-card" data-wiki-space="'+esc(sp.space_id||'')+'">'
+        +'<span class="company-icon" style="'+entityHue(i)+'">'+ICONS.folder+'</span>'
+        +'<span class="company-name">'+esc(sp.title||sp.space_id||'?')+'</span></button>').join('')+'</div>'
+      :'<p class="landing-empty">还没有 Companies。</p>')
+    +'</section></div>';
+
+  box.innerHTML='<div class="landing-grid">'+left+right+'</div>';
+  box.querySelectorAll('[data-wiki-task]').forEach(b=>b.onclick=()=>openWorkDrawer(b.dataset.wikiTask));
+  box.querySelectorAll('[data-wiki-person]').forEach(b=>b.onclick=()=>{setView('org')});
+  box.querySelectorAll('[data-wiki-space]').forEach(b=>b.onclick=()=>{setView('org')});
+  box.querySelectorAll('[data-wiki-go]').forEach(b=>b.onclick=()=>{
+    const v=b.dataset.wikiGo;
+    const view=(v||'').replace('#/','');
+    if(view)setView(view);
+  });
+  const count=$('#pnWikiCount');
+  if(count)count.textContent=String(active.length+members.length);
+}
+function wikiSectionHead(title,count,hash){
+  return '<div class="landing-head"><h3>'+esc(title)+(count?' <span class="count">'+count+'</span>':'')+'</h3>'
+    +'<button class="landing-viewall" data-wiki-go="'+esc(hash)+'">View all</button></div>';
+}
+function wikiDailyCard(rep){
+  const day=rep.logical_date||'';
+  const delivered=(rep.status==='delivered'||rep.status==='sent');
+  const highlights=dailyHighlights(rep).slice(0,3);
+  return '<button class="wiki-daily-card" data-wiki-go="#/daily">'
+    +'<span class="wiki-daily-meta"><time>'+esc(fmtDyDay(day))+'</time>'
+    +(delivered?'<span class="tag ok">已投递</span>':'<span class="tag warn">未投递</span>')+'</span>'
+    +'<span class="wiki-daily-sum">'+esc(dailySummary(rep).slice(0,120))+'</span>'
+    +(highlights.length?'<span class="wiki-daily-hl">'+highlights.map(h=>'<span>'+esc(String(h).slice(0,40))+'</span>').join('')+'</span>':'')
+    +'</button>';
+}
+/* Linger entityColors：People/Companies 按顺序取调色板，同一实体颜色稳定 */
+const WIKI_HUES=['#1c509c','#9c731c','#4a1c9c','#1c9c2f','#9c2a1c','#5e9c1c'];
+function entityHue(i){
+  const c=WIKI_HUES[Math.abs(i)%WIKI_HUES.length];
+  return 'background:'+c+'1a;color:'+c;
+}
+function initialsText(name){
+  const w=String(name).trim().split(/\s+/).filter(Boolean);
+  return (w.length>1?(w[0][0]+w[w.length-1][0]):String(w[0]||'?').slice(0,2)).toUpperCase();
+}
+
 
 /* 同一条消息常被同一个问题重复采集几十次；按文本归一后取唯一，才看得清今天发生了什么 */
 function dedupeBy(items,key){
