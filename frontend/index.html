@@ -299,6 +299,10 @@ code{font-family:var(--app-font-mono);font-size:.92em;background:hsl(var(--town-
 /* 只有消息板块有列表栏；资料库 / Wiki / 连接器是整幅内容区（Linger 实测） */
 .app:not([data-board="chat"]) .panel{display:none}
 .app:not([data-board="chat"]){grid-template-columns:var(--app-rail-width) minmax(0,1fr)}
+/* Linger library-sidebar.tsx：打开 Document 时侧栏必须可见（Back to Library
+   + 我的页面/与我共享/会议），只有这种状态给资料库放开列表栏。 */
+.app[data-board="library"][data-libdoc="1"]{grid-template-columns:var(--app-rail-width) var(--app-sidebar-width) minmax(0,1fr)}
+.app[data-board="library"][data-libdoc="1"] .panel{display:flex}
 .panel{
   display:flex;flex-direction:column;min-width:0;overflow:hidden;
   background:var(--app-surface);border-right:1px solid hsl(var(--town-sidebar-border));
@@ -919,6 +923,25 @@ textarea.input{height:auto;padding:8px 10px;line-height:1.5;resize:vertical}
 .lib-row .chev{color:var(--app-placeholder);flex:none;display:grid;place-items:center}
 .lib-row .chev svg{width:15px;height:15px;display:block}
 .lib-empty{padding:36px 16px;text-align:center;font-size:13.5px;color:var(--app-muted)}
+/* 打开文档时的列表栏切换头（Linger library-sidebar.tsx L21-110）：
+   返回资料库 + 我的页面/与我共享/会议，用来切到下一个文件。 */
+.lib-side-head{padding:10px 8px 6px}
+/* 文档模式下，资料库的常规导航（检索/技能/空间）让位给切换头 */
+.app[data-libdoc="1"] .panel-sec[data-board="library"] > .panel-label,
+.app[data-libdoc="1"] .panel-sec[data-board="library"] > .panel-row,
+.app[data-libdoc="1"] .panel-sec[data-board="library"] > #panelSkills{display:none}
+.lib-side-head[hidden]{display:none}
+.lib-side-back{display:inline-flex;align-items:center;gap:3px;height:28px;padding:0 6px;
+  border-radius:8px;font-size:13.5px;font-weight:550;color:var(--app-ink);
+  transition:background var(--dur) var(--ease-town)}
+.lib-side-back:hover{background:var(--app-hover)}
+.lib-side-back svg{flex:none}
+.lib-side-links{display:flex;flex-direction:column;gap:1px;margin-top:8px}
+.lib-side-link{display:block;width:100%;text-align:left;padding:7px 8px;border-radius:8px;
+  font-size:13px;color:var(--app-ink)}
+.lib-side-link:hover{background:var(--app-hover)}
+.lib-side-link.on{background:var(--app-hover);font-weight:550}
+
 /* ── 资料库文件夹树（Linger：面包屑 + 可展开文件夹 + 行内动作） ─────────── */
 .lib-tree-bar{display:flex;align-items:center;gap:8px;margin:0 0 12px;min-width:0}
 .lib-crumbs{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden;
@@ -1664,6 +1687,20 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
         <div id="sessList" class="list"></div>
       </section>
       <section class="panel-sec" data-board="library">
+        <!-- Linger library-sidebar.tsx L21-110：打开 Document 时列表头换成
+             Back to Library + 我的页面/与我共享/会议。必须放在资料库 section 内，
+             否则资料库模式下整块被 display:none 掉（之前就踩了这个坑）。 -->
+        <div class="lib-side-head" id="libSideHead" hidden>
+          <button class="lib-side-back" id="libSideBack" aria-label="返回资料库">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+            返回资料库
+          </button>
+          <div class="lib-side-links">
+            <button class="lib-side-link" data-lib-side="docs">我的页面</button>
+            <button class="lib-side-link" data-lib-side="shared">与我共享</button>
+            <button class="lib-side-link" data-lib-side="meetings">会议</button>
+          </div>
+        </div>
         <div class="panel-label">资料库</div>
         <button class="panel-row" data-view="knowledge">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/><path d="M9 6h7M9 10h5"/></svg>
@@ -4356,7 +4393,7 @@ async function rpRenderFile(){
   const docs=(r&&r.ok&&r.data&&r.data.items)||[];
   if(!docs.length)return '<div class="rpanel-empty">资料库还没有文件。</div>';
   return '<div class="rp-sec"><h4>关联文件 '+docs.length+'</h4></div>'
-    +docs.slice(0,30).map(d=>'<button class="rp-file" data-doc="'+esc(String(d.id||''))+'">'
+    +docs.slice(0,30).map(d=>'<button class="rp-file" data-rpdoc="'+esc(String(d.doc_id||d.id||''))+'">'
       +'<span class="rp-file-ic">'+ICONS.file+'</span>'
       +'<span class="rp-file-t">'+esc(d.title||'未命名')+'</span></button>').join('');
 }
@@ -4569,8 +4606,11 @@ document.addEventListener('click',e=>{
     rpOpenTab('taskActivity',{turnId:id,excerpt:String(msg.content||'')});
     return;
   }
-  const doc=t.closest('[data-doc]');
-  if(doc){setView('library');return}
+  /* 只认右侧栏里的文档行。资料库的页签也带 data-doc（data-doc="docs"），
+     不限定容器就会把「点页签」当成「打开文档」，还会用非法的 'library'
+     去调 setView（回落成 home，主视图跳成连接台）。 */
+  const doc=t.closest('#rpanelBody [data-rpdoc]');
+  if(doc){setView('knowledge');return}
   if(t.id==='rpNoteToday'){rpNoteViewDay=null;rpShow();return}
   const note=t.closest('[data-note]');
   if(note){
@@ -5932,6 +5972,41 @@ async function openDoc(docId){
   docEditing=d.data;
   box.innerHTML=docEditor(d.data.title,d.data.content);
   wireDocEditor();
+  /* Linger：文档打开时列表栏切换成"切换用途"（返回 + 下一个去哪） */
+  setLibraryDocMode(true);
+}
+/* 开关资料库文档模式：控制列表栏头、内容区页签条的显隐 */
+function setLibraryDocMode(on){
+  const head=$('#libSideHead');
+  if(head)head.hidden=!on;
+  /* 资料库打开文档时列表栏要保持可见（Linger 的行为），用 data 属性放开 */
+  const app=$('#app');
+  if(app){
+    if(on)app.dataset.libdoc='1';
+    else delete app.dataset.libdoc;
+  }
+  /* 只隐藏资料库自己的页签条：#libraryTabs 的父节点才是它的 host。
+     用 closest('.board-tabs-host') 会命中外层共用容器，把别的板块一起藏掉 ——
+     实测会让主视图跳成连接器的工作台。 */
+  const libNav=$('#libraryTabs');
+  const tabsHost=libNav&&libNav.parentElement
+    &&libNav.parentElement.classList.contains('board-tabs-host')
+    ?libNav.parentElement:null;
+  if(tabsHost)tabsHost.style.visibility=on?'hidden':'';
+  const bind=()=>{
+    const back=$('#libSideBack');
+    if(back)back.onclick=()=>{docEditing=null;setLibraryDocMode(false);renderLibrary()};
+    document.querySelectorAll('[data-lib-side]').forEach(b=>{
+      b.onclick=()=>{
+        docEditing=null;setLibraryDocMode(false);
+        knMode=b.dataset.libSide;
+        const tab=[...document.querySelectorAll('#libraryTabs [data-doc]')]
+          .find(t=>t.dataset.doc===knMode);
+        if(tab)tab.click();else renderLibrary();
+      };
+    });
+  };
+  bind();
 }
 function docEditor(title,content){
   return '<div class="doc-editor">'
@@ -5944,7 +6019,7 @@ function docEditor(title,content){
     +'<span class="t-xs muted" id="docState"></span></div></div>';
 }
 function wireDocEditor(){
-  $('#docCancel').onclick=()=>{docEditing=null;renderLibrary()};
+  $('#docCancel').onclick=()=>{docEditing=null;setLibraryDocMode(false);renderLibrary()};
   $('#docSave').onclick=async()=>{
     const title=$('#docTitle').value.trim(),content=$('#docBody').value;
     if(!title){toast('标题不能为空');return}
@@ -5967,7 +6042,7 @@ function wireDocEditor(){
       body:JSON.stringify({doc_id:docEditing.doc_id,actor:(workIdentity()||{}).owner||''})});
     const j=await r.json();
     if(!j.ok){toast('删除失败：'+(j.reason_code||'未知'));return}
-    toast('已删除');docEditing=null;knDocs=null;knTree=null;renderLibrary();
+    toast('已删除');docEditing=null;knDocs=null;knTree=null;setLibraryDocMode(false);renderLibrary();
   };
 }
 function newDoc(){
