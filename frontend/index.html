@@ -1092,6 +1092,51 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
 /* 小尺寸（26px）保持较高内缩，避免黑块过重 */
 .chat-chip-avatar .av-logo,
 .rail-avatar .av-logo{padding:14%}
+
+/* ── 右侧栏（照 Linger 的 task-sidebar）────────────────────────────
+   多标签、最多 6 个、可关闭；标签条在上，内容是只读/可操作面板。 */
+.chat-wrap{display:flex;min-height:0;flex:1;position:relative}
+.chat-wrap .chat{flex:1;min-width:0}
+.rpanel{
+  width:320px;flex:none;display:flex;flex-direction:column;min-height:0;
+  border-left:1px solid var(--app-border);background:var(--app-surface);
+}
+.rpanel[hidden]{display:none}
+.rpanel-tabs{
+  display:flex;align-items:center;gap:2px;flex:none;height:40px;padding:0 6px;
+  border-bottom:1px solid var(--app-border);overflow-x:auto;scrollbar-width:none;
+}
+.rpanel-tabs::-webkit-scrollbar{display:none}
+.rpanel-tab{
+  display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 9px;border-radius:7px;
+  font-size:12.5px;color:var(--app-muted);white-space:nowrap;flex:none;
+}
+.rpanel-tab:hover{background:var(--app-hover);color:var(--app-ink)}
+.rpanel-tab.on{background:var(--app-hover);color:var(--app-ink);font-weight:500}
+.rpanel-tab .x{
+  width:14px;height:14px;display:grid;place-items:center;border-radius:4px;
+  opacity:.5;font-size:13px;line-height:1;
+}
+.rpanel-tab .x:hover{opacity:1;background:hsl(var(--town-foreground)/.1)}
+.rpanel-body{flex:1;min-height:0;overflow-y:auto;padding:14px}
+.rpanel-empty{padding:32px 16px;text-align:center;font-size:13px;color:var(--app-muted);line-height:1.6}
+.rp-sec{margin:0 0 16px}
+.rp-sec h4{font-size:11.5px;font-weight:500;color:var(--app-muted);margin:0 0 8px;letter-spacing:.02em}
+.rp-row{display:flex;align-items:center;gap:8px;min-height:28px;font-size:13px;color:var(--app-ink)}
+.rp-row .k{color:var(--app-muted);flex:none;min-width:64px}
+.rp-row .v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-kv{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-size:13px}
+.rp-kv span:first-child{color:var(--app-muted)}
+@media (max-width:1100px){.rpanel{width:280px}}
+@media (max-width:860px){
+  .rpanel{position:absolute;inset:0 0 0 auto;z-index:20;width:min(320px,88vw);
+    box-shadow:var(--town-shadow-md)}
+}
+/* 随手记：Linger 的 pocket notes，今天一页 */
+.note-area{width:100%;min-height:180px;resize:vertical;border:0;background:transparent;
+  font-size:13.5px;line-height:1.7;color:var(--app-ink);outline:none;font-family:inherit}
+.note-area::placeholder{color:var(--app-placeholder)}
+.note-meta{font-size:11.5px;color:var(--app-placeholder);margin-top:6px}
 </style>
 </head>
 <body data-view="chat">
@@ -1306,7 +1351,14 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
           </button>
         </div>
       </header>
-      <div class="chat" id="chat"><div class="chat-in" id="chatIn"></div></div>
+      <div class="chat-wrap">
+        <div class="chat" id="chat"><div class="chat-in" id="chatIn"></div></div>
+        <!-- Linger 的右侧栏：多标签，最多同时 6 个，可关闭 -->
+        <aside class="rpanel" id="rpanel" aria-label="侧栏" hidden>
+          <div class="rpanel-tabs" id="rpanelTabs" role="tablist"></div>
+          <div class="rpanel-body" id="rpanelBody"></div>
+        </aside>
+      </div>
       <div class="composer">
         <div class="composer-in">
           <div class="gb">
@@ -3145,6 +3197,187 @@ function ensureBackButton(){
   btn.onclick=()=>setView(currentBoardHome());
   head.insertBefore(btn, head.firstChild);
 }
+
+
+/* ═══════════ 右侧栏（照 Linger 的 task-sidebar：多标签、最多 6 个） ═══════════
+   Linger 的标签种类（panel-tab-types.ts）：
+     agentInfo / agentActivity / thread / file / taskActivity /
+     roomSettings / roomInfo / collaboration / url
+   EvoHarness 的对应实现，每种标签知道自己渲染什么。 */
+const RPANEL_CAP=6;
+const RC_TABS={
+  info:{label:'Agent 信息',render:renderRpInfo},
+  activity:{label:'活动',render:renderRpActivity},
+  thread:{label:'话题',render:renderRpThread},
+  file:{label:'文件',render:renderRpFile},
+  task:{label:'工作项',render:renderRpTask},
+  settings:{label:'会话设置',render:renderRpSettings},
+  notes:{label:'随手记',render:renderRpNotes},
+  meeting:{label:'会议',render:renderRpMeeting},
+};
+let rpOpenTabs=[];
+let rpActive=null;
+
+function rpEl(){return $('#rpanel')}
+function rpIsOpen(){return rpOpenTabs.length>0}
+function rpShow(){
+  const panel=rpEl();
+  if(!panel)return;
+  panel.hidden=!rpIsOpen();
+  const chip=$('#chatChip');
+  if(chip)chip.setAttribute('aria-expanded',String(rpIsOpen()));
+  rpPaintTabs();
+  rpPaintBody();
+}
+function rpOpenTab(key){
+  const tab=RC_TABS[key];
+  if(!tab)return;
+  if(!rpOpenTabs.includes(key)){
+    /* Linger 上限 6 个：超了挤掉最旧的 */
+    if(rpOpenTabs.length>=RPANEL_CAP)rpOpenTabs.shift();
+    rpOpenTabs.push(key);
+  }
+  rpActive=key;
+  rpShow();
+}
+function rpCloseTab(key){
+  rpOpenTabs=rpOpenTabs.filter(k=>k!==key);
+  if(rpActive===key)rpActive=rpOpenTabs[rpOpenTabs.length-1]||null;
+  rpShow();
+}
+function rpToggleTab(key){
+  if(rpOpenTabs.includes(key)&&rpActive===key)rpCloseTab(key);
+  else rpOpenTab(key);
+}
+function rpPaintTabs(){
+  const bar=$('#rpanelTabs');
+  if(!bar)return;
+  bar.innerHTML=rpOpenTabs.map(key=>{
+    const tab=RC_TABS[key];
+    return '<button class="rpanel-tab'+(key===rpActive?' on':'')+'" role="tab" data-rp="'+key+'"'
+      +' aria-selected="'+(key===rpActive)+'">'+esc(tab.label)
+      +'<span class="x" data-rpx="'+key+'" role="button" aria-label="关闭">×</span></button>';
+  }).join('');
+  bar.querySelectorAll('[data-rp]').forEach(btn=>btn.onclick=e=>{
+    if(e.target.dataset.rpx)return;
+    rpActive=btn.dataset.rp;rpShow();
+  });
+  bar.querySelectorAll('[data-rpx]').forEach(btn=>btn.onclick=e=>{
+    e.stopPropagation();rpCloseTab(btn.dataset.rpx);
+  });
+}
+function rpPaintBody(){
+  const body=$('#rpanelBody');
+  if(!body)return;
+  if(!rpActive){body.innerHTML='<div class="rpanel-empty">从上方选择要查看的内容</div>';return}
+  const tab=RC_TABS[rpActive];
+  body.innerHTML='<div class="rpanel-empty">加载中…</div>';
+  Promise.resolve(tab.render()).then(html=>{
+    if(rpActive&&RC_TABS[rpActive]===tab)body.innerHTML=html;
+  }).catch(e=>{body.innerHTML='<div class="rpanel-empty">加载失败：'+esc(e.message)+'</div>'});
+}
+
+/* ── 各标签内容 ── */
+function renderRpInfo(){
+  const id=workIdentity()||{};
+  const org=orgId();
+  return '<div class="rp-sec"><h4>身份</h4>'
+    +'<div class="rp-kv"><span>名称</span><span>'+esc(id.owner||'未设置')+'</span></div>'
+    +'<div class="rp-kv"><span>租户</span><span>'+esc(id.tenant||'—')+'</span></div>'
+    +'<div class="rp-kv"><span>组织</span><span>'+esc(org||'—')+'</span></div></div>'
+    +'<div class="rp-sec"><h4>会话</h4>'
+    +'<div class="rp-kv"><span>标识</span><span>'+esc(activeSessionId()||'未保存')+'</span></div>'
+    +'<div class="rp-kv"><span>模式</span><span>'+esc(currentModeLabel())+'</span></div></div>'
+    +'<div class="rp-sec"><h4>模型</h4>'
+    +'<div class="rp-kv"><span>当前</span><span>'+esc(window._serverModel||'未配置')+'</span></div></div>';
+}
+function renderRpActivity(){
+  const s=state.state.sessions.find(x=>x.id===state.sid);
+  const msgs=(s&&s.messages)||[];
+  if(!msgs.length)return '<div class="rpanel-empty">这个会话还没有消息</div>';
+  return '<div class="rp-sec"><h4>最近 '+Math.min(msgs.length,20)+' 条</h4>'
+    +msgs.slice(-20).reverse().map(m=>'<div class="rp-row">'
+      +'<span class="k">'+esc(m.role==='user'?'你':'EvoHarness')+'</span>'
+      +'<span class="v">'+esc(String(m.content||'').slice(0,60))+'</span></div>').join('')
+    +'</div>';
+}
+function renderRpThread(){
+  const s=state.state.sessions.find(x=>x.id===state.sid);
+  return '<div class="rp-sec"><h4>话题</h4>'
+    +'<div class="rp-row"><span class="v">'+esc((s&&s.title)||'新会话')+'</span></div>'
+    +'<div class="rpanel-empty" style="padding:16px 0">话题串还没有接到后端</div></div>';
+}
+async function renderRpFile(){
+  const r=await fetchJson('/api/docs?org='+encodeURIComponent(orgId()));
+  const docs=(r&&r.ok&&r.data&&r.data.items)||[];
+  if(!docs.length)return '<div class="rpanel-empty">还没有文件</div>';
+  return '<div class="rp-sec"><h4>资料库文件</h4>'
+    +docs.slice(0,20).map(d=>'<div class="rp-row"><span class="v">'+esc(d.title||'未命名')+'</span></div>').join('')
+    +'</div>';
+}
+async function renderRpTask(){
+  const r=await fetchJson('/api/work/view?'+scopedWorkQuery(orgId()));
+  const buckets=(r&&r.ok&&r.data&&r.data.buckets)||{};
+  const all=Object.values(buckets).flat();
+  if(!all.length)return '<div class="rpanel-empty">没有工作项</div>';
+  return '<div class="rp-sec"><h4>工作项</h4>'
+    +all.slice(0,20).map(t=>'<button class="rp-row" data-task="'+esc(String(t.id))+'" style="width:100%;text-align:left">'
+      +'<span class="v">'+esc(t.title||('#'+t.id))+'</span></button>').join('')
+    +'</div>';
+}
+function renderRpSettings(){
+  return '<div class="rp-sec"><h4>权限模式</h4>'
+    +'<div class="rp-row"><span class="v">'+esc(currentModeLabel())+'</span></div></div>'
+    +'<div class="rp-sec"><h4>模型</h4>'
+    +'<button class="btn btn-sm" id="rpOpenModel">打开模型设置</button></div>';
+}
+function renderRpNotes(){
+  const key='evo.pocketnote.'+new Date().toISOString().slice(0,10);
+  const saved=localStorage.getItem(key)||'';
+  return '<div class="rp-sec"><h4>随手记 · '+esc(new Date().toISOString().slice(0,10))+'</h4>'
+    +'<textarea class="note-area" id="rpNote" placeholder="随手记点什么。明天自动翻新的一页。">'+esc(saved)+'</textarea>'
+    +'<div class="note-meta" id="rpNoteMeta">'+(saved?'已保存':'')+'</div></div>';
+}
+function renderRpMeeting(){
+  return '<div class="rp-sec"><h4>会议</h4>'
+    +'<button class="btn btn-pri btn-sm" id="rpNewMeeting">新会议</button>'
+    +'<div class="rpanel-empty" style="padding:16px 0">语音会议还没有接入</div></div>';
+}
+
+/* ── 绑定：渲染后再挂事件 ── */
+document.addEventListener('click',e=>{
+  const t=e.target;
+  if(t.id==='rpOpenModel')openWorkbenchSettings();
+  if(t.id==='rpNewMeeting')toast('会议功能待接入');
+  const taskRow=t.closest&&t.closest('#rpanelBody [data-task]');
+  if(taskRow)openWorkDrawer(taskRow.dataset.task);
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='rpNote'){
+    const key='evo.pocketnote.'+new Date().toISOString().slice(0,10);
+    localStorage.setItem(key,t.value);
+    const meta=$('#rpNoteMeta');
+    if(meta)meta.textContent='已保存';
+  }
+});
+
+function activeSessionId(){
+  return state.sid||'';
+}
+function currentModeLabel(){
+  const on=document.querySelector('#modeRow .mode.on');
+  return on?on.textContent:'自动编辑';
+}
+
+/* 顶部胶囊点击 = 打开/关闭 Agent 信息（Linger 的行为） */
+const _chatChip=$('#chatChip');
+if(_chatChip)_chatChip.onclick=()=>rpToggleTab('info');
+const _chatSideToggle=$('#chatSideToggle');
+if(_chatSideToggle)_chatSideToggle.onclick=()=>{
+  if(rpIsOpen()){rpOpenTabs=[];rpActive=null;rpShow()}
+  else rpOpenTab('info');
+};
 
 function updateRailIdentity(){
   const id=workIdentity()||{};
