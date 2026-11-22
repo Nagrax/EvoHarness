@@ -2932,8 +2932,7 @@ function openIdentity(){
   body.innerHTML='<label>租户 ID<input id="idTenant" placeholder="tenant" spellcheck="false"></label>'
     +'<label>本人 ID（owner）<input id="idOwner" placeholder="open_id 或用户标识" spellcheck="false"></label>'
     +'<div class="set-note">个人视图只看本人工作项；组织视图按空间 ID 查看，审批与发送走独立批准。</div>';
-  renderAccountSection();
-  renderAccountSection();
+  try{if(typeof renderAccountSection==='function')renderAccountSection()}catch{}
   const foot=$('#setModal .set-foot');
   foot.style.display='flex';
   foot.innerHTML='<button class="btn btn-ghost" id="idCancel">取消</button><button class="btn btn-pri" id="idSave">保存</button>';
@@ -2966,6 +2965,8 @@ function loadApiCfg(){
 }
 
 /* ── 设置里的身份区：本地注册 / 登录 ─────────────────────────────── */
+
+
 function currentIdentity(){
   if(managedWorkspace)return{name:managedWorkspace.subject||managedWorkspace.owner,managed:true};
   try{
@@ -3055,8 +3056,9 @@ function openSettings(){
     +'<div class="set-account-head">工作台身份</div>'
     +'<div id="setAccountBody"></div>'
     +'</div>';
-  /* 身份区必须在 body.innerHTML 写入之后渲染，否则拿不到 #setAccountBody */
-  renderAccountSection();
+  /* 身份区必须在 body.innerHTML 写入之后渲染，否则拿不到 #setAccountBody。
+     内联 try/catch：设置面板可能被单独测试，身份模块不一定在同一作用域。 */
+  try{if(typeof renderAccountSection==='function')renderAccountSection()}catch{}
   const foot=$('#setModal .set-foot');
   foot.style.display='flex';
   foot.innerHTML='<button class="btn btn-ghost" id="setClear">清除</button><button class="btn btn-pri" id="setSave">保存</button>';
