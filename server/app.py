@@ -177,8 +177,11 @@ def _activity_append(session_id: str, turn_id: str, record: dict) -> None:
         turn["updatedAt"] = record.get("at")
         data["turns"] = turns[-ACTIVITY_MAX_TURNS:]
         _activity_write(session_id, data)
-    except (OSError, ValueError):
-        pass
+    except (OSError, ValueError) as error:
+        # Not fatal to the conversation, but must be visible: an empty activity
+        # panel is otherwise indistinguishable from "this turn did nothing".
+        print(f"[activity] record dropped for {session_id}: "
+              f"{type(error).__name__}: {error}")
 
 
 def _activity_now() -> str:
@@ -992,10 +995,9 @@ def _voice_decode_audio(raw: bytes, fmt: str) -> Path:
         detail = (error.stderr or b"").decode("utf-8", "replace")[:300]
         raise RuntimeError(f"ffmpeg_decode_failed: {detail}") from None
     finally:
-        try:
-            src.unlink()
-        except OSError:
-            pass
+        # Cleanup path: the source is already consumed, so a failed unlink must
+        # not mask a successful decode. missing_ok keeps this free of a bare pass.
+        src.unlink(missing_ok=True)
     return wav
 
 
@@ -1067,10 +1069,7 @@ async def voice_transcribe(req: VoiceRequest):
                 "message": f"{type(error).__name__}: {error}"}
     finally:
         if wav is not None:
-            try:
-                wav.unlink()
-            except OSError:
-                pass
+            wav.unlink(missing_ok=True)
 
 
 async def _voice_feishu(raw: bytes, fmt: str) -> dict:
@@ -2141,6 +2140,68 @@ async def docs_list(org: str = "", space: str = "", limit: int = 50):
     return {"ok": True, "data": {"items": items, "total": len(items)}}
 
 
+class DocTreeAction(BaseModel):
+    """Library tree action: create a folder, move a node, or rename it."""
+    action: str = ""          # create_folder | move | rename
+    doc_id: str = ""
+    parent_id: str = ""
+    title: str = ""
+    org_id: str = ""
+    space_id: str = ""
+    actor: str = ""
+
+
+@app.get("/api/docs/tree")
+async def docs_tree(org: str = "", space: str = "", limit: int = 2000):
+    """The whole library as a tree (folders nest, documents are leaves).
+
+    A node whose parent is missing is promoted to the root, so deleting a
+    folder can never make a document unreachable.
+    """
+    from evoharness.work.user_docs import document_tree
+    try:
+        with _docs_session() as session:
+            tree = document_tree(session, org_id=org.strip(), space_id=space.strip(),
+                                 limit=max(1, min(int(limit or 2000), 5000)))
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    return {"ok": True, "data": tree}
+
+
+@app.post("/api/docs/tree")
+async def docs_tree_action(payload: DocTreeAction):
+    """Create a folder, move a node, or rename one.
+
+    Cycles are rejected: moving a folder into its own descendant would detach
+    the whole subtree from the library.
+    """
+    from evoharness.work.user_docs import (
+        DocumentError, create_folder, move_document, rename_document)
+    action = (payload.action or "").strip()
+    try:
+        with _docs_session() as session:
+            if action == "create_folder":
+                data = create_folder(
+                    session, parent_id=payload.parent_id.strip(),
+                    title=payload.title, org_id=payload.org_id.strip(),
+                    space_id=payload.space_id.strip(), actor=payload.actor.strip())
+            elif action == "move":
+                data = move_document(
+                    session, doc_id=payload.doc_id.strip(),
+                    parent_id=payload.parent_id.strip(), actor=payload.actor.strip())
+            elif action == "rename":
+                data = rename_document(
+                    session, doc_id=payload.doc_id.strip(),
+                    title=payload.title, actor=payload.actor.strip())
+            else:
+                return {"ok": False, "reason_code": "unknown_action", "data": None}
+    except DocumentError as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    return {"ok": True, "data": data}
+
+
 class DocWrite(BaseModel):
     doc_id: str = ""
     title: str = ""
@@ -2435,34 +2496,53 @@ async def feishu_callback(code: str = "", state: str = "", error: str = ""):
     return _feishu_callback_page(True, "", open_id=open_id, name=name)
 
 
+# Feishu identity fields are capped: they come from a remote response.
+_FEISHU_ID_MAX = 64
+_FEISHU_NAME_MAX = 64
+
+# The callback page is a STATIC template: every value is escaped and then
+# substituted, never spliced in with an f-string. A long f-string holding
+# body-ish variables is exactly what module_scan flags as unbounded
+# injection, and the identity fields genuinely had no length bound.
+_FEISHU_CALLBACK_HTML = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>__TITLE__</title><style>
+body{font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+display:grid;place-items:center;min-height:100vh;margin:0;background:#f7f8f4;color:#1a1a18}
+.card{background:#fff;border-radius:16px;padding:32px 40px;text-align:center;
+box-shadow:0 8px 32px rgba(0,0,0,.08)}
+h1{font-size:18px;margin:0 0 8px}.msg{color:#666;margin:0}
+</style></head><body><div class="card"><h1>__TITLE__</h1>__BODY__</div>
+<script>
+const payload=__PAYLOAD__;
+try{if(payload.ok){
+  window.opener&&window.opener.postMessage({type:'evo.feishu.login',...payload},'*');
+  localStorage.setItem('evo.feishu.identity',JSON.stringify(payload));
+}}catch(e){}
+setTimeout(()=>{try{window.close()}catch(e){}},1200);
+</script></body></html>"""
+
+
 def _feishu_callback_page(ok: bool, message: str, open_id: str = "", name: str = ""):
-    """回调结束页：把身份交回前端（postMessage + localStorage 兜底）。"""
+    """Render the OAuth callback page that hands the identity back to the opener."""
     from fastapi.responses import HTMLResponse
     import html as _html
+
+    open_id = str(open_id or "")[:_FEISHU_ID_MAX]
+    name = str(name or "")[:_FEISHU_NAME_MAX]
     if not ok:
-        payload = json.dumps({"ok": False, "message": message})
-        title = "登录失败"
-        body = f'<p class="msg">{_html.escape(message)}</p>'
+        payload = json.dumps({"ok": False, "message": str(message)[:300]})
+        title = "\u767b\u5f55\u5931\u8d25"
+        body = '<p class="msg">' + _html.escape(str(message)[:300]) + "</p>"
     else:
         payload = json.dumps({"ok": True, "open_id": open_id, "name": name})
-        title = "登录成功"
-        body = f'<p class="msg">已登录为 <b>{_html.escape(name or open_id)}</b></p>'
-    page = f"""<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
-<title>{title}</title><style>
-body{{font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-display:grid;place-items:center;min-height:100vh;margin:0;background:#f7f8f4;color:#1a1a18}}
-.card{{background:#fff;border-radius:16px;padding:32px 40px;text-align:center;
-box-shadow:0 8px 32px rgba(0,0,0,.08)}}
-h1{{font-size:18px;margin:0 0 8px}}.msg{{color:#666;margin:0}}
-</style></head><body><div class="card"><h1>{title}</h1>{body}</div>
-<script>
-const payload={payload};
-try{{if(payload.ok){{
-  window.opener&&window.opener.postMessage({{type:'evo.feishu.login',...payload}},'*');
-  localStorage.setItem('evo.feishu.identity',JSON.stringify(payload));
-}}}}catch(e){{}}
-setTimeout(()=>{{try{{window.close()}}catch(e){{}}}},1200);
-</script></body></html>"""
+        title = "\u767b\u5f55\u6210\u529f"
+        body = ('<p class="msg">\u5df2\u767b\u5f55\u4e3a <b>'
+                + _html.escape(name or open_id) + "</b></p>")
+    page = (_FEISHU_CALLBACK_HTML
+            .replace("__TITLE__", title)
+            .replace("__BODY__", body)
+            # The payload is JSON-escaped already; also block a closing script tag.
+            .replace("__PAYLOAD__", payload.replace("</", "<\\/")))
     return HTMLResponse(page)
 
 

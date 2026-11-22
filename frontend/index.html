@@ -151,6 +151,19 @@ code{font-family:var(--app-font-mono);font-size:.92em;background:hsl(var(--town-
   transition:background var(--dur) var(--ease-town),color var(--dur) var(--ease-town);
 }
 .rail-toggle:hover{background:var(--app-hover);color:var(--app-ink)}
+/* Linger .primary-navigation-list-toggle (globals.css L1625): once the Chat
+   list is hidden, the rail keeps a 32px round button that brings it back. */
+/* Linger globals.css L1625: .primary-navigation-list-toggle is its own block
+   under the topbar, centred, 10px below it -- not a sibling of the brand. */
+.rail-list-toggle{display:flex;justify-content:center;margin:-18px 0 10px;flex:none}
+.rail-list-toggle[hidden]{display:none}
+.app.rail-open .rail-list-toggle{display:none}
+.rail-list-btn{
+  width:32px;height:32px;border-radius:999px;display:grid;place-items:center;
+  color:var(--app-muted);transition:background var(--dur) var(--ease-town),
+    color var(--dur) var(--ease-town);
+}
+.rail-list-btn:hover{background:var(--app-hover);color:var(--app-ink)}
 /* Linger stacks logo and glyph in one grid cell and cross-fades them:
    the brand shrinks away as the arrow grows in under the pointer. */
 .rail-toggle-logo{
@@ -805,6 +818,29 @@ textarea.input{height:auto;padding:8px 10px;line-height:1.5;resize:vertical}
 .lib-row .chev{color:var(--app-placeholder);flex:none;display:grid;place-items:center}
 .lib-row .chev svg{width:15px;height:15px;display:block}
 .lib-empty{padding:36px 16px;text-align:center;font-size:13.5px;color:var(--app-muted)}
+/* ── 资料库文件夹树（Linger：面包屑 + 可展开文件夹 + 行内动作） ─────────── */
+.lib-tree-bar{display:flex;align-items:center;gap:8px;margin:0 0 12px;min-width:0}
+.lib-crumbs{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden;
+  flex-wrap:wrap}
+.lib-crumb{font-size:13px;color:var(--app-muted);padding:3px 7px;border-radius:7px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
+.lib-crumb:hover{background:var(--app-hover);color:var(--app-ink)}
+.lib-crumb:last-of-type{color:var(--app-ink);font-weight:550}
+.lib-crumb-sep{color:var(--app-placeholder);font-size:12px}
+/* 每个节点是一行主按钮 + 右侧动作，动作只在 hover/聚焦时出现（不干扰阅读） */
+.lib-node{display:flex;align-items:center;gap:0;border-bottom:1px solid var(--app-border)}
+.lib-node:last-child{border-bottom:0}
+.lib-node .lib-row{flex:1;border-bottom:0;min-width:0}
+.lib-node-acts{display:flex;align-items:center;gap:2px;flex:none;padding-right:10px;
+  opacity:0;transition:opacity .14s var(--ease-town)}
+.lib-node:hover .lib-node-acts,.lib-node:focus-within .lib-node-acts{opacity:1}
+.lib-act{font-size:11.5px;color:var(--app-muted);padding:3px 6px;border-radius:6px;
+  white-space:nowrap}
+.lib-act:hover{background:var(--app-hover);color:var(--app-ink)}
+.lib-folder-ic{width:30px;height:30px;border-radius:8px;flex:none;display:grid;place-items:center;
+  background:hsl(var(--town-primary)/.10);color:hsl(var(--town-primary))}
+.lib-folder-ic svg{width:16px;height:16px}
+@media (hover:none){.lib-node-acts{opacity:1}}
 .lib-search{display:flex;align-items:center;gap:8px;margin:0 0 16px;flex-wrap:wrap}
 .lib-search .input{flex:1;min-width:180px}
 .lib-claim{
@@ -1360,6 +1396,14 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
         <span class="rail-toggle-glyph" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/><path d="m13 10 2 2-2 2"/></svg></span>
       </button>
     </div>
+    <!-- Linger room-navigation.tsx L182-195 + globals.css L1625：
+         列表隐藏后，topbar 下方单独一行居中放「显示消息列表」按钮。
+         它不是 topbar 的并列项 —— 塞进 topbar 会让收起态出现两个圆形按钮。 -->
+    <div class="rail-list-toggle" id="railShowListWrap" hidden>
+      <button class="rail-list-btn" id="railShowList" aria-controls="boardPanel" aria-label="显示消息列表" title="显示消息列表">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></svg>
+      </button>
+    </div>
     <nav class="rail-nav" id="nav" aria-label="板块">
       <button class="rail-item" data-board="chat" title="消息" aria-label="消息">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 14a2 2 0 0 1-2 2H8l-5 4V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/></svg>
@@ -1390,18 +1434,25 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
   <aside class="panel" id="boardPanel" aria-label="列表栏">
     <header class="panel-head">
       <h2 id="panelTitle">消息</h2>
+      <!-- Linger room-secondary-navigation.tsx L210-241：列表 header 是
+           [标题 "Messages"] [随手记][会议] [Hide Chat list]，收起按钮在最右侧。
+           之前把隐藏按钮塞进下面的「消息」分组行、header 里反而放了新建/搜索，
+           位置和图标语义都和 Linger 不一致。 -->
       <div class="panel-actions" id="panelActions">
-        <button class="icon-btn" id="panelSearch" aria-label="搜索">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/></svg>
-        </button>
         <button class="icon-btn" id="quickMeeting" aria-label="会议" title="会议">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3Z"/></svg>
         </button>
         <button class="icon-btn" id="quickNote" aria-label="随手记" title="随手记">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l4 4v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z"/><path d="M15 4v5h5"/><path d="M8 13h7M8 17h5"/></svg>
         </button>
+        <button class="icon-btn" id="panelSearch" aria-label="搜索" title="搜索">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/></svg>
+        </button>
         <button class="icon-btn" id="panelAction" aria-label="新建">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </button>
+        <button class="icon-btn" id="hideList" aria-controls="boardPanel" aria-expanded="true" aria-label="隐藏消息列表" title="隐藏消息列表">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></svg>
         </button>
       </div>
     </header>
@@ -1415,9 +1466,6 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
   <div id="pinnedCard"></div>
         <div class="panel-label-group">
           <span class="panel-label-text" id="sessGroupLabel">消息</span>
-          <button class="icon-btn sm" id="hideList" aria-label="隐藏消息列表" title="隐藏消息列表">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></svg>
-          </button>
           <button class="icon-btn sm" id="newChat" aria-label="新消息" title="新消息">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           </button>
@@ -1571,7 +1619,10 @@ dialog .tasks-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:4
         </div>
         <div class="ch-right">
           <span class="status" id="status" aria-label="状态"><span class="spinner"></span><span class="sr" id="statusTxt">空闲</span></span>
-          <button class="icon-btn" id="chatHistory" aria-controls="boardPanel" aria-expanded="true" aria-label="隐藏消息列表" title="隐藏消息列表">
+          <!-- Linger room-navigation.tsx L182-195：列表隐藏后必须有一个"叫回来"
+               的按钮，否则用户被困住。EvoHarness 把它放在会话 header 里，
+               与 rail 顶部的 railShowList 同源同语义（隐藏时出现）。 -->
+          <button class="icon-btn" id="chatHistory" aria-controls="boardPanel" aria-expanded="true" aria-label="显示消息列表" title="显示消息列表" hidden>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></svg>
           </button>
           <button class="icon-btn" id="chatSideToggle" aria-label="显示侧栏" title="显示侧栏">
@@ -1959,11 +2010,7 @@ $('#boardPanel').addEventListener('click',navigateFromMenu);
 $('#main').addEventListener('click',navigateFromMenu);
 /* Linger：rail 顶部的方形按钮切换展开/收起（展开 220px，露出文字与 logo） */
 $('#railBrand').onclick=()=>openWorkbenchSettings();
-$('#chatHistory').onclick=()=>{
-  if(compactNav.matches){setPanel(!$('#app').classList.contains('panel-open'),true);return}
-  const closed=$('#app').classList.toggle('side-closed');
-  setChatHistory(!closed);
-};
+
 $('#panelMask').onclick=()=>setPanel(false,true);
 compactNav.addEventListener('change',()=>setPanel(false));
 addEventListener('keydown',event=>{
@@ -2091,8 +2138,24 @@ async function openSession(id){
   const el=addAssistant(true);
   el.querySelector('.md').innerHTML='<p>这条会话创建于历史记录上线之前，直接发消息即可从头开始。</p>';
 }
+/* Linger：隐藏消息列表是**一个状态**，不是两处按钮各管一半。
+   room-navigation.tsx L182-195 —— 列表隐藏后 rail 顶部出现 "Show Chat list"；
+   room-secondary-navigation.tsx L231-240 —— 列表 header 右侧是 "Hide Chat list"。
+   所以这里维护 side-closed，并同步两端的可见性。 */
 function setChatHistory(open){
-  $('#chatHistory').setAttribute('aria-expanded',String(open));
+  const app=$('#app');
+  if(app)app.classList.toggle('side-closed',!open);
+  const hide=$('#hideList');
+  if(hide)hide.setAttribute('aria-expanded',String(open));
+  /* Linger 的 list-toggle 是 topbar 下方独立的一块：切外层容器的可见性，不是按钮本身 */
+  const back=$('#railShowListWrap');
+  if(back)back.hidden=open;
+  /* 会话 header 里的恢复入口：只有列表隐藏时出现（Linger 的 Show Chat list 语义） */
+  const headBack=$('#chatHistory');
+  if(headBack){
+    headBack.hidden=open;
+    headBack.setAttribute('aria-expanded',String(open));
+  }
 }
 $('#newChat').onclick=()=>{newSession();setView('chat');setPanel(false);$('#input').focus()};
 
@@ -4194,16 +4257,15 @@ const _quickMeeting=$('#quickMeeting');
 if(_quickMeeting)_quickMeeting.onclick=()=>rpOpenTab('meeting');
 const _quickNote=$('#quickNote');
 if(_quickNote)_quickNote.onclick=()=>{rpNoteViewDay=null;rpOpenTab('notes')};
-const _hideList=$('#hideList');
-if(_hideList)_hideList.onclick=()=>{
-  const app=$('#app');
-  const collapsed=!app.classList.contains('side-closed');
-  setChatHistory(!collapsed);
-};
-
-
+/* 列表 header 的隐藏按钮 + rail 顶部的显示按钮：都走同一个状态函数。
+   （原来这段绑了两次：先 toggle 再无条件 setChatHistory(false)，后者覆盖前者，
+   按钮只会隐藏不会显示 —— 这是用户说的「隐藏侧边栏」和 Linger 不一致的根因之一。） */
 const _hideListBtn=$('#hideList');
 if(_hideListBtn)_hideListBtn.onclick=()=>setChatHistory(false);
+const _railShowList=$('#railShowList');
+if(_railShowList)_railShowList.onclick=()=>setChatHistory(true);
+const _chatHistoryBtn=$('#chatHistory');
+if(_chatHistoryBtn)_chatHistoryBtn.onclick=()=>setChatHistory(true);
 
 
 /* 折叠侧边栏：Linger 的 56px ↔ 220px，状态记在 localStorage */
@@ -4868,8 +4930,13 @@ let knMode='recent';
 let libraryRenderSequence=0;
 let docEditing=null;
 let knDocs=null;
+/* 资料库树缓存与「当前所在文件夹」。必须在这里声明：renderLibrary 可能在
+   脚本尚未执行到文件末尾时就被调用，用后置 let 会抛 TDZ（Cannot access
+   'knTree' before initialization）。 */
+let knTree=null,libCurrentFolder='';knTree=null;
 
 async function loadDocsData(force){
+  /* 平铺列表仍保留给「最近」以外的旧调用点；树是主视图（loadDocsTree）。 */
   if(knDocs&&!force)return knDocs;
   const r=await fetchJson('/api/docs?org='+encodeURIComponent(orgId()));
   knDocs=(r&&r.ok&&r.data&&r.data.items)||[];
@@ -4898,36 +4965,186 @@ async function renderLibrary(){
   if(knMode==='search'){renderSearchTab();return}
   if(knMode==='meetings'){box.innerHTML='<div class="lib-empty">会议记录还没有接入。接入后这里会按时间列出每场会议。</div>';return}
 
-  const docs=await loadDocsData();
-  const space=sel.value;
-
-  if(knMode==='recent'){
-    const recent=docs.slice(0,4);
-    box.innerHTML='<div class="lib-block"><div class="lib-block-h">最近</div>'
-      +(recent.length
-        ? '<div class="lib-recent">'+recent.map(d=>'<button class="lib-card" data-doc-id="'+esc(d.doc_id)+'">'
-            +'<span class="lib-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v5h5"/><path d="M15 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/></svg></span>'
-            +'<span class="lib-card-title">'+esc(d.title||'未命名文档')+'</span>'
-            +'<span class="lib-card-meta">'+esc(fmtRel(Date.parse(d.updated_at))||'刚刚')+'</span></button>').join('')+'</div>'
-        : '<div class="lib-empty">最近没有更新过的文档</div>')
-      +'</div>'
-      +'<div class="lib-filter-row"><button class="pill on">全部类型</button><button class="pill">按最后修改时间排序</button></div>'
-      +'<div class="lib-list">'+(docs.length?docs.map(docRow).join(''):'<div class="lib-empty">你还没有创建文档</div>')+'</div>';
-    bindDocRows(box);
-    return;
-  }
-
   if(knMode==='shared'){
     box.innerHTML='<div class="lib-empty">还没有人与你共享文档</div>';
     return;
   }
 
-  const filtered=space?docs.filter(d=>d.space_id===space):docs;
-  box.innerHTML='<div class="lib-filter-row"><button class="pill on">全部类型</button><button class="pill">按最后修改时间排序</button></div>'
-    +'<div class="lib-list">'+(filtered.length
-      ? filtered.map(docRow).join('')
-      : '<div class="lib-empty">你还没有创建文档</div>')+'</div>';
+  /* Linger 的资料库是一个树：文件夹可展开、面包屑可回退、文档是叶子。
+     数据来自 /api/docs/tree（后端 parent_id + kind），不是前端拼出来的。 */
+  const tree=await loadDocsTree();
+  if(stale())return;
+  const space=sel.value;
+  if(knMode==='recent'){
+    const docs=flattenTree(tree);
+    const recent=docs.slice(0,4);
+    box.innerHTML='<div class="lib-block"><div class="lib-block-h">最近</div>'
+      +(recent.length
+        ? '<div class="lib-recent">'+recent.map(d=>'<button class="lib-card" data-doc-id="'+esc(d.doc_id)+'">'
+            +'<span class="lib-card-icon">'+ICONS.file+'</span>'
+            +'<span class="lib-card-title">'+esc(d.title||'未命名文档')+'</span>'
+            +'<span class="lib-card-meta">'+esc(fmtRel(Date.parse(d.updated_at))||'刚刚')+'</span></button>').join('')+'</div>'
+        : '<div class="lib-empty">最近没有更新过的文档</div>')
+      +'</div>'
+      +'<div class="lib-list">'+(docs.length?docs.map(docRow).join(''):'<div class="lib-empty">你还没有创建文档</div>')+'</div>';
+    bindDocRows(box);
+    return;
+  }
+
+  /* 我的页面：树 + 面包屑 + 新建 */
+  const crumbs=libCrumbs(tree,libCurrentFolder);
+  box.innerHTML='<div class="lib-tree-bar">'
+    +'<div class="lib-crumbs">'+crumbs.map((c,i)=>
+      '<button class="lib-crumb" data-lib-folder="'+esc(c.doc_id||'')+'">'+esc(c.title||'资料库')+'</button>'
+      +(i<crumbs.length-1?'<span class="lib-crumb-sep">/</span>':'')).join('')+'</div>'
+    +'<span class="spacer"></span>'
+    +'<button class="btn btn-sm" id="libNewFolder">新建文件夹</button></div>'
+    +'<div class="lib-list">'+renderLibNodes(libChildren(tree,libCurrentFolder))+'</div>';
   bindDocRows(box);
+  const newFolder=$('#libNewFolder');
+  if(newFolder)newFolder.onclick=()=>libCreateFolder(libCurrentFolder);
+  box.querySelectorAll('[data-lib-folder]').forEach(btn=>{
+    btn.onclick=e=>{
+      e.stopPropagation();
+      libCurrentFolder=btn.dataset.libFolder||'';
+      renderLibrary();
+    };
+  });
+  box.querySelectorAll('[data-lib-rename]').forEach(btn=>{
+    btn.onclick=e=>{e.stopPropagation();libRename(btn.dataset.libRename)};
+  });
+  box.querySelectorAll('[data-lib-move]').forEach(btn=>{
+    btn.onclick=e=>{e.stopPropagation();libMove(btn.dataset.libMove)};
+  });
+  void space;
+}
+
+/* ── 资料库树的读取与渲染（knTree/libCurrentFolder 在上方声明） ── */
+async function loadDocsTree(force){
+  if(knTree&&!force)return knTree;
+  const r=await fetchJson('/api/docs/tree?org='+encodeURIComponent(orgId()));
+  knTree=(r&&r.ok&&r.data)||{items:[],total:0};
+  return knTree;
+}
+function flattenTree(tree){
+  const out=[];
+  const walk=nodes=>nodes.forEach(n=>{
+    if((n.kind||'document')==='document')out.push(n);
+    if(n.children&&n.children.length)walk(n.children);
+  });
+  walk((tree&&tree.items)||[]);
+  out.sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')));
+  return out;
+}
+function libChildren(tree,parentId){
+  if(!parentId)return (tree&&tree.items)||[];
+  const find=nodes=>{
+    for(const n of nodes){
+      if(n.doc_id===parentId)return n;
+      const hit=n.children&&find(n.children);
+      if(hit)return hit;
+    }
+    return null;
+  };
+  const node=find((tree&&tree.items)||[]);
+  return (node&&node.children)||[];
+}
+function libCrumbs(tree,parentId){
+  const path=[{doc_id:'',title:'资料库'}];
+  if(!parentId)return path;
+  const walk=(nodes,trail)=>{
+    for(const n of nodes){
+      const next=trail.concat([{doc_id:n.doc_id,title:n.title||'未命名'}]);
+      if(n.doc_id===parentId)return next;
+      const hit=n.children&&walk(n.children,next);
+      if(hit)return hit;
+    }
+    return null;
+  };
+  return walk((tree&&tree.items)||[],path)||path;
+}
+function renderLibNodes(nodes){
+  if(!nodes||!nodes.length)return '<div class="lib-empty">这里还没有内容。用「新建文件夹」开始整理。</div>';
+  return nodes.map(n=>{
+    const isFolder=(n.kind||'document')==='folder';
+    if(isFolder){
+      return '<div class="lib-node folder">'
+        +'<button class="lib-row" data-lib-folder="'+esc(n.doc_id)+'">'
+        +'<span class="lib-folder-ic">'+ICONS.folder+'</span>'
+        +'<span class="lib-row-main"><span class="lib-row-title">'+esc(n.title||'未命名文件夹')+'</span>'
+        +'<span class="lib-row-meta">'+((n.children||[]).length)+' 项</span></span>'
+        +'<span class="chev">'+ICONS.chevron+'</span></button>'
+        +'<span class="lib-node-acts">'
+        +'<button class="lib-act" data-lib-rename="'+esc(n.doc_id)+'" title="重命名">改名</button>'
+        +'<button class="lib-act" data-lib-move="'+esc(n.doc_id)+'" title="移动到上级">上移</button>'
+        +'</span></div>';
+    }
+    return '<div class="lib-node"><button class="lib-row" data-doc-id="'+esc(n.doc_id)+'">'
+      +'<span class="lib-card-icon">'+ICONS.file+'</span>'
+      +'<span class="lib-row-main"><span class="lib-row-title">'+esc(n.title||'未命名文档')+'</span>'
+      +'<span class="lib-row-meta">rev '+(n.revision||1)+' · '+esc(fmtRel(Date.parse(n.updated_at))||'刚刚')+' · '+(n.size||0)+' 字</span></span>'
+      +'<span class="chev">'+ICONS.chevron+'</span></button>'
+      +'<span class="lib-node-acts">'
+      +'<button class="lib-act" data-lib-rename="'+esc(n.doc_id)+'" title="重命名">改名</button>'
+      +'<button class="lib-act" data-lib-move="'+esc(n.doc_id)+'" title="移动到上级">上移</button>'
+      +'</span></div>';
+  }).join('');
+}
+async function libCreateFolder(parentId){
+  const title=prompt('文件夹名称','新建文件夹');
+  if(title===null)return;
+  const r=await fetchJson('/api/docs/tree',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'create_folder',title:title||'新建文件夹',
+      parent_id:parentId||'',org_id:orgId()}),
+  });
+  if(!r||!r.ok){toast('新建文件夹失败：'+libFail(r&&r.reason_code));return}
+  knTree=null;knDocs=null;knTree=null;
+  toast('已新建文件夹');
+  renderLibrary();
+}
+async function libRename(docId){
+  const title=prompt('新名称');
+  if(title===null||!title.trim())return;
+  const r=await fetchJson('/api/docs/tree',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'rename',doc_id:docId,title:title.trim()}),
+  });
+  if(!r||!r.ok){toast('重命名失败：'+libFail(r&&r.reason_code));return}
+  knTree=null;knDocs=null;knTree=null;
+  renderLibrary();
+}
+async function libMove(docId){
+  const target=prompt('移动到哪个文件夹？留空 = 移到根目录。\n（填文件夹的名称或 id）','');
+  if(target===null)return;
+  const tree=await loadDocsTree();
+  let parentId='';
+  if(target.trim()){
+    const all=[];
+    const walk=nodes=>nodes.forEach(n=>{if((n.kind||'')==='folder')all.push(n);if(n.children&&n.children.length)walk(n.children)});
+    walk((tree&&tree.items)||[]);
+    const hit=all.find(n=>n.doc_id===target.trim())||all.find(n=>n.title===target.trim());
+    if(!hit){toast('找不到这个文件夹');return}
+    parentId=hit.doc_id;
+  }
+  const r=await fetchJson('/api/docs/tree',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'move',doc_id:docId,parent_id:parentId}),
+  });
+  if(!r||!r.ok){toast('移动失败：'+libFail(r&&r.reason_code));return}
+  knTree=null;knDocs=null;knTree=null;
+  renderLibrary();
+}
+function libFail(code){
+  const map={
+    cycle_rejected:'不能把文件夹移进它自己的子文件夹',
+    parent_not_found:'目标文件夹不存在',
+    parent_not_folder:'目标不是文件夹',
+    doc_not_found:'这个条目已经不在了',
+    unknown_action:'未知操作',
+    database_unavailable:'服务端数据库没就绪',
+  };
+  return map[code]||('操作失败：'+(code||'未知原因'));
 }
 function docRow(d){
   return '<button class="lib-row" data-doc-id="'+esc(d.doc_id)+'">'
@@ -5009,7 +5226,7 @@ function wireDocEditor(){
           org_id:orgId(),space_id:$('#knSpace').value||'',actor:(workIdentity()||{}).owner||''})});
       const j=await r.json();
       if(!j.ok){$('#docState').textContent='保存失败：'+(j.reason_code||'未知');return}
-      docEditing=j.data;knDocs=null;
+      docEditing=j.data;knDocs=null;knTree=null;
       $('#docState').textContent=j.data.action==='unchanged'?'没有改动':'已保存 rev '+j.data.revision;
       toast(j.data.action==='created'?'文档已创建':'已保存');
     }finally{save.disabled=false}
@@ -5021,7 +5238,7 @@ function wireDocEditor(){
       body:JSON.stringify({doc_id:docEditing.doc_id,actor:(workIdentity()||{}).owner||''})});
     const j=await r.json();
     if(!j.ok){toast('删除失败：'+(j.reason_code||'未知'));return}
-    toast('已删除');docEditing=null;knDocs=null;renderLibrary();
+    toast('已删除');docEditing=null;knDocs=null;knTree=null;renderLibrary();
   };
 }
 function newDoc(){
@@ -5040,7 +5257,7 @@ $('#libraryTabs').addEventListener('click',e=>{
   });
   renderLibrary();
 });
-$('#knSpace').addEventListener('change',()=>{knDocs=null;renderLibrary()});
+$('#knSpace').addEventListener('change',()=>{knDocs=null;knTree=null;renderLibrary()});
 async function enterLibrary(){await renderLibrary()}
 
 

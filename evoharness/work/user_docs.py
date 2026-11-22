@@ -32,6 +32,10 @@ class UserDocument(Base):
     doc_id: Mapped[str] = mapped_column(String(64), primary_key=True)
     org_id: Mapped[str] = mapped_column(String(64), default="", index=True)
     space_id: Mapped[str] = mapped_column(String(64), default="", index=True)
+    # Empty parent_id means the library root. Documents and folders share this
+    # table; `kind` tells them apart so one tree can hold both.
+    parent_id: Mapped[str] = mapped_column(String(64), default="", index=True)
+    kind: Mapped[str] = mapped_column(String(16), default="document", index=True)
     title: Mapped[str] = mapped_column(String(255), default="")
     revision: Mapped[int] = mapped_column(Integer, default=1)
     content_hash: Mapped[str] = mapped_column(String(64), default="")
@@ -50,6 +54,8 @@ def _view(row: UserDocument, *, with_content: bool = False) -> dict:
         "title": row.title,
         "org_id": row.org_id,
         "space_id": row.space_id,
+        "parent_id": row.parent_id or "",
+        "kind": row.kind or "document",
         "revision": row.revision,
         "updated_by": row.updated_by,
         "updated_at": row.updated_at.isoformat() if row.updated_at else "",
@@ -63,15 +69,122 @@ def _view(row: UserDocument, *, with_content: bool = False) -> dict:
 
 
 def list_documents(session: Session, *, org_id: str = "", space_id: str = "",
+                   parent_id: str | None = None, kind: str = "",
                    limit: int = 50) -> list[dict]:
+    """List the library. `parent_id=None` lists everything; `""` lists the root."""
     query = select(UserDocument).where(
         UserDocument.deleted.is_(False), UserDocument.state == "active")
     if org_id:
         query = query.where(UserDocument.org_id == org_id)
     if space_id:
         query = query.where(UserDocument.space_id == space_id)
+    if parent_id is not None:
+        query = query.where(UserDocument.parent_id == parent_id)
+    if kind:
+        query = query.where(UserDocument.kind == kind)
     query = query.order_by(UserDocument.updated_at.desc()).limit(limit)
     return [_view(row) for row in session.execute(query).scalars()]
+
+
+def document_tree(session: Session, *, org_id: str = "", space_id: str = "",
+                  limit: int = 2000) -> dict:
+    """Whole library as a tree: folders nest, documents are leaves.
+
+    A row whose parent is missing or deleted is promoted to the root so no
+    document can become unreachable just because its folder was removed.
+    """
+    rows = list_documents(session, org_id=org_id, space_id=space_id,
+                          parent_id=None, limit=limit)
+    by_id = {row["doc_id"]: {**row, "children": []} for row in rows}
+    roots: list[dict] = []
+    for row in rows:
+        node = by_id[row["doc_id"]]
+        parent = by_id.get(row.get("parent_id") or "")
+        if parent is not None and parent is not node:
+            parent["children"].append(node)
+        else:
+            roots.append(node)
+
+    def sort(nodes: list[dict]) -> None:
+        # Folders first, then by newest update: the same order Linger's library uses.
+        nodes.sort(key=lambda n: (n.get("kind") != "folder",
+                                  str(n.get("updated_at") or "")))
+        nodes.reverse()
+        for node in nodes:
+            sort(node["children"])
+
+    sort(roots)
+    return {"items": roots, "total": len(rows)}
+
+
+def _descendant_ids(session: Session, doc_id: str) -> set[str]:
+    """Collect every descendant id (cycle-safe: each id is visited once)."""
+    out: set[str] = set()
+    frontier = [doc_id]
+    while frontier:
+        current = frontier.pop()
+        children = session.execute(
+            select(UserDocument.doc_id).where(
+                UserDocument.parent_id == current,
+                UserDocument.deleted.is_(False))).scalars().all()
+        for child in children:
+            if child in out or child == doc_id:
+                continue
+            out.add(child)
+            frontier.append(child)
+    return out
+
+
+def create_folder(session: Session, *, parent_id: str = "", title: str,
+                  org_id: str = "", space_id: str = "", actor: str = "") -> dict:
+    title = (title or "").strip() or "新建文件夹"
+    doc_id = "dir_" + sha256_text(f"{parent_id}|{title}|{org_id}|{utcnow()}")[:16]
+    if parent_id and session.get(UserDocument, parent_id) is None:
+        raise DocumentError("parent_not_found")
+    row = UserDocument(
+        doc_id=doc_id, org_id=org_id, space_id=space_id, parent_id=parent_id,
+        kind="folder", title=title, revision=1, content_hash=sha256_text(""),
+        content_text="", created_by=actor, updated_by=actor)
+    session.add(row)
+    session.flush()
+    return {**_view(row, with_content=True), "action": "created"}
+
+
+def move_document(session: Session, *, doc_id: str, parent_id: str = "",
+                  actor: str = "") -> dict:
+    """Move a node under another folder. Rejects cycles and unknown parents."""
+    row = session.get(UserDocument, doc_id) if doc_id else None
+    if row is None or row.deleted or row.state != "active":
+        raise DocumentError("doc_not_found")
+    parent_id = parent_id or ""
+    if parent_id:
+        if parent_id == doc_id:
+            raise DocumentError("cycle_rejected")
+        parent = session.get(UserDocument, parent_id)
+        if parent is None or parent.deleted or parent.state != "active":
+            raise DocumentError("parent_not_found")
+        if parent.kind != "folder":
+            raise DocumentError("parent_not_folder")
+        # Moving a folder into its own descendant would detach the whole subtree.
+        if parent_id in _descendant_ids(session, doc_id):
+            raise DocumentError("cycle_rejected")
+    row.parent_id = parent_id
+    row.updated_by = actor
+    row.updated_at = utcnow()
+    session.flush()
+    return _view(row, with_content=True)
+
+
+def rename_document(session: Session, *, doc_id: str, title: str,
+                    actor: str = "") -> dict:
+    row = session.get(UserDocument, doc_id) if doc_id else None
+    if row is None or row.deleted or row.state != "active":
+        raise DocumentError("doc_not_found")
+    row.title = (title or "").strip() or row.title
+    row.updated_by = actor
+    row.updated_at = utcnow()
+    session.flush()
+    return _view(row)
 
 
 def get_document(session: Session, *, doc_id: str) -> dict | None:
@@ -125,11 +238,19 @@ def save_document(session: Session, *, doc_id: str, title: str, content: str,
 
 
 def delete_document(session: Session, *, doc_id: str, actor: str = "") -> None:
+    """Soft-delete a document; a folder takes its whole subtree with it."""
     row = session.get(UserDocument, doc_id) if doc_id else None
     if row is None or row.deleted:
         raise DocumentError("doc_not_found")
-    row.deleted = True
-    row.state = "deleted"
-    row.updated_by = actor
-    row.updated_at = utcnow()
+    targets = [row]
+    if (row.kind or "document") == "folder":
+        for child_id in _descendant_ids(session, doc_id):
+            child = session.get(UserDocument, child_id)
+            if child is not None and not child.deleted:
+                targets.append(child)
+    for target in targets:
+        target.deleted = True
+        target.state = "deleted"
+        target.updated_by = actor
+        target.updated_at = utcnow()
     session.flush()

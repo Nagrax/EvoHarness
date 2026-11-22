@@ -651,6 +651,77 @@ def main() -> int:
             record("voice_rejects_empty_audio", "POST /api/voice/transcribe",
                    "negative", False, {}, str(error))
 
+        # ── ⑯ /api/docs/tree 资料库文件夹树 ──────────────
+        try:
+            tree = client.get("/api/docs/tree", params={"org": "tree-probe"})
+            tree_body = tree.json() if tree.status_code == 200 else {}
+            record("docs_tree_readable", "GET /api/docs/tree", "happy",
+                   tree.status_code == 200 and tree_body.get("ok") is True
+                   and isinstance((tree_body.get("data") or {}).get("items"), list),
+                   {"status": tree.status_code})
+
+            # A runaway limit must be clamped, not honoured: one request must
+            # not be able to drag the whole library into memory.
+            clamped = client.get("/api/docs/tree",
+                                 params={"org": "tree-probe", "limit": 999999})
+            clamped_body = clamped.json() if clamped.status_code == 200 else {}
+            clamped_total = int((clamped_body.get("data") or {}).get("total") or 0)
+            record("docs_tree_clamps_limit", "GET /api/docs/tree", "negative",
+                   clamped_body.get("ok") is True and clamped_total <= 5000,
+                   {"status": clamped.status_code, "total": clamped_total})
+            # Another org's tree must not surface here.
+            other = client.get("/api/docs/tree", params={"org": "some-other-org"})
+            other_body = other.json() if other.status_code == 200 else {}
+            record("docs_tree_scoped_by_org", "GET /api/docs/tree", "security",
+                   other_body.get("ok") is True
+                   and int((other_body.get("data") or {}).get("total") or 0) == 0,
+                   {"total": int((other_body.get("data") or {}).get("total") or 0)})
+
+            folder = client.post("/api/docs/tree", json={
+                "action": "create_folder", "title": "probe-folder",
+                "org_id": "tree-probe"})
+            folder_body = folder.json() if folder.status_code == 200 else {}
+            folder_data = folder_body.get("data") or {}
+            folder_id = str(folder_data.get("doc_id") or "")
+            record("docs_tree_create_folder", "POST /api/docs/tree", "happy",
+                   folder_body.get("ok") is True and folder_id.startswith("dir_")
+                   and folder_data.get("kind") == "folder",
+                   {"status": folder.status_code, "doc_id": folder_id[:12]})
+
+            child = client.post("/api/docs/tree", json={
+                "action": "create_folder", "title": "probe-child",
+                "parent_id": folder_id, "org_id": "tree-probe"})
+            child_id = str(((child.json().get("data") or {}).get("doc_id") or ""))
+
+            # A folder must not be moved into its own descendant: that would
+            # detach the whole subtree and make the library render an orphan.
+            cycle = client.post("/api/docs/tree", json={
+                "action": "move", "doc_id": folder_id, "parent_id": child_id})
+            cycle_body = cycle.json() if cycle.status_code == 200 else {}
+            record("docs_tree_rejects_cycle", "POST /api/docs/tree", "security",
+                   cycle_body.get("ok") is False
+                   and cycle_body.get("reason_code") == "cycle_rejected",
+                   {"status": cycle.status_code,
+                    "reason": cycle_body.get("reason_code")})
+
+            orphan = client.post("/api/docs/tree", json={
+                "action": "move", "doc_id": "doc_does_not_exist",
+                "parent_id": folder_id})
+            orphan_body = orphan.json() if orphan.status_code == 200 else {}
+            record("docs_tree_rejects_unknown_node", "POST /api/docs/tree", "negative",
+                   orphan_body.get("ok") is False,
+                   {"reason": orphan_body.get("reason_code")})
+
+            bogus = client.post("/api/docs/tree", json={"action": "explode"})
+            bogus_body = bogus.json() if bogus.status_code == 200 else {}
+            record("docs_tree_rejects_unknown_action", "POST /api/docs/tree", "negative",
+                   bogus_body.get("ok") is False
+                   and bogus_body.get("reason_code") == "unknown_action",
+                   {"reason": bogus_body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_tree_readable", "GET /api/docs/tree", "happy", False, {},
+                   str(error))
+
         # ── ⑪ 静态资源与 favicon 不应 500 ─────────────────
         for path in ("/docs", "/openapi.json"):
             try:

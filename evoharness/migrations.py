@@ -30,7 +30,7 @@ import evoharness.channels.documents  # noqa: F401
 import evoharness.channels.meeting_notes  # noqa: F401
 import evoharness.work.user_docs  # noqa: F401  # 资料库：人写文档表
 
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 17
 logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
@@ -415,6 +415,13 @@ def migrate(engine: Engine, *, backup_dir: str | Path | None = None, context: Mi
                 "baseline_node_source": "VARCHAR(16) NOT NULL DEFAULT ''",
             }.items():
                 _add(conn, "work_artifact_receipts", column, ddl)
+        # v17（资料库文件夹树，用户已确认的决定）：文档与文件夹同表，
+        # 靠 parent_id 成树、kind 区分。存量行默认落在根目录、视为文档。
+        if _table_exists(conn, "user_documents"):
+            _add(conn, "user_documents", "parent_id",
+                 "VARCHAR(64) NOT NULL DEFAULT ''")
+            _add(conn, "user_documents", "kind",
+                 "VARCHAR(16) NOT NULL DEFAULT 'document'")
         conn.execute(
             text(
                 "INSERT OR REPLACE INTO system_state (key, value, updated_at) "
