@@ -1502,6 +1502,29 @@ cursor:col-resize;z-index:3}
 .rpanel{position:absolute;inset:0 0 0 auto;z-index:20;width:min(320px,88vw);
 box-shadow:var(--town-shadow-md)}
 }
+/* ── 右侧栏最大化（Linger globals.css L2098）──────────────────────────
+   最大化时面板占满内容区，会话正文被让位（不是盖在上面）。 */
+.rpanel.maximized{width:100%!important;max-width:none}
+.rpanel.maximized .rpanel-body{padding:18px 24px;max-width:none}
+.rpanel-bar{display:flex;align-items:center;flex:none;gap:2px;
+  border-bottom:1px solid var(--app-border);padding-right:4px}
+.rpanel-bar .rpanel-tabs{border-bottom:0;flex:1;min-width:0}
+.rpanel-max{width:26px;height:26px;flex:none;border-radius:7px;display:grid;
+  place-items:center;color:var(--app-muted);margin-right:2px}
+.rpanel-max:hover{background:var(--app-hover);color:var(--app-ink)}
+.rpanel-max[aria-pressed="true"]{background:var(--app-hover);color:var(--app-ink)}
+
+/* ── 首字基线对齐（用户：资料库/Wiki/连接器「首字根本没有对齐」）─────────
+   所有内容视图共用同一个左基线：左栏 label 与主区标题首字落在同一垂直线上。
+   --content-gutter 是唯一来源，视图 padding 都引用它。 */
+:root{--content-gutter:24px}
+.page{padding-left:var(--content-gutter);padding-right:var(--content-gutter)}
+.page.narrow{padding-left:var(--content-gutter);padding-right:var(--content-gutter)}
+.vhead{padding-left:var(--content-gutter);padding-right:var(--content-gutter)}
+.vhead h1,.page>h1{line-height:1.25}
+/* 左栏分组 label 与内容首字同一基线 */
+.panel-label,.panel-label-text{padding-left:8px}
+
 /* ── Agent 设置面板（Linger members/agent-info-content.tsx L46-52）──────
    Details / Routines / Connectors 三个页签；Details = 指令 + 运行时 + Skills。 */
 .agent-tabs{display:flex;align-items:center;gap:2px;margin:0 0 12px}
@@ -1928,7 +1951,15 @@ gap:8px;padding:0 6px;
         <div class="chat" id="chat"><div class="chat-in" id="chatIn"></div></div>
         <!-- Linger 的右侧栏：多标签，最多同时 6 个，可关闭 -->
         <aside class="rpanel" id="rpanel" aria-label="侧栏" hidden>
-          <div class="rpanel-tabs" id="rpanelTabs" role="tablist"></div>
+          <!-- Linger panel-tab-strip.tsx L106-108：标签条右侧是「最大化/还原」按钮，
+           点它把面板铺满（globals.css L2098 width:100%）。之前只做了拖宽。 -->
+          <div class="rpanel-bar">
+            <div class="rpanel-tabs" id="rpanelTabs" role="tablist"></div>
+            <button class="rpanel-max" id="rpMaximize" aria-pressed="false"
+              aria-label="最大化侧栏" title="最大化侧栏">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg>
+            </button>
+          </div>
           <div class="rpanel-body" id="rpanelBody"></div>
         </aside>
       </div>
@@ -2070,6 +2101,9 @@ gap:8px;padding:0 6px;
          不是「日报/组织/目标」三个平铺页签 —— 用户批评过那个结构。 -->
     <section class="view" id="dailyView" aria-label="Wiki">
       <header class="vhead">
+        <!-- 视觉隐藏的 h1：其它板块都有可见标题，Wiki 用页签代替了标题，
+             补一个 h1 保持无障碍语义与首字基线一致（屏幕阅读器需要页面标题）。 -->
+        <h1 class="sr-only">Wiki</h1>
         <nav class="board-tabs" id="wikiHomeTabs" role="tablist" aria-label="Wiki 视图" data-group="wiki">
           <button class="board-tab wiki-home-tab" role="tab" data-wiki-tab="profile" aria-selected="true">Profile</button>
           <button class="board-tab wiki-home-tab" role="tab" data-wiki-tab="wiki" aria-selected="false">Wiki</button>
@@ -4393,6 +4427,22 @@ function rpShow(){
   if(chip)chip.setAttribute('aria-expanded',String(rpIsOpen()));
   rpPaintTabs();
   rpPaintBody();
+  rpSyncMaximize();
+}
+/* Linger：最大化时面板 width:100%，其它栏收起来；按钮图标与 aria 跟着变 */
+let rpMaximized=false;
+function rpSyncMaximize(){
+  const panel=rpEl();
+  const btn=$('#rpMaximize');
+  if(panel)panel.classList.toggle('maximized',rpMaximized);
+  if(btn){
+    btn.setAttribute('aria-pressed',String(rpMaximized));
+    btn.setAttribute('aria-label',rpMaximized?'还原侧栏':'最大化侧栏');
+    btn.title=rpMaximized?'还原侧栏':'最大化侧栏';
+    btn.innerHTML=rpMaximized
+      ?'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v6H3"/><path d="M15 21v-6h6"/><path d="m3 9 7-7"/><path d="m21 15-7 7"/></svg>'
+      :'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></svg>';
+  }
 }
 
 /* Linger panelTabKey()：同类不同上下文是不同标签（两个 Agent = 两个标签）。 */
@@ -5199,6 +5249,13 @@ if(_chatAttachInput)_chatAttachInput.onchange=e=>{
 const _chatModel=$('#chatModel');
 if(_chatModel)_chatModel.onclick=()=>openModelPicker();
 composerModelPaint();
+
+/* Linger：右侧栏最大化/还原 */
+const _rpMaximize=$('#rpMaximize');
+if(_rpMaximize)_rpMaximize.onclick=()=>{
+  rpMaximized=!rpMaximized;
+  rpSyncMaximize();
+};
 
 /* 列表 header 的搜索按钮：聚焦并全选下方搜索框（不再是死按钮） */
 const _panelSearch=$('#panelSearch');
