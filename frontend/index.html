@@ -2152,6 +2152,40 @@ gap:8px;padding:0 6px;
 .wiki-row .n{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .wiki-row .chev{color:var(--app-muted);opacity:.7}
 .wiki-side-empty{padding:8px;font-size:12px;line-height:18px;color:var(--app-muted)}
+/* 资料库改名与移动（照 Linger：内联 33px 输入 + 文件夹选择对话框） */
+.lib-row-edit{cursor:default;padding-top:6px;padding-bottom:6px}
+.lib-rename{height:33px;width:100%;min-width:0;border:none;border-radius:6px;background:var(--app-surface);
+box-shadow:0 0 0 1px var(--app-border-strong);padding:0 8px;font:inherit;font-size:13.5px;
+line-height:18px;color:var(--app-ink);outline:none}
+.lib-rename:focus{box-shadow:0 0 0 3px var(--app-ring)}
+.set-modal.lib-move{width:min(560px,calc(100vw - 32px))}
+.lib-move .set-foot{display:flex}
+.lib-move .set-body{padding:12px 16px 16px;gap:10px}
+.lm-search-wrap{position:relative;display:block}
+.lm-search{height:36px;width:100%;border:none;border-radius:8px;background:var(--app-surface);
+box-shadow:var(--town-shadow-outline);font-size:13px;color:var(--app-ink);outline:none}
+.lib-move .lm-search{height:36px;padding:0 10px 0 34px}
+.lm-search:focus{box-shadow:0 0 0 4px var(--app-ring)}
+.lm-search-ic{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:16px;height:16px;
+color:var(--app-muted);pointer-events:none;display:grid;place-items:center}
+.lm-search-ic svg{width:16px;height:16px}
+.lm-tree{min-height:196px;max-height:46vh;overflow:auto;border-radius:8px;
+box-shadow:var(--town-shadow-outline);padding:4px}
+.lm-row{display:flex;align-items:center;min-height:38px;border-radius:6px;padding-right:8px;color:var(--app-body)}
+.lm-row:hover{background:var(--app-hover)}
+.lm-row.on{background:var(--app-selected);color:var(--app-ink)}
+.lm-twist{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:5px;color:var(--app-muted)}
+.lm-twist:hover{color:var(--app-ink)}
+.lm-twist svg{width:14px;height:14px;transition:transform var(--dur)}
+.lm-twist[aria-expanded="true"] svg{transform:rotate(90deg)}
+.lm-pick{flex:1;min-width:0;display:flex;align-items:center;gap:8px;text-align:left;padding:8px 4px;
+font-size:13px;color:inherit;background:none;border:0;cursor:pointer}
+.lm-pick svg{width:16px;height:16px;color:var(--app-muted);flex:none}
+.lm-pick .lm-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lm-pick .lm-path{display:block;font-size:11px;color:var(--app-muted);
+overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lm-cur{font-size:11px;color:var(--app-muted);flex:none;margin-left:6px}
+.lm-empty{padding:32px 12px;text-align:center;font-size:12.5px;color:var(--app-muted)}
 </style>
 </head>
 <body data-view="chat">
@@ -2649,6 +2683,24 @@ gap:8px;padding:0 6px;
   </div>
   <div class="set-body"></div>
   <div class="set-foot"></div>
+</div>
+
+<div class="set-mask" id="libMoveMask"></div>
+<div class="set-modal lib-move" id="libMoveModal" role="dialog" aria-modal="true" aria-label="移动">
+  <div class="set-head"><h3 id="libMoveTitle">移动</h3>
+    <button class="x" id="libMoveClose" aria-label="关闭"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+  </div>
+  <div class="set-body">
+    <label class="lm-search-wrap">
+      <span class="lm-search-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+      <input class="lm-search" id="libMoveSearch" placeholder="搜索文件夹" aria-label="搜索文件夹" role="searchbox" autocomplete="off">
+    </label>
+    <div class="lm-tree" id="libMoveTree" role="tree" aria-label="目标文件夹"></div>
+  </div>
+  <div class="set-foot">
+    <button class="btn btn-sm" id="libMoveCancel">取消</button>
+    <button class="btn btn-sm btn-pri" id="libMoveGo">移到这里</button>
+  </div>
 </div>
 
 <div class="drawer-mask" id="drawerMask"></div>
@@ -8124,7 +8176,16 @@ async function renderLibrary(){
     };
   });
   box.querySelectorAll('[data-lib-rename]').forEach(btn=>{
-    btn.onclick=e=>{e.stopPropagation();libRename(btn.dataset.libRename)};
+    btn.onclick=e=>{e.stopPropagation();libRenameStart(btn.dataset.libRename)};
+  });
+  box.querySelectorAll('[data-lib-rename-input]').forEach(inp=>{
+    const id=inp.dataset.libRenameInput;
+    inp.onkeydown=e=>{
+      if(e.key==='Enter'){e.preventDefault();libRenameCommit(id,inp.value)}
+      else if(e.key==='Escape'){e.preventDefault();libRenaming='';renderLibrary()}
+    };
+    inp.onblur=()=>{if(libRenaming===id)libRenameCommit(id,inp.value)};
+    setTimeout(()=>{if(inp.isConnected){inp.focus();inp.select()}},0);
   });
   box.querySelectorAll('[data-lib-move]').forEach(btn=>{
     btn.onclick=e=>{e.stopPropagation();libMove(btn.dataset.libMove)};
@@ -8176,78 +8237,252 @@ function libCrumbs(tree,parentId){
   };
   return walk((tree&&tree.items)||[],path)||path;
 }
+let libRenaming='';
+function libNodeIcon(n,isFolder){
+  return isFolder?('<span class="lib-folder-ic">'+ICONS.folder+'</span>')
+    :('<span class="lib-card-icon">'+ICONS.file+'</span>');
+}
+function libRowActions(n){
+  return '<span class="lib-node-acts">'
+    +'<button class="lib-act" data-lib-rename="'+esc(n.doc_id)+'" title="重命名">改名</button>'
+    +'<button class="lib-act" data-lib-move="'+esc(n.doc_id)+'" title="移动">移动</button>'
+    +'</span>';
+}
+function libRenameRow(n,isFolder){
+  /* Linger 的改名是行内输入（h-33 / Enter 提交 / Esc 取消），不是浏览器 prompt。 */
+  return '<div class="lib-node'+(isFolder?' folder':'')+'">'
+    +'<div class="lib-row lib-row-edit">'+libNodeIcon(n,isFolder)
+    +'<span class="lib-row-main"><input class="lib-rename" data-lib-rename-input="'+esc(n.doc_id)+'"'
+    +' value="'+esc(n.title||'')+'" aria-label="重命名" spellcheck="false"></span>'
+    +'</div></div>';
+}
 function renderLibNodes(nodes){
   if(!nodes||!nodes.length)return '<div class="lib-empty">这里还没有内容。用「新建文件夹」开始整理。</div>';
   return nodes.map(n=>{
     const isFolder=(n.kind||'document')==='folder';
+    if(libRenaming===n.doc_id)return libRenameRow(n,isFolder);
     if(isFolder){
       return '<div class="lib-node folder">'
         +'<button class="lib-row" data-lib-folder="'+esc(n.doc_id)+'">'
-        +'<span class="lib-folder-ic">'+ICONS.folder+'</span>'
+        +libNodeIcon(n,true)
         +'<span class="lib-row-main"><span class="lib-row-title">'+esc(n.title||'未命名文件夹')+'</span>'
         +'<span class="lib-row-meta">'+((n.children||[]).length)+' 项</span></span>'
         +'<span class="chev">'+ICONS.chevron+'</span></button>'
-        +'<span class="lib-node-acts">'
-        +'<button class="lib-act" data-lib-rename="'+esc(n.doc_id)+'" title="重命名">改名</button>'
-        +'<button class="lib-act" data-lib-move="'+esc(n.doc_id)+'" title="移动到上级">上移</button>'
-        +'</span></div>';
+        +libRowActions(n)+'</div>';
     }
     return '<div class="lib-node"><button class="lib-row" data-doc-id="'+esc(n.doc_id)+'">'
-      +'<span class="lib-card-icon">'+ICONS.file+'</span>'
+      +libNodeIcon(n,false)
       +'<span class="lib-row-main"><span class="lib-row-title">'+esc(n.title||'未命名文档')+'</span>'
       +'<span class="lib-row-meta">rev '+(n.revision||1)+' · '+esc(fmtRel(Date.parse(n.updated_at))||'刚刚')+' · '+(n.size||0)+' 字</span></span>'
       +'<span class="chev">'+ICONS.chevron+'</span></button>'
-      +'<span class="lib-node-acts">'
-      +'<button class="lib-act" data-lib-rename="'+esc(n.doc_id)+'" title="重命名">改名</button>'
-      +'<button class="lib-act" data-lib-move="'+esc(n.doc_id)+'" title="移动到上级">上移</button>'
-      +'</span></div>';
+      +libRowActions(n)+'</div>';
   }).join('');
 }
 async function libCreateFolder(parentId){
-  const title=prompt('文件夹名称','新建文件夹');
-  if(title===null)return;
+  /* Linger 新建后立刻进入改名态：先建一个不冲突的默认名，再让用户就地改。
+     不用 prompt —— 它无法样式化，也没有取消/校验的行内反馈。 */
+  const tree=await loadDocsTree();
+  const siblings=libChildren(tree,parentId).filter(n=>(n.kind||'')==='folder');
+  let name='新建文件夹',seq=2;
+  const taken=t=>siblings.some(n=>String(n.title||'')===t);
+  while(taken(name))name='新建文件夹 '+(seq++);
   const r=await fetchJson('/api/docs/tree',{
     method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({action:'create_folder',title:title||'新建文件夹',
+    body:JSON.stringify({action:'create_folder',title:name,
       parent_id:parentId||'',org_id:orgId()}),
   });
   if(!r||!r.ok){toast('新建文件夹失败：'+libFail(r&&r.reason_code));return}
-  knTree=null;knDocs=null;knTree=null;
-  toast('已新建文件夹');
+  const created=(r.data&&(r.data.doc_id||r.data.id))||'';
+  knTree=null;knDocs=null;
+  libRenaming=created;
   renderLibrary();
 }
-async function libRename(docId){
-  const title=prompt('新名称');
-  if(title===null||!title.trim())return;
+function libRenameStart(docId){
+  libRenaming=docId||'';
+  renderLibrary();
+}
+async function libRenameCommit(docId,value){
+  const title=String(value||'').trim();
+  libRenaming='';
+  if(!title){toast('名称不能为空，已保留原名');renderLibrary();return}
   const r=await fetchJson('/api/docs/tree',{
     method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({action:'rename',doc_id:docId,title:title.trim()}),
+    body:JSON.stringify({action:'rename',doc_id:docId,title:title}),
   });
-  if(!r||!r.ok){toast('重命名失败：'+libFail(r&&r.reason_code));return}
-  knTree=null;knDocs=null;knTree=null;
+  if(!r||!r.ok){toast('重命名失败：'+libFail(r&&r.reason_code));renderLibrary();return}
+  knTree=null;knDocs=null;
   renderLibrary();
 }
-async function libMove(docId){
-  const target=prompt('移动到哪个文件夹？留空 = 移到根目录。\n（填文件夹的名称或 id）','');
-  if(target===null)return;
-  const tree=await loadDocsTree();
-  let parentId='';
-  if(target.trim()){
-    const all=[];
-    const walk=nodes=>nodes.forEach(n=>{if((n.kind||'')==='folder')all.push(n);if(n.children&&n.children.length)walk(n.children)});
-    walk((tree&&tree.items)||[]);
-    const hit=all.find(n=>n.doc_id===target.trim())||all.find(n=>n.title===target.trim());
-    if(!hit){toast('找不到这个文件夹');return}
-    parentId=hit.doc_id;
+function libRename(docId){libRenameStart(docId)}
+
+/* ── 移动对话框（照 Linger move-folder-picker-dialog）─────────────────
+   树 + 搜索 + 「移到这里」；当前所在位置标「当前」，目标与当前相同则按钮禁用。
+   不可选的目标：自己、以及自己的子树（后端也会拒 cycle_rejected）。 */
+let libMoveDoc='',libMoveIsFolder=false,libMoveParent='',libMoveTarget='';
+let libMoveQuery='',libMoveExpanded=new Set(),libMoveIndex=null;
+
+function libWalkFolders(tree,excludeId){
+  const children=new Map(),paths=new Map(),byId=new Map();
+  const walk=(nodes,parentId,trail,blocked)=>{
+    (nodes||[]).forEach(n=>{
+      if((n.kind||'')!=='folder')return;
+      const isBlocked=blocked||n.doc_id===excludeId;
+      if(isBlocked)return;
+      const path=trail.concat([n.title||'未命名文件夹']);
+      byId.set(n.doc_id,n);paths.set(n.doc_id,path.join(' / '));
+      const list=children.get(parentId)||[];list.push(n);children.set(parentId,list);
+      walk(n.children||[],n.doc_id,path,isBlocked);
+    });
+  };
+  walk((tree&&tree.items)||[],'',[],false);
+  children.forEach(list=>list.sort((a,b)=>String(a.title||'').localeCompare(String(b.title||''),'zh')));
+  return {children,paths,byId};
+}
+function libFindNode(tree,docId){
+  let hit=null;
+  const walk=nodes=>(nodes||[]).forEach(n=>{
+    if(n.doc_id===docId)hit=n;
+    else if(n.children&&n.children.length)walk(n.children);
+  });
+  walk((tree&&tree.items)||[]);
+  return hit;
+}
+function libParentOf(tree,docId){
+  let parent='';
+  const walk=(nodes,pid)=>(nodes||[]).forEach(n=>{
+    if(n.doc_id===docId)parent=pid;
+    else if(n.children&&n.children.length)walk(n.children,n.doc_id);
+  });
+  walk((tree&&tree.items)||[],'');
+  return parent;
+}
+function libAncestors(tree,docId){
+  const path=[];
+  const walk=(nodes,trail)=>(nodes||[]).some(n=>{
+    if(n.doc_id===docId){path.push(...trail);return true}
+    if(n.children&&n.children.length)return walk(n.children,trail.concat([n.doc_id]));
+    return false;
+  });
+  walk((tree&&tree.items)||[],[]);
+  return path;
+}
+function libMoveTreeHtml(children,paths,parentId,level){
+  return (children.get(parentId)||[]).map(n=>{
+    const kids=children.get(n.doc_id)||[];
+    const open=libMoveExpanded.has(n.doc_id);
+    const target=libMoveTarget===n.doc_id;
+    const current=libMoveParent===n.doc_id;
+    return '<div class="lm-row'+(target?' on':'')+'" role="treeitem" aria-level="'+level+'"'
+      +' aria-selected="'+(target?'true':'false')+'"'+(kids.length?' aria-expanded="'+(open?'true':'false')+'"':'')+'>'
+      +(kids.length
+        ?'<button class="lm-twist" data-lm-twist="'+esc(n.doc_id)+'" aria-label="'+(open?'收起':'展开')+'" aria-expanded="'+(open?'true':'false')+'">'+ICONS.chevron+'</button>'
+        :'<span class="lm-twist" aria-hidden="true"></span>')
+      +'<button class="lm-pick" data-lm-pick="'+esc(n.doc_id)+'">'+ICONS.folder
+      +'<span class="lm-name">'+esc(n.title||'未命名文件夹')+'</span></button>'
+      +(current?'<span class="lm-cur">当前</span>':'')
+      +'</div>'
+      +(kids.length&&open?'<div role="group">'+libMoveTreeHtml(children,paths,n.doc_id,level+1)+'</div>':'');
+  }).join('');
+}
+function libMoveRender(){
+  const tree=libMoveIndex?libMoveIndex.tree:null;
+  const idx=libMoveIndex?libMoveIndex.idx:null;
+  const box=$('#libMoveTree');
+  if(!box||!idx)return;
+  const query=libMoveQuery.trim().toLowerCase();
+  let html='';
+  if(query){
+    const hits=[...idx.paths.entries()]
+      .filter(([,path])=>path.toLowerCase().includes(query))
+      .sort((a,b)=>a[1].localeCompare(b[1],'zh'))
+      .slice(0,80);
+    html=hits.length?hits.map(([id,path])=>{
+      const node=idx.byId.get(id)||{};
+      return '<div class="lm-row'+(libMoveTarget===id?' on':'')+'" role="treeitem" aria-selected="'+(libMoveTarget===id?'true':'false')+'">'
+        +'<span class="lm-twist" aria-hidden="true"></span>'
+        +'<button class="lm-pick" data-lm-pick="'+esc(id)+'">'+ICONS.folder
+        +'<span class="lm-name">'+esc(node.title||'')+'<span class="lm-path">'+esc(path)+'</span></span></button>'
+        +(libMoveParent===id?'<span class="lm-cur">当前</span>':'')
+        +'</div>';
+    }).join(''):'<div class="lm-empty">没有匹配的文件夹</div>';
+  }else{
+    const rootCurrent=libMoveParent==='';
+    html='<div class="lm-row'+(libMoveTarget===''?' on':'')+'" role="treeitem" aria-level="1" aria-selected="'+(libMoveTarget===''?'true':'false')+'">'
+      +'<span class="lm-twist" aria-hidden="true"></span>'
+      +'<button class="lm-pick" data-lm-pick="">'+ICONS.folder
+      +'<span class="lm-name">资料库</span></button>'
+      +(rootCurrent?'<span class="lm-cur">当前</span>':'')
+      +'</div>'
+      +'<div role="group">'+libMoveTreeHtml(idx.children,idx.paths,'',2)+'</div>';
   }
+  box.innerHTML=html;
+  const go=$('#libMoveGo');
+  if(go)go.disabled=libMoveTarget===libMoveParent;
+  void tree;
+}
+async function libMoveOpen(docId){
+  const tree=await loadDocsTree(true);
+  const node=libFindNode(tree,docId);
+  if(!node){toast('这个条目已经不在了');return}
+  libMoveDoc=docId;
+  libMoveIsFolder=(node.kind||'document')==='folder';
+  libMoveParent=libParentOf(tree,docId);
+  libMoveTarget=libMoveParent;
+  libMoveQuery='';
+  libMoveIndex={tree,idx:libWalkFolders(tree,libMoveIsFolder?docId:'')};
+  libMoveExpanded=new Set(libAncestors(tree,libMoveParent));
+  $('#libMoveTitle').textContent='移动「'+(node.title||'未命名')+'」';
+  $('#libMoveSearch').value='';
+  $('#libMoveTree').innerHTML='';
+  $('#libMoveModal').classList.add('open');
+  $('#libMoveMask').classList.add('open');
+  libMoveRender();
+  setTimeout(()=>$('#libMoveSearch').focus(),0);
+  document.addEventListener('keydown',libMoveKey);
+}
+function libMoveClose(){
+  const modal=$('#libMoveModal');
+  if(!modal||!modal.classList.contains('open'))return;
+  modal.classList.remove('open');
+  $('#libMoveMask').classList.remove('open');
+  document.removeEventListener('keydown',libMoveKey);
+}
+function libMoveKey(e){
+  if(e.key==='Escape'){e.preventDefault();libMoveClose()}
+}
+async function libMoveConfirm(){
+  if(libMoveTarget===libMoveParent){toast('已经在这个位置');return}
   const r=await fetchJson('/api/docs/tree',{
     method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({action:'move',doc_id:docId,parent_id:parentId}),
+    body:JSON.stringify({action:'move',doc_id:libMoveDoc,parent_id:libMoveTarget||''}),
   });
   if(!r||!r.ok){toast('移动失败：'+libFail(r&&r.reason_code));return}
-  knTree=null;knDocs=null;knTree=null;
+  const moved=libMoveDoc;
+  libMoveClose();
+  knTree=null;knDocs=null;
+  toast('已移动');
   renderLibrary();
+  void moved;
 }
+function libMove(docId){libMoveOpen(docId)}
+$('#libMoveClose').onclick=libMoveClose;
+$('#libMoveCancel').onclick=libMoveClose;
+$('#libMoveMask').onclick=libMoveClose;
+$('#libMoveGo').onclick=libMoveConfirm;
+$('#libMoveSearch').oninput=e=>{libMoveQuery=e.target.value;libMoveRender()};
+$('#libMoveTree').onclick=e=>{
+  const twist=e.target.closest('[data-lm-twist]');
+  if(twist){
+    const id=twist.dataset.lmTwist;
+    if(libMoveExpanded.has(id))libMoveExpanded.delete(id);else libMoveExpanded.add(id);
+    libMoveRender();return;
+  }
+  const pick=e.target.closest('[data-lm-pick]');
+  if(pick){
+    libMoveTarget=pick.dataset.lmPick||'';
+    libMoveRender();
+  }
+};
 function libFail(code){
   const map={
     cycle_rejected:'不能把文件夹移进它自己的子文件夹',
