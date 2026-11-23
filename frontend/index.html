@@ -1502,6 +1502,43 @@ cursor:col-resize;z-index:3}
 .rpanel{position:absolute;inset:0 0 0 auto;z-index:20;width:min(320px,88vw);
 box-shadow:var(--town-shadow-md)}
 }
+/* ── 会话列表拖宽（Linger components/ui/use-sidebar-width.ts L24-36/L108-110）──
+   新增一根 6px 竖向拖拽条，贴住列表栏右边缘；默认 380、范围 260~460，
+   支持拖拽、方向键（8px，Shift 32px）、Home/End、双击复位。 */
+/* 手柄必须落在面板**之内**：.panel 有 overflow:hidden，负偏移会被裁掉，
+   实测 elementFromPoint 命中面板而不是手柄，拖拽因此不触发。 */
+.panel-resize-handle{position:absolute;top:0;right:0;bottom:0;width:6px;
+  cursor:col-resize;z-index:6;background:transparent}
+.panel-resize-handle::after{content:'';position:absolute;left:2px;top:0;bottom:0;width:2px;
+  background:transparent;transition:background .15s var(--ease-town)}
+.panel-resize-handle:hover::after,
+.panel-resize-handle:focus-visible::after{background:hsl(var(--town-primary)/.35)}
+.panel-resize-handle:focus-visible{outline:none}
+#boardPanel{position:relative}
+
+/* ── 会话设置面板（Linger room-settings-panel.tsx）──────────────────────
+   分区标题 + 成员行 + 权限档 + 分享（只读快照）+ 离开（危险操作带说明）。 */
+.room-settings{display:flex;flex-direction:column;min-height:100%}
+.room-settings-h{font-size:11.5px;font-weight:550;color:var(--app-muted);
+  margin:16px 0 8px;letter-spacing:.02em}
+.room-settings-h.danger{color:hsl(0 60% 46%)}
+.room-settings-members{display:flex;flex-direction:column;gap:2px}
+.room-settings-modes{display:flex;gap:2px;padding:2px;border-radius:9px;
+  background:hsl(var(--town-sidebar))}
+.room-settings-mode{flex:1;height:28px;border-radius:7px;font-size:12px;
+  color:var(--app-muted)}
+.room-settings-mode.on{background:var(--app-surface);color:var(--app-ink);
+  font-weight:550;box-shadow:0 1px 2px hsl(var(--town-foreground)/.08)}
+.room-settings-p{font-size:11.5px;line-height:1.65;color:var(--app-muted);
+  margin:0 0 8px}
+.room-settings-link{margin-top:8px;padding:10px;border-radius:9px;
+  background:hsl(var(--town-sidebar))}
+.room-settings-url{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room-settings-url a{color:hsl(var(--town-primary));text-decoration:none}
+.room-settings-url a:hover{text-decoration:underline}
+.btn-danger{color:hsl(0 60% 46%);border:1px solid hsl(0 60% 46% / .3)}
+.btn-danger:hover{background:hsl(0 65% 50% / .08)}
+
 /* ── 头像（Linger members/actor-avatar.tsx）───────────────────────────
    人类 = 姓名首字母 + 按 hash 取的状态色（同一个人颜色恒定）；
    Agent = 品牌/动物头像。之前把两者都套了 EvoHarness logo —— 用户指出
@@ -1798,6 +1835,10 @@ gap:8px;padding:0 6px;
   <button class="panel-mask" id="panelMask" hidden></button>
 
   <aside class="panel" id="boardPanel" aria-label="列表栏">
+    <!-- Linger use-sidebar-width.ts：列表栏右边缘的竖向拖拽条（双击复位） -->
+    <div id="panelResize" class="panel-resize-handle" role="separator"
+      aria-orientation="vertical" aria-label="调整列表栏宽度"
+      aria-valuemin="260" aria-valuemax="460" aria-valuenow="380" tabindex="0"></div>
     <header class="panel-head">
       <h2 id="panelTitle">消息</h2>
       <!-- Linger room-secondary-navigation.tsx L210-241：列表 header 是
@@ -2360,6 +2401,81 @@ const state={
   homeCache:null,homeAt:0,evCache:null,
 };
 
+
+/* ── 会话列表拖宽（Linger use-sidebar-width.ts）────────────────────────
+   默认 380、范围 260~460（L24-36）；拖拽期间直写 --app-sidebar-width，
+   松手才落盘；支持方向键、Home/End、双击复位（L108-110）。 */
+const SIDEBAR_MIN=260,SIDEBAR_MAX=460,SIDEBAR_DEFAULT=380;
+function sidebarWidthClamp(w){
+  if(!Number.isFinite(w))return SIDEBAR_DEFAULT;
+  return Math.min(SIDEBAR_MAX,Math.max(SIDEBAR_MIN,Math.round(w)));
+}
+function readSidebarWidth(){
+  try{
+    const raw=localStorage.getItem('evo.sidebarWidth');
+    return raw?sidebarWidthClamp(Number(raw)):SIDEBAR_DEFAULT;
+  }catch{return SIDEBAR_DEFAULT}
+}
+function applySidebarWidth(w){
+  const clamped=sidebarWidthClamp(w);
+  document.documentElement.style.setProperty('--app-sidebar-width',clamped+'px');
+  return clamped;
+}
+function saveSidebarWidth(w){
+  const clamped=sidebarWidthClamp(w);
+  try{localStorage.setItem('evo.sidebarWidth',String(clamped))}catch{}
+  applySidebarWidth(clamped);
+  const handle=$('#panelResize');
+  if(handle)handle.setAttribute('aria-valuenow',String(clamped));
+  return clamped;
+}
+function initSidebarResize(){
+  applySidebarWidth(readSidebarWidth());
+  const handle=$('#panelResize');
+  if(!handle)return;
+  let drag=null;
+  handle.setAttribute('aria-valuemin',String(SIDEBAR_MIN));
+  handle.setAttribute('aria-valuemax',String(SIDEBAR_MAX));
+  handle.setAttribute('aria-valuenow',String(readSidebarWidth()));
+  handle.onpointerdown=e=>{
+    if(e.button!==0||drag)return;
+    e.preventDefault();
+    drag={id:e.pointerId,startX:e.clientX,startW:readSidebarWidth(),w:readSidebarWidth()};
+    handle.setPointerCapture&&handle.setPointerCapture(e.pointerId);
+  };
+  handle.onpointermove=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    /* 手柄贴在面板右边缘，会随面板一起移动：必须用「起点 + 指针位移」
+       而不是「当前边缘 - 指针」计算，否则每次移动都会把自身位移叠加进去
+       （实测拖 80px 直接顶到上限 460）。 */
+    drag.w=applySidebarWidth(drag.startW+(e.clientX-drag.startX));
+    handle.setAttribute('aria-valuenow',String(drag.w));
+  };
+  const finish=()=>{
+    if(!drag)return;
+    saveSidebarWidth(drag.w);
+    drag=null;
+  };
+  handle.onpointerup=e=>{
+    if(drag&&drag.id===e.pointerId){finish();handle.releasePointerCapture&&handle.releasePointerCapture(e.pointerId)}
+  };
+  handle.onpointercancel=finish;
+  handle.onlostpointercapture=finish;
+  /* Linger：双击复位到默认宽度 */
+  handle.ondblclick=()=>saveSidebarWidth(SIDEBAR_DEFAULT);
+  handle.onkeydown=e=>{
+    const step=e.shiftKey?32:8;
+    const cur=readSidebarWidth();
+    const next=e.key==='ArrowLeft'?cur-step
+      :e.key==='ArrowRight'?cur+step
+      :e.key==='Home'?SIDEBAR_MIN
+      :e.key==='End'?SIDEBAR_MAX
+      :undefined;
+    if(next===undefined)return;
+    e.preventDefault();
+    saveSidebarWidth(next);
+  };
+}
 
 /* ── 头像构造（Linger members/actor-avatar.tsx）──────────────────────
    人类走首字母 + hash 色；Agent 走品牌头像。两者都是 20% 圆角方块。
@@ -4732,6 +4848,53 @@ document.addEventListener('click',e=>{
   const infoDoc=t.closest&&t.closest('[data-rpinfodoc]');
   if(infoDoc){setView('knowledge');return}
   if(t.id==='rpRoomEdit'){rpOpenTab('roomSettings');return}
+  /* 会话设置（照 Linger room-settings-panel 的动作） */
+  if(t.id==='rpSettingsEdit'){
+    const cur=(state.sessions.find(x=>x.id===state.sid)||{}).title||'新会话';
+    const next=prompt('会话名称',cur);
+    if(next!==null&&next.trim()){
+      const s2=state.sessions.find(x=>x.id===state.sid);
+      if(s2){s2.title=next.trim();saveSessions();renderSessions();
+        const tt=$('#chatTitle');if(tt)tt.textContent=next.trim().slice(0,26);}
+      rpShow();
+    }
+    return;
+  }
+  const setMode=t.closest&&t.closest('[data-rpset-mode]');
+  if(setMode){
+    const target=document.querySelector('#modeRow .mode[data-mode="'+setMode.dataset.rpsetMode+'"]');
+    if(target)target.click();
+    rpShow();
+    return;
+  }
+  if(t.id==='rpSettingsShare'){
+    /* 只读快照：把当前会话导出成本机可读的 JSON，直接给 data URL 链接 */
+    const sess=state.sessions.find(x=>x.id===state.sid)||{};
+    const snapshot={title:sess.title||'新会话',created_at:new Date().toISOString(),
+      messages:(sess.messages||[]).map(m=>({role:m.role,content:m.content||m.text||''}))};
+    let url='';
+    try{
+      url='data:application/json;charset=utf-8,'+encodeURIComponent(JSON.stringify(snapshot,null,2));
+    }catch{}
+    const box=$('#rpSettingsLink');
+    if(box){
+      box.hidden=false;
+      box.innerHTML='<div class="rp-kv"><span>会话链接</span><span class="room-settings-url">'
+        +'<a href="'+esc(url)+'" download="conversation-snapshot.json">下载只读快照</a></span></div>'
+        +'<p class="room-settings-p">快照只包含此刻已有的 '+snapshot.messages.length+' 条消息，'
+        +'存在你本机，不会上传。</p>';
+    }
+    return;
+  }
+  if(t.id==='rpSettingsLeave'){
+    if(!confirm('离开这个会话？消息历史会保留在本地，但不再显示在当前视图。'))return;
+    state.sid=null;state.cur=null;state.curText='';
+    if(typeof saveSessions==='function')saveSessions();
+    if(typeof renderSessions==='function')renderSessions();
+    rpTabs=[];rpActive=null;rpShow();
+    toast('已离开会话');
+    return;
+  }
   const tab=t.closest&&t.closest('[data-rpagent]');
   if(tab){rpAgentTab=tab.dataset.rpagent;rpShow();rpAgentLoadData();return}
   const t2=t.closest&&t.closest('[data-rpagent-tab]');
@@ -4853,19 +5016,51 @@ async function rpRenderFile(){
 
 /* ── 面板 7：会话设置（Linger RoomSettingsPanel）──
    改的是「这个会话」：标题、权限档、模型。不是全局设置页。 */
+/* 会话设置（Linger room-settings-panel.tsx L108-175 + room-settings.messages.ts）
+   结构：居中 header（头像+名称+编辑+成员数）→ Members 区 →
+   分享会话（只读快照）→ 离开会话（危险操作，带说明）。 */
 function rpRenderSettings(){
-  const s=state.sessions.find(x=>x.id===state.sid)||{};
-  return '<div class="rp-sec"><h4>会话名称</h4>'
-    +'<input class="rp-input" id="rpRoomTitle" value="'+esc(s.title||'新会话')+'" aria-label="会话名称"></div>'
-    +'<div class="rp-sec"><h4>权限档</h4>'
-    +'<div class="rp-seg" id="rpRoomMode">'
-    +['plan','acceptEdits','bypassPermissions'].map(m=>{
-      const on=state.mode===m;
-      const label=m==='plan'?'只读':(m==='acceptEdits'?'自动编辑':'完全放行');
-      return '<button class="rp-seg-b'+(on?' on':'')+'" data-mode="'+m+'">'+label+'</button>';
-    }).join('')+'</div></div>'
-    +'<div class="rp-sec"><h4>模型</h4>'
-    +'<button class="btn btn-sm" id="rpOpenModel">打开模型设置</button></div>';
+  const sess=state.sessions.find(x=>x.id===state.sid)||{};
+  const name=sess.title||'新会话';
+  const me=(workIdentity()||{}).owner||'未设置';
+  const members=[{name:me,kind:'human'},{name:'EvoHarness',kind:'agent'}];
+  const stack=members.map(m=>'<span class="room-info-av">'+avatarHtml(m.name,m.kind,18)+'</span>').join('');
+  return '<div class="room-settings">'
+    /* header：L108-133 */
+    +'<header class="room-info-head">'
+    +'<span class="room-info-big-av">'+avatarHtml(name,'agent',64)+'</span>'
+    +'<div class="room-info-name"><h3>'+esc(name)+'</h3>'
+    +'<button class="room-info-edit" id="rpSettingsEdit" aria-label="编辑会话名称" title="编辑会话名称">'
+    +'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>'
+    +'</button></div>'
+    +'<span class="room-info-count"><span class="room-info-stack">'+stack+'</span>'
+    +members.length+'</span></header>'
+    /* Members：L140-150 */
+    +'<h4 class="room-settings-h">成员</h4>'
+    +'<div class="room-settings-members">'+members.map(m=>
+        '<div class="room-info-row"><span class="room-info-row-av">'+avatarHtml(m.name,m.kind,24)+'</span>'
+        +'<span class="room-info-row-n">'+esc(m.name)+'</span>'
+        +'<span class="room-info-row-k">'+(m.kind==='agent'?'Agent':'所有者')+'</span></div>').join('')
+    +'</div>'
+    /* 权限档：EvoHarness 真实生效的设置 */
+    +'<h4 class="room-settings-h">工作方式</h4>'
+    +'<div class="room-settings-modes">'+['plan','acceptEdits','bypassPermissions'].map(m=>{
+        const on=state.mode===m;
+        const label=m==='plan'?'只读':(m==='acceptEdits'?'自动编辑':'完全放行');
+        return '<button class="room-settings-mode'+(on?' on':'')+'" data-rpset-mode="'+m+'">'+label+'</button>';
+      }).join('')+'</div>'
+    /* 分享会话：L160-175（Linger：只读快照，未登录可读） */
+    +'<h4 class="room-settings-h">分享会话</h4>'
+    +'<p class="room-settings-p">生成一份只读快照，用于分享或排障。任何拿到链接的人都能读到这里已有的消息，'
+    +'后续新增消息与改动不会被包含。</p>'
+    +'<button class="btn btn-sm" id="rpSettingsShare">生成分享链接</button>'
+    +'<div id="rpSettingsLink" class="room-settings-link" hidden></div>'
+    /* 离开会话：L175-213（危险操作，必须有说明） */
+    +'<h4 class="room-settings-h danger">离开会话</h4>'
+    +'<p class="room-settings-p">离开后不再从这个会话收到消息，也无法继续发送，'
+    +'但角色、已有访问权限与消息历史保持不变，随时可以回来。</p>'
+    +'<button class="btn btn-sm btn-danger" id="rpSettingsLeave">离开</button>'
+    +'</div>';
 }
 
 /* ── 面板 8：会话信息（Linger RoomInfoPanel）──
@@ -5385,6 +5580,9 @@ if(_chatAttachInput)_chatAttachInput.onchange=e=>{
 const _chatModel=$('#chatModel');
 if(_chatModel)_chatModel.onclick=()=>openModelPicker();
 composerModelPaint();
+
+/* 会话列表拖宽：恢复上次宽度并挂上拖拽（Linger use-sidebar-width.ts） */
+initSidebarResize();
 
 /* Linger：右侧栏最大化/还原 */
 const _rpMaximize=$('#rpMaximize');
