@@ -484,6 +484,20 @@ background:transparent;position:relative;z-index:2;flex-wrap:wrap;
 .page.tight{padding:8px 20px 32px}
 .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:28px 16px;text-align:center;font-size:13px;color:var(--app-muted);line-height:1.6}
 .empty .btn{margin-top:2px}
+/* 骨架屏（照 Linger components/ui/skeleton.tsx：布局同真实行，淡入淡出 1.5s） */
+.sk{display:block;background:hsl(var(--town-foreground)/.08);border-radius:8px;animation:sk-pulse 1.5s ease-in-out infinite}
+.sk-list{padding:2px 0}
+.sk-row{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--app-border)}
+.sk-row:last-child{border-bottom:0}
+.sk-tile{width:30px;height:30px;border-radius:8px;flex:none}
+.sk-tile.lg{width:36px;height:36px;border-radius:10px}
+.sk-lines{display:flex;flex-direction:column;gap:7px;flex:1;min-width:0}
+.sk-line{height:11px;border-radius:5px}
+.sk-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:14px}
+.sk-card{display:flex;align-items:center;gap:12px;padding:14px;border-radius:12px;box-shadow:var(--town-shadow-outline);flex-wrap:wrap}
+.sk-card .sk-line{flex:0 0 auto}
+@keyframes sk-pulse{0%,100%{opacity:1}50%{opacity:.72}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
 .err{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;background:hsl(var(--town-destructive)/.06);color:var(--app-danger);font-size:12.5px;box-shadow:0 0 0 1px hsl(var(--town-destructive)/.18)}
 .muted{color:var(--app-muted)}
 .t-xs{font-size:12px}
@@ -2375,7 +2389,7 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       <div class="scroll"><div class="page">
         <section class="hero-card" id="homeHero">
           <h2 id="homeHeroTitle">今天该我做什么</h2>
-          <p id="homeHeroSub">正在读取你的工作范围…</p>
+          <p id="homeHeroSub"><span class="sk sk-line" style="width:220px;display:inline-block;vertical-align:middle"></span></p>
           <div class="hero-actions">
             <button class="btn btn-sm" id="homeHeroGo">查看待办</button>
             <button class="btn btn-sm" id="homeHeroChat">安排新工作</button>
@@ -2426,7 +2440,7 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
       </nav>
 </div>
       <div class="scroll"><div class="page">
-        <div id="appsBody"><div class="empty">加载中…</div></div>
+        <div id="appsBody" data-sk="cards" data-sk-n="6"></div>
       </div></div>
     </section>
 
@@ -2577,7 +2591,7 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         </button>
         <h1>Wiki</h1><span class="sub" id="ogSub"></span>
       </header>
-      <div class="scroll"><div class="page" id="ogBody"><div class="dash-state">加载中…</div></div></div>
+      <div class="scroll"><div class="page" id="ogBody" data-sk="list" data-sk-n="5"></div></div>
     </section>
 
     <section class="view" id="goalsView" aria-label="目标">
@@ -2588,7 +2602,7 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         </button>
         <h1>Wiki</h1><span class="sub" id="glSub"></span>
       </header>
-      <div class="scroll"><div class="page" id="glBody"><div class="dash-state">加载中…</div></div></div>
+      <div class="scroll"><div class="page" id="glBody" data-sk="list" data-sk-n="4"></div></div>
     </section>
 
     <section class="view" id="knowledgeView" aria-label="资料库">
@@ -2662,7 +2676,7 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         <div class="spacer"></div>
         <div class="tools" id="wikiHomeTools"></div>
       </header>
-      <div class="scroll"><div class="page" id="dyBody"><div class="empty">加载中…</div></div></div>
+      <div class="scroll"><div class="page" id="dyBody" data-sk="cards" data-sk-n="4"></div></div>
     </section>
   </main>
 </div>
@@ -3115,6 +3129,11 @@ $('#panelMask').onclick=()=>setPanel(false,true);
 compactNav.addEventListener('change',()=>setPanel(false));
 addEventListener('keydown',event=>{
   if(event.key==='Escape'&&$('#app').classList.contains('panel-open'))setPanel(false,true);
+});
+/* 首屏静态容器先铺骨架，数据到了再整体替换（与 Linger 的加载态一致） */
+document.querySelectorAll('[data-sk]').forEach(el=>{
+  const count=parseInt(el.dataset.skN||'4',10)||4;
+  el.innerHTML=el.dataset.sk==='cards'?skCards(count):skList(count);
 });
 setPanel(false);
 addEventListener('hashchange',()=>{
@@ -4558,7 +4577,7 @@ async function loadHome(){
   const state=$('#homeState'),metrics=$('#homeMetrics'),tasks=$('#homeTasks'),orgBox=$('#homeOrg');
   /* 视图可能尚未挂载或已被替换：缺元素时安静退出，不让整页抛错 */
   if(!state||!metrics||!tasks||!orgBox)return;
-  state.className='dash-state';state.textContent='正在加载…';metrics.innerHTML='';tasks.innerHTML='';orgBox.innerHTML='';
+  state.className='dash-state';state.innerHTML=skList(3);metrics.innerHTML='';tasks.innerHTML='';orgBox.innerHTML='';
   const scope=$('#homeScope');
   const orgInput=$('#homeScopeOrg');
   if(!scope||!orgInput)return;
@@ -4684,6 +4703,33 @@ async function initApprovalView(){
   select.value=current;
   loadApprovalView();
 }
+/* ── 骨架屏：加载态与 Linger 一样按最终布局占位，而不是一句「加载中…」 ── */
+function skLines(widths){
+  return '<span class="sk-lines">'+widths.map(w=>'<span class="sk sk-line" style="width:'+w+'"></span>').join('')+'</span>';
+}
+function skList(count){
+  let rows='';
+  const sizes=[['52%','30%'],['38%','24%'],['64%','34%'],['46%','28%']];
+  for(let i=0;i<count;i++){
+    rows+='<div class="sk-row"><span class="sk sk-tile"></span>'+skLines(sizes[i%sizes.length])+'</div>';
+  }
+  return '<div class="sk-list" role="status" aria-busy="true"><span class="sr-only">正在读取</span>'+rows+'</div>';
+}
+function skCards(count){
+  let cards='';
+  for(let i=0;i<count;i++){
+    cards+='<div class="sk-card"><span class="sk sk-tile lg"></span>'
+      +'<span class="sk-lines"><span class="sk sk-line" style="width:'+(52+(i%3)*10)+'%"></span>'
+      +'<span class="sk sk-line" style="width:'+(30+(i%2)*8)+'%"></span></span></div>';
+  }
+  return '<div class="sk-cards" role="status" aria-busy="true"><span class="sr-only">正在读取</span>'+cards+'</div>';
+}
+function skText(lines){
+  let out='';
+  for(let i=0;i<lines;i++)out+='<div class="sk sk-line" style="width:'+(i===lines-1?'46%':'96%')+';height:12px;margin:10px 14px"></div>';
+  return '<div role="status" aria-busy="true" style="padding:6px 0"><span class="sr-only">正在读取</span>'+out+'</div>';
+}
+
 async function loadApprovalView(){
   const sequence=++approvalRequestSequence;
   const org=$('#approvalOrg').value.trim(),box=$('#approvalResults');
@@ -4691,7 +4737,7 @@ async function loadApprovalView(){
     box.innerHTML='<div class="board-empty">还没有组织。先在「组织」页建立组织，再来看审批。</div>';
     return;
   }
-  box.innerHTML='<div class="empty">加载中…</div>';
+  box.innerHTML=skList(4);
   try{
     const data=await readWorkJson('/api/work/approvals?org='+encodeURIComponent(org));const rows=data.approvals||[];
     if(sequence!==approvalRequestSequence||$('#approvalOrg').value.trim()!==org)return;
@@ -7087,7 +7133,7 @@ async function loadWikiHome(force){
 async function renderWikiProfile(box){
   const id=workIdentity()||{};
   const org=orgId();
-  box.innerHTML='<div class="empty">加载中…</div>';
+  box.innerHTML=skText(4);
   let orgView=null;
   try{const r=await fetchJson('/api/work/org?org='+encodeURIComponent(org));
     if(r&&r.ok)orgView=r.data||null}catch{}
@@ -7130,7 +7176,7 @@ function closeSettingsSafe(){try{closeSettings()}catch{}}
 
 /* ── Wiki 页签：双列 landing（Linger wiki-home-page.tsx L267-334） ── */
 async function renderWikiOverview(box,force){
-  box.innerHTML='<div class="empty">加载中…</div>';
+  box.innerHTML=skCards(4);
   const org=orgId();
   const [orgR,viewR,dailyR]=await Promise.all([
     fetchJson('/api/work/org?org='+encodeURIComponent(org)).catch(()=>null),
@@ -7785,7 +7831,7 @@ function composioGuideHtml(){
 async function loadApps(force){
   if(appsLoaded&&!force)return;
   const box=$('#appsBody');
-  box.innerHTML='<div class="empty">加载中…</div>';
+  box.innerHTML=skCards(6);
   let d;
   try{const r=await apiFetch('/api/connectors?org='+encodeURIComponent(orgId()));d=await r.json()}
   catch{box.innerHTML='<div class="empty">连接器服务不可达</div>';return}
@@ -7951,7 +7997,7 @@ async function loadOrg(){
   const scope=organizationScopeVersion,request=++organizationRequest;
   const box=$('#ogBody'),org=orgId();
   $('#ogSub').textContent='';
-  box.innerHTML='<div class="empty">加载中…</div>';
+  box.innerHTML=skList(5);
   const [orgR,viewR]=await Promise.all([
     fetchJson('/api/work/org?org='+encodeURIComponent(org)),
     fetchJson('/api/work/view?'+scopedWorkQuery(org)),
@@ -8062,7 +8108,7 @@ async function loadGoals(){
   const scope=organizationScopeVersion,request=++goalRequest;
   const box=$('#glBody'),org=orgId();
   $('#glSub').textContent='';
-  box.textContent='正在加载…';
+  box.innerHTML=skList(4);
   const [orgR,viewR]=await Promise.all([
     fetchJson('/api/work/org?org='+encodeURIComponent(org)),
     fetchJson('/api/work/view?'+scopedWorkQuery(org)),
@@ -8113,7 +8159,7 @@ async function renderLibrary(){
   /* 竞态保护：切组织会并发触发渲染，旧请求晚到不得覆盖新组织的空间 */
   const request=++libraryRenderSequence;
   const stale=()=>request!==libraryRenderSequence;
-  box.innerHTML='<div class="empty">加载中…</div>';
+  box.innerHTML=skList(6);
 
   if(!sel.options.length||sel.dataset.org!==orgId()){
     const org=orgId();
@@ -8545,7 +8591,7 @@ async function searchKnowledge(){
 }
 async function openDoc(docId){
   const box=$('#knBody');
-  box.innerHTML='<div class="empty">加载中…</div>';
+  box.innerHTML=skText(5);
   const d=await fetchJson('/api/docs/item?doc_id='+encodeURIComponent(docId));
   if(!d||!d.ok){box.innerHTML='<div class="lib-empty">文档不存在或已删除</div>';return}
   docEditing=d.data;
