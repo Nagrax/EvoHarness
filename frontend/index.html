@@ -1346,7 +1346,7 @@ font-size:12px;font-weight:600;overflow:hidden}
 .rp-hero-t{min-width:0;display:flex;flex-direction:column;gap:4px}
 .rp-hero-t b{font-size:13.5px;font-weight:580;color:var(--app-ink);
 overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* 可用性徽标：运行中脉冲，空闲为灰点 */
+/* 可用性徽标：运行中脉冲，可用为灰点 */
 .rp-badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--app-muted)}
 .rp-badge i{width:6px;height:6px;border-radius:50%;background:var(--app-placeholder);flex:none}
 .rp-badge.run{color:hsl(var(--town-primary))}
@@ -2043,7 +2043,7 @@ gap:8px;padding:0 6px;
           </button>
         </div>
         <div class="ch-right">
-          <span class="status" id="status" aria-label="状态"><span class="spinner"></span><span class="sr" id="statusTxt">空闲</span></span>
+          <span class="status" id="status" aria-label="状态"><span class="spinner"></span><span class="sr" id="statusTxt"></span></span>
           <!-- Linger room-navigation.tsx L182-195：列表隐藏后必须有一个"叫回来"
                的按钮，否则用户被困住。EvoHarness 把它放在会话 header 里，
                与 rail 顶部的 railShowList 同源同语义（隐藏时出现）。 -->
@@ -2172,8 +2172,9 @@ gap:8px;padding:0 6px;
         <button class="board-tab" role="tab" data-doc="docs" aria-selected="false">我的页面</button>
         <button class="board-tab" role="tab" data-doc="shared" aria-selected="false">与我共享</button>
         <button class="board-tab" role="tab" data-doc="meetings" aria-selected="false">会议</button>
-        <button class="board-tab" role="tab" data-doc="search" aria-selected="false">检索</button>
-        <button class="board-tab" role="tab" data-view="skills" aria-selected="false">技能</button>
+        <!-- 用户确认的结构就是四项：最近 / 我的页面 / 与我共享 / 会议（MSG 23）。
+             「检索」「技能」是左栏的独立入口（有深链接可达），不再占用资料库页签条，
+             否则页签变成 6 项，与 Linger 的四项结构不符。 -->
       </nav>
 </div>
       <div class="scroll"><div class="page" id="knBody"></div></div>
@@ -2883,7 +2884,8 @@ const STOPICON='<rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentC
 function setBusy(b,label){
   state.busy=b;
   $('#status').classList.toggle('busy',b);
-  $('#statusTxt').textContent=label||(b?'工作中':'空闲');
+  /* Linger 头部不显示"空闲"这类状态词，只有真的在工作时才显示进度 */
+  $('#statusTxt').textContent=label||(b?'工作中':'');
   const send=$('#send');
   send.classList.toggle('stop',b);
   send.innerHTML='<svg id="sendIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+(b?STOPICON:ARROW)+'</svg>';
@@ -4943,7 +4945,7 @@ async function rpRenderTaskActivity(tab){
   if(!turns.length)
     return '<div class="rpanel-empty">还没有执行链记录。<br>这个会话的每一轮都会把工具调用、错误与耗时记下来。</div>';
   const head='<div class="rp-sec"><div class="rp-live-head">'
-    +'<span class="rp-badge '+(data.running?'run':'idle')+'"><i></i>'+(data.running?'执行中':'空闲')+'</span>'
+    +'<span class="rp-badge '+(data.running?'run':'idle')+'"><i></i>'+(data.running?'执行中':'可用')+'</span>'
     +'<span class="rp-muted">'+turns.length+' 轮</span></div></div>';
   return head+turns.slice(0,10).map((turn,i)=>{
     const recs=turn.records||[];
@@ -5333,16 +5335,34 @@ const RC_RENDER={
   /* 渲染函数必须**返回 HTML 字符串**（rpPaintBody 会把返回值写进面板）。
      renderRpMeetingPane 原本自己往 DOM 写并返回 undefined，于是面板显示
      "undefined" —— 这是实测到的真实 bug。这里返回容器 HTML，数据异步填充。 */
-  meeting:()=>{
-    /* 时机：先返回 HTML，等 rpPaintBody 把它写进面板**之后**再取容器。
-       用 setTimeout(0) 时容器还没进 DOM，$() 拿到 null，面板就永远停在
-       "正在读取"（实测）。 */
-    setTimeout(()=>{
-      const box=document.getElementById('rpMeetingPane');
-      if(box)renderRpMeetingPane(box);
-    },30);
-    return '<div class="rp-sec"><h4>飞书会议</h4></div><div id="rpMeetingPane">'
-      +'<div class="rpanel-empty">正在读取飞书会议…</div></div>';
+  /* 返回 Promise<HTML>：rpPaintBody 会等它 resolve 再 paint。
+     之前用 setTimeout 去取 #rpMeetingPane，容器可能还没挂载 → 拿到 null →
+     静默返回，面板永远停在"正在读取"且不发请求（浏览器实测到的真实 bug）。 */
+  meeting:async ()=>{
+    const r=await fetchJson('/api/meetings?days=7').catch(()=>null);
+    if(!r||!r.ok){
+      const msg=(r&&r.message)||'读取失败';
+      const scopes=(r&&r.requiredScopes)||[];
+      const apply=(r&&r.applyUrl)||'';
+      return '<div class="rp-sec"><h4>飞书会议</h4></div>'
+        +'<div class="rp-callout"><b>还拉不到飞书会议</b>'
+        +(scopes.length?'<span>缺少权限：'+scopes.map(x=>'<code>'+esc(x)+'</code>').join(' ')+'</span>':'')
+        +'<span>'+esc(msg)+'</span></div>'
+        +(apply?'<div style="margin-top:8px"><a class="btn btn-pri btn-sm" href="'+esc(apply)
+          +'" target="_blank" rel="noopener noreferrer">去飞书开通权限</a></div>':'');
+    }
+    const items=(r.data&&r.data.meetings)||[];
+    const rows=items.slice(0,20).map(m=>{
+      const d=m.start_time?new Date(Number(m.start_time)*1000):null;
+      const when=d?d.toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+      return '<button class="rp-file" data-meeting="'+esc(String(m.meeting_id||''))+'">'
+        +'<span class="rp-file-ic">'+ICONS.chat+'</span>'
+        +'<span class="rp-file-t">'+esc(m.topic||('会议 '+(m.meeting_id||'')))+'</span>'
+        +'<span class="rp-step-d">'+esc(when)+'</span></button>';
+    }).join('');
+    return '<div class="rp-sec"><h4>飞书会议 · 近 7 天 '+items.length+' 场</h4></div>'
+      +(items.length?rows:'<div class="rpanel-empty">近 7 天没有飞书会议记录。'
+        +'应用权限已开通，只是这个时间段内没有会议。</div>');
   },
 };
 
