@@ -136,21 +136,33 @@ def test_chat_board_is_flat_and_others_are_cards():
     # 消息入场用 Linger 的阻尼弹簧
     assert "--chat-pop-spring:linear(" in t
     assert "room-message-pop var(--chat-pop-duration) var(--chat-pop-spring)" in t
+
+
+def test_single_file_payload_only_guards_embedded_assets():
     """单文件零构建：不内嵌大图/字体，也不带 Linger 品牌资产。
 
-    阈值 440KB：原为 400KB。本轮按用户要求补齐了 Linger 的细节（会议浮层、
-    随手记浮层+听写、composer 附件与模型选择、Agent 设置三页签、连接器分组），
-    这些都在同一个零构建单文件里，增长来自功能而不是图片/字体。
-    门禁真正的意图由下面几条断言承担（logo 份数与单份大小、无外部品牌资产），
-    它们都保留；同时新增 CSS/script 分段上限，能定位是哪一侧膨胀。
+    这里**没有**体积上限，这是 2026-11-23 用户点破后的决定：
+    硬上限把「文件不能变大」变成高于「功能是否正确」的目标，每次加功能都要靠
+    删别处来平衡，删错就是事故（历史上多次发生）。体积只打印出来供观察。
+    真正要防的是「内嵌大图 / 字体 / 别人的品牌资产」，由下面几条具体断言承担。
     """
     t = _t()
-    assert HTML.stat().st_size < 440_000, "载荷超出 440 KB"
-    # 分段体检：防止某一侧悄悄膨胀（比只看总数更能定位问题）
+    # 体积只记录、不断言。
+    # 历史教训（2026-11-23 用户指出）：硬上限是多次误删代码的真凶——
+    # 它把「文件不能变大」变成高于「功能是否正确」的目标，于是每次加功能都要靠删别处来平衡。
+    # 现在体积变化只作为信息输出；它真正要防的「内嵌大图/字体/外部品牌资产」
+    # 由下面那几条具体断言承担。
     css = re.search(r"<style>(.*?)</style>", t, re.S)
     script = re.search(r"<script>(.*?)</script>", t, re.S)
-    assert css and len(css.group(1).encode("utf-8")) < 130_000, "CSS 段超出 130 KB"
-    assert script and len(script.group(1).encode("utf-8")) < 290_000, "脚本段超出 290 KB"
+    assert css, "必须有 <style> 段"
+    assert script, "必须有 <script> 段"
+    print(
+        "[payload] total={:,} B  css={:,} B  script={:,} B".format(
+            HTML.stat().st_size,
+            len(css.group(1).encode("utf-8")),
+            len(script.group(1).encode("utf-8")),
+        )
+    )
     # 只允许项目自己的 logo，单份 < 12 KB。
     # 1~2 份都合法：favicon 现在由 --logo-img 派生，只留一份真实载荷；
     # 断言意图是"别内嵌大图、别带别人的品牌资产"，不是"必须重复两次"。
