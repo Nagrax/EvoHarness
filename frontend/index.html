@@ -1502,6 +1502,73 @@ cursor:col-resize;z-index:3}
 .rpanel{position:absolute;inset:0 0 0 auto;z-index:20;width:min(320px,88vw);
 box-shadow:var(--town-shadow-md)}
 }
+/* ── 头像（Linger members/actor-avatar.tsx）───────────────────────────
+   人类 = 姓名首字母 + 按 hash 取的状态色（同一个人颜色恒定）；
+   Agent = 品牌/动物头像。之前把两者都套了 EvoHarness logo —— 用户指出
+   「头像都是 evoharness 的 logo，你还是需要去确认 linger 是怎么做的」。
+   两者共用 20% 圆角方块（L105 shapeClass）。 */
+.avo{display:inline-flex;flex:none;align-items:center;justify-content:center;
+  border-radius:20%;font-weight:600;letter-spacing:.02em;overflow:hidden;
+  background:hsl(var(--town-muted));color:hsl(var(--town-foreground)/.72)}
+/* 人类：五个状态色，按名字 hash 选（与 Linger HUMAN_AVATAR_TINTS 同组语义） */
+.avo.t0{background:hsl(var(--town-primary)/.12);color:hsl(var(--town-primary))}
+.avo.t1{background:hsl(150 45% 42% / .14);color:hsl(150 45% 32%)}
+.avo.t2{background:hsl(38 85% 52% / .16);color:hsl(38 80% 34%)}
+.avo.t3{background:hsl(0 65% 50% / .13);color:hsl(0 60% 44%)}
+.avo.t4{background:hsl(var(--town-muted));color:hsl(var(--town-foreground)/.72)}
+/* Agent：品牌头像，logo 内缩避免糊成黑块 */
+.avo.agent{background:var(--app-surface);box-shadow:inset 0 0 0 1px var(--app-border)}
+.avo.agent .avo-logo{width:100%;height:100%;background-image:var(--logo-img);
+  background-size:cover;background-repeat:no-repeat;padding:14%;box-sizing:border-box;
+  background-clip:content-box}
+
+/* ── 会话信息面板（Linger task-sidebar/room-info-panel.tsx）──────────────
+   居中 header（大头像 + 会话名 + 编辑 + 成员叠层）+ agents/files 页签。 */
+.room-info{display:flex;flex-direction:column;min-height:100%}
+.room-info-head{display:flex;flex-direction:column;align-items:center;justify-content:center;
+  min-height:200px;padding:18px 12px 12px;text-align:center}
+.room-info-big-av{width:64px;height:64px;border-radius:18px;display:grid;place-items:center;
+  background:hsl(var(--town-muted));color:hsl(var(--town-foreground)/.75);
+  font-size:24px;font-weight:600;overflow:hidden}
+.room-info-name{display:flex;align-items:center;gap:6px;margin-top:14px;max-width:100%}
+.room-info-name h3{font-size:17px;font-weight:580;color:var(--app-ink);margin:0;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room-info-edit{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;
+  color:var(--app-muted);flex:none}
+.room-info-edit:hover{background:var(--app-hover);color:var(--app-ink)}
+/* 成员叠层胶囊：头像叠放 + 总数（Linger 的 ring-1 ring-card + -ml-1） */
+.room-info-count{display:inline-flex;align-items:center;gap:6px;margin-top:18px;
+  height:26px;padding:0 9px 0 4px;border-radius:999px;background:hsl(var(--town-muted));
+  font-size:11px;color:var(--app-muted);font-variant-numeric:tabular-nums}
+.room-info-stack{display:flex;align-items:center}
+.room-info-av{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;
+  background:var(--app-surface);box-shadow:0 0 0 1px var(--app-surface);
+  font-size:8.5px;font-weight:600;color:var(--app-muted)}
+.room-info-av+.room-info-av{margin-left:-4px}
+/* 页签：rounded-full，选中 bg-muted */
+.room-info-tabs{display:flex;align-items:center;gap:4px;margin:8px 0 2px}
+.room-info-tab{height:28px;padding:0 12px;border-radius:999px;font-size:12.5px;
+  color:var(--app-muted);transition:background var(--dur) var(--ease-town),
+    color var(--dur) var(--ease-town)}
+.room-info-tab:hover{background:hsl(var(--town-muted)/.5);color:var(--app-ink)}
+.room-info-tab.on{background:hsl(var(--town-muted));color:var(--app-ink);font-weight:550}
+.room-info-body{display:flex;flex-direction:column;gap:2px;padding-top:6px}
+.room-info-row{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:9px}
+.room-info-row:hover{background:var(--app-hover)}
+.room-info-row-av{width:24px;height:24px;border-radius:8px;flex:none;display:grid;
+  place-items:center;background:hsl(var(--town-muted));color:hsl(var(--town-foreground)/.7);
+  font-size:9.5px;font-weight:600}
+.room-info-row-ic{width:24px;height:24px;flex:none;display:grid;place-items:center;
+  color:var(--app-muted)}
+.room-info-row-ic svg{width:14px;height:14px}
+.room-info-row-n{flex:1;min-width:0;font-size:12.5px;color:var(--app-ink);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.room-info-row-k{font-size:11px;color:var(--app-muted);flex:none}
+.room-info-empty{display:flex;align-items:center;justify-content:center;min-height:112px;
+  margin:6px 0;border:1px dashed var(--app-border);border-radius:12px;
+  font-size:12.5px;color:var(--app-muted);padding:0 12px;text-align:center}
+.room-info-meta{margin-top:auto;padding-top:14px;border-top:1px solid var(--app-border)}
+
 /* ── 右侧栏最大化（Linger globals.css L2098）──────────────────────────
    最大化时面板占满内容区，会话正文被让位（不是盖在上面）。 */
 .rpanel.maximized{width:100%!important;max-width:none}
@@ -2293,6 +2360,33 @@ const state={
   homeCache:null,homeAt:0,evCache:null,
 };
 
+
+/* ── 头像构造（Linger members/actor-avatar.tsx）──────────────────────
+   人类走首字母 + hash 色；Agent 走品牌头像。两者都是 20% 圆角方块。
+   actorInitials：每个词首字母，最多两个（L159 的规则）。 */
+const AVO_TINTS=['t0','t1','t2','t3','t4'];
+function avoTint(seed){
+  let hash=0;
+  for(const ch of String(seed||''))hash=(hash*31+(ch.codePointAt(0)||0))>>>0;
+  return AVO_TINTS[hash%AVO_TINTS.length];
+}
+function actorInitials(name){
+  const words=String(name||'').trim().split(/\s+/).filter(Boolean);
+  if(!words.length)return'?';
+  return (words.length>1?(words[0][0]+words[words.length-1][0])
+    :words[0].slice(0,2)).toUpperCase();
+}
+/* kind: 'human' | 'agent'；size 为像素边长 */
+function avatarHtml(name,kind,size,label){
+  const px=size||28;
+  const style='width:'+px+'px;height:'+px+'px;font-size:'+Math.max(9,Math.round(px*0.36))+'px';
+  if(kind==='agent'){
+    return '<span class="avo agent" role="img" style="'+style+'" title="'+esc(label||name)+'">'
+      +'<span class="avo-logo" aria-hidden="true"></span></span>';
+  }
+  return '<span class="avo '+avoTint(name)+'" role="img" style="'+style+'" '
+    +'title="'+esc(label||name)+'">'+esc(actorInitials(name))+'</span>';
+}
 
 /* 全局状态提前声明：这些值被文件靠后的渲染函数在页面早期就访问，
    `let/const` 有暂时性死区，声明在执行前访问会抛
@@ -4633,6 +4727,11 @@ async function rpAgentLoadData(){
 }
 document.addEventListener('click',e=>{
   const t=e.target;
+  const infoTab=t.closest&&t.closest('[data-rpinfo]');
+  if(infoTab){rpInfoView=infoTab.dataset.rpinfo;rpShow();return}
+  const infoDoc=t.closest&&t.closest('[data-rpinfodoc]');
+  if(infoDoc){setView('knowledge');return}
+  if(t.id==='rpRoomEdit'){rpOpenTab('roomSettings');return}
   const tab=t.closest&&t.closest('[data-rpagent]');
   if(tab){rpAgentTab=tab.dataset.rpagent;rpShow();rpAgentLoadData();return}
   const t2=t.closest&&t.closest('[data-rpagent-tab]');
@@ -4771,18 +4870,55 @@ function rpRenderSettings(){
 
 /* ── 面板 8：会话信息（Linger RoomInfoPanel）──
    成员、创建时间、消息数 —— 围绕这个会话，不是组织架构。 */
+/* 会话信息（Linger task-sidebar/room-info-panel.tsx）：
+   居中 header（大头像 + 会话名 + 编辑 + 成员叠层胶囊）→ agents / files 两页签。
+   之前只有几行 rp-kv，没有头像叠层与 files 页签。 */
+let rpInfoView='agents';
 function rpRenderRoomInfo(){
   const s=state.sessions.find(x=>x.id===state.sid)||{};
-  const msgs=s.messages||[];
   const me=(workIdentity()||{}).owner||'未设置';
-  const created=s.ts?new Date(s.ts).toLocaleString('zh-CN'):'—';
-  return '<div class="rp-sec"><h4>成员</h4>'
-    +'<div class="rp-row"><span class="rp-member">'+initials(me)+'</span><span class="v">'+esc(me)+' · 所有者</span></div>'
-    +'<div class="rp-row"><span class="rp-member agent">'+initials('EvoHarness')+'</span><span class="v">EvoHarness · Agent</span></div></div>'
-    +'<div class="rp-sec"><h4>信息</h4>'
-    +'<div class="rp-kv"><span>创建</span><span>'+esc(created)+'</span></div>'
-    +'<div class="rp-kv"><span>消息</span><span>'+msgs.length+'</span></div>'
-    +'<div class="rp-kv"><span>标识</span><span title="'+esc(state.sid||'')+'">'+esc((state.sid||'未保存').slice(-12))+'</span></div></div>';
+  const name=s.title||'新会话';
+  const msgs=s.messages||[];
+  const docs=(window.__libDocs||[]);
+  const members=[
+    {name:me,kind:'human'},
+    {name:'EvoHarness',kind:'agent'},
+  ];
+  /* Linger：成员叠层里每个 Actor 一个头像（人类首字母色块 / Agent 品牌） */
+  const avatars=members.slice(0,7).map(m=>
+    '<span class="room-info-av">'+avatarHtml(m.name,m.kind,18)+'</span>').join('');
+  const head='<header class="room-info-head">'
+    +'<span class="room-info-big-av">'+avatarHtml('EvoHarness','agent',64)+'</span>'
+    +'<div class="room-info-name"><h3>'+esc(name)+'</h3>'
+    +'<button class="room-info-edit" id="rpRoomEdit" aria-label="编辑会话" title="编辑会话">'
+    +'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>'
+    +'</button></div>'
+    +'<span class="room-info-count"><span class="room-info-stack">'+avatars+'</span>'
+    +members.length+'</span></header>';
+  const tabs='<div class="room-info-tabs" role="tablist" aria-label="会话信息分区">'
+    +[['agents','成员'],['files','文件']].map(([k,l])=>
+      '<button class="room-info-tab'+(rpInfoView===k?' on':'')+'" role="tab" '
+      +'aria-selected="'+(rpInfoView===k)+'" data-rpinfo="'+k+'">'+l+'</button>').join('')
+    +'</div>';
+  let body='';
+  if(rpInfoView==='agents'){
+    body=members.length
+      ? members.map(m=>'<div class="room-info-row">'
+          +'<span class="room-info-row-av">'+avatarHtml(m.name,m.kind,24)+'</span>'
+          +'<span class="room-info-row-n">'+esc(m.name)+'</span>'
+          +'<span class="room-info-row-k">'+(m.kind==='agent'?'Agent':'成员')+'</span></div>').join('')
+      : '<div class="room-info-empty">还没有成员</div>';
+  }else{
+    body=docs.length
+      ? docs.slice(0,20).map(d=>'<div class="room-info-row" data-rpinfodoc="'+esc(d.doc_id||'')+'">'
+          +'<span class="room-info-row-ic">'+ICONS.file+'</span>'
+          +'<span class="room-info-row-n">'+esc(d.title||'未命名')+'</span></div>').join('')
+      : '<div class="room-info-empty">这个会话还没有关联文件</div>';
+  }
+  return '<div class="room-info">'+head+tabs+'<div class="room-info-body">'+body+'</div>'
+    +'<div class="room-info-meta"><div class="rp-kv"><span>消息</span><span>'+msgs.length+'</span></div>'
+    +'<div class="rp-kv"><span>创建</span><span>'+(s.ts?esc(new Date(s.ts).toLocaleString('zh-CN')):'—')+'</span></div>'
+    +'<div class="rp-kv"><span>标识</span><span title="'+esc(state.sid||'')+'">'+esc((state.sid||'未保存').slice(-12))+'</span></div></div></div>';
 }
 
 /* ── 面板 9：协作方式（Linger CollaborationPanel）──
@@ -5877,7 +6013,7 @@ const APP_GROUPS=[
 /* 品牌 logo：Iconify 的官方矢量（logos / thesvg-color 图标集），内联免请求 */
 /* 品牌 logo：官方矢量。viewBox 必须保留原值——路径坐标按原画布绘制，
    统一改成 0 0 24 24 会让图形落在画布外显示为空白。
-   没有可靠矢量图标的（如 Granola）不出现在 APP_LOGO，卡片退回文字首字占位。 */
+   没有可靠矢量图标的品牌不出现在 APP_LOGO，卡片退回两个字母占位。 */
 
 let appsLoaded=false;
 /* 分类筛选与 Connected only 的状态（Linger connected-apps-page.tsx L166-186） */
@@ -5894,7 +6030,6 @@ const APP_SUMMARY={
   outlook_calendar:'日历与日程',
   calendly:'预约链接与日程',
   google_meet:'视频会议记录',
-  granola:'会议纪要',
   notion:'页面与数据库',
   github:'仓库与活动',
   linear:'任务与项目',

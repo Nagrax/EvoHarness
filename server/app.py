@@ -2631,7 +2631,6 @@ async def connectors_view(org: str = ""):
          "connected": False, "note": ""},
         {"id": "calendly", "name": "Calendly", "group": "mail-calendar", "connected": False, "note": ""},
         {"id": "google_meet", "name": "Google Meet", "group": "meetings", "connected": False, "note": ""},
-        {"id": "granola", "name": "Granola", "group": "meetings", "connected": False, "note": ""},
         {"id": "notion", "name": "Notion", "group": "productivity", "connected": False, "note": ""},
         {"id": "github", "name": "GitHub", "group": "productivity", "connected": False, "note": ""},
         {"id": "linear", "name": "Linear", "group": "productivity", "connected": False, "note": ""},
