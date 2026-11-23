@@ -2611,6 +2611,7 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         <div class="spacer"></div>
         <div class="tools">
           <select class="select btn-sm" id="knSpace" aria-label="空间"></select>
+          <button class="btn btn-sm btn-ghost" id="knSkillsLink" type="button">技能</button>
           <button class="btn btn-sm btn-pri" id="docNew" type="button">新建</button>
         </div>
       </header>
@@ -2620,13 +2621,10 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         <button class="board-tab" role="tab" data-doc="docs" aria-selected="false">我的页面</button>
         <button class="board-tab" role="tab" data-doc="shared" aria-selected="false">与我共享</button>
         <button class="board-tab" role="tab" data-doc="meetings" aria-selected="false">会议</button>
-        <!-- 技能视图原先只能通过隐藏的左栏入口到达（#boardPanel 在非 chat 板块
-             被 display:none，实测 0 面积 → 用户点不到）。页签是同级视图的
-             可见入口，与 Linger「页签承载同级视图」结构一致。 -->
-        <button class="board-tab" role="tab" data-doc="skills" aria-selected="false">技能</button>
         <!-- 用户确认的结构就是四项：最近 / 我的页面 / 与我共享 / 会议（MSG 23）。
-             「检索」「技能」是左栏的独立入口（有深链接可达），不再占用资料库页签条，
-             否则页签变成 6 项，与 Linger 的四项结构不符。 -->
+             技能不是页签，而是页头的独立入口（#knSkillsLink）——
+             左栏入口在非 chat 板块被 display:none，实测 0 面积点不到，
+             所以必须有可见入口，但不能占页签条。 -->
       </nav>
 </div>
       <div class="scroll"><div class="page" id="knBody"></div></div>
@@ -3078,8 +3076,7 @@ document.querySelectorAll('#wikiHomeTabs [data-wiki-tab]').forEach(tab=>{
    直绑到节点上的处理器会随节点一起被替换掉（实测点不到）。 */
 document.addEventListener('click',e=>{
   if(e.target.closest('#wikiOrgEntry')){setView('org');return}
-  const skillTab=e.target.closest('#libraryTabs [data-doc="skills"]');
-  if(skillTab){setView('skills');return}
+  if(e.target.closest('#knSkillsLink')){setView('skills');return}
   if(e.target.closest('#ogBack')||e.target.closest('#glBack')){setView('daily');return}
 },true);
 const _pnDailyRow=$('#pnDailyRow');
@@ -8670,8 +8667,16 @@ function wireDocEditor(){
     toast('已删除');docEditing=null;knDocs=null;knTree=null;setLibraryDocMode(false);renderLibrary();
   };
 }
-function newDoc(){
+async function newDoc(){
+  /* 「新建」在四个页签里都可见，但编辑器只能落在「我的页面」。
+     之前直接往 #knBody 写编辑器：技能页签的 #knBody 是隐藏容器，
+     点完看起来毫无反应（走查判为死按钮）。先切回文档页签再开编辑器。 */
   docEditing=null;
+  knMode='docs';
+  document.querySelectorAll('#libraryTabs .board-tab').forEach(t=>{
+    t.setAttribute('aria-selected',String(t.dataset.doc==='docs'));
+  });
+  await renderLibrary();
   $('#knBody').innerHTML=docEditor('','');
   wireDocEditor();
   $('#docTitle').focus();
