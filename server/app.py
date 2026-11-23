@@ -2027,6 +2027,151 @@ def _unique_by(items, key, fallback=""):
     return unique, len(items)
 
 
+
+# ---------------------------------------------------------------------------
+# 日报按期查询（P0-5）
+#
+# Linger 的日报是 Wiki Timeline 上的 Daily/Weekly 周期报告，不是一个"最新一份"
+# 的单页投影：
+#   - 列表 GET /v0/tenants/{tenantId}/memory?kind=daily&limit&cursor
+#     （contracts/openapi/teamhub-public/teamhub-api.openapi.yaml:2384-2413）
+#   - 卡片 wiki-daily-card.tsx L135-179：meta 日期 / summary / Highlights 2 / Next 1
+#   - 时间范围只有 Day / Week 两档（wiki-knowledge-graph.tsx:126）
+#   - 周报起点取周一，区间 start..start+6（wiki-period-reports.ts:22,85-91）
+#   - 列表不带正文，正文再取一次（memory-browser.ts:61-64）
+#
+# EvoHarness 的数据源是飞书子服务 SQLite 的 daily_reports 表（只读）。
+# 这里保留 /api/daily/latest 兼容，另加：
+#   GET /api/daily/days?limit=  -> 按 logical_date 倒序的日期列表（无 sections 明细）
+#   GET /api/daily?date=        -> 指定日期的一份日报（date 空则最新）
+# ---------------------------------------------------------------------------
+
+_DAILY_LIST_LIMIT = 365
+
+
+def _daily_conn():
+    """只读打开日报库；文件不存在返回 None（安静降级，不影响主服务）。"""
+    if not _FEISHU_DAILY_DB.is_file():
+        return None
+    try:
+        conn = sqlite3.connect(f"file:{_FEISHU_DAILY_DB}?mode=ro", uri=True)
+        conn.row_factory = sqlite3.Row
+        return conn
+    except sqlite3.Error:
+        return None
+
+
+def _daily_counts(content_json: str) -> dict:
+    """从 content_json 取计数摘要（与 /api/daily/latest 的 summary 同源）。"""
+    try:
+        content = json.loads(content_json or "{}")
+    except (TypeError, ValueError):
+        return {}
+    summary = content.get("summary")
+    if isinstance(summary, dict):
+        return summary
+    counts = {}
+    for key in ("tasks", "pending_replies", "sent_replies",
+                "experience_changes", "gaps"):
+        value = content.get(key)
+        counts[key] = len(value) if isinstance(value, list) else 0
+    return counts
+
+
+def _daily_sections(content: dict) -> dict:
+    """把 content_json 的五个活动节整理成 {key: {total, items}}。
+
+    daily_reports.content_json 把各节放在**顶层**（tasks / pending_replies /
+    sent_replies / experience_changes / gaps，值都是 list），并没有 sections
+    包装；这里对嵌套写法也兼容，避免上游改结构时整页变空。
+    """
+    nested = content.get("sections") if isinstance(content.get("sections"), dict) else {}
+    out = {}
+    for key in ("tasks", "pending_replies", "sent_replies",
+                "experience_changes", "gaps"):
+        node = content.get(key)
+        if isinstance(node, dict):
+            node = node.get("items")
+        if node is None:
+            wrapped = nested.get(key)
+            if isinstance(wrapped, dict):
+                node = wrapped.get("items")
+            elif isinstance(wrapped, list):
+                node = wrapped
+        out[key] = _clip_daily_section(node if isinstance(node, list) else None)
+    return out
+
+
+@app.get("/api/daily/days")
+async def daily_days(limit: int = 90):
+    """按日期倒序列出日报（对应 Linger 的 memory 列表：只给日期与计数）。"""
+    conn = _daily_conn()
+    if conn is None:
+        return {"ok": False, "reason_code": "feishu_daily_db_missing", "data": None}
+    try:
+        rows = conn.execute(
+            "select logical_date, status, created_at, delivered_at, content_json "
+            "from daily_reports order by logical_date desc limit ?",
+            (max(1, min(int(limit or 90), _DAILY_LIST_LIMIT)),),
+        ).fetchall()
+    except sqlite3.Error:
+        return {"ok": False, "reason_code": "read_failed", "data": None}
+    finally:
+        conn.close()
+    items = [
+        {
+            "date": row["logical_date"] or "",
+            "status": row["status"] or "",
+            "created_at": row["created_at"] or "",
+            "delivered_at": row["delivered_at"] or "",
+            "counts": _daily_counts(row["content_json"]),
+        }
+        for row in rows
+    ]
+    return {"ok": True, "data": {"items": items, "total": len(items)}}
+
+
+@app.get("/api/daily")
+async def daily_by_date(date: str = ""):
+    """按日期取一份日报；date 为空等价于 latest（兼容旧调用）。"""
+    conn = _daily_conn()
+    if conn is None:
+        return {"available": False, "reason": "feishu_daily_db_missing"}
+    try:
+        wanted = (date or "").strip()
+        if wanted:
+            row = conn.execute(
+                "select * from daily_reports where logical_date=? "
+                "order by id desc limit 1",
+                (wanted,),
+            ).fetchone()
+        else:
+            row = conn.execute(
+                "select * from daily_reports order by id desc limit 1").fetchone()
+    except sqlite3.Error:
+        return {"available": False, "reason": "read_failed"}
+    finally:
+        conn.close()
+    if row is None:
+        return {"available": False, "reason": "no_reports", "date": wanted}
+    content = {}
+    try:
+        content = json.loads(row["content_json"] or "{}")
+    except (TypeError, ValueError):
+        content = {}
+    return {
+        "available": True,
+        "report": {
+            "logical_date": row["logical_date"] or "",
+            "status": row["status"] or "",
+            "delivered_at": row["delivered_at"] or "",
+            "created_at": row["created_at"] or "",
+            "timezone": row["timezone"] or "",
+            "summary": _daily_counts(row["content_json"]),
+            "sections": _daily_sections(content),
+        },
+    }
+
 @app.get("/api/daily/latest")
 async def daily_latest():
     db_path = _FEISHU_DAILY_DB
@@ -2252,6 +2397,129 @@ async def docs_delete(payload: DocWrite):
     except _WorkUnavailable as exc:
         return {"ok": False, "reason_code": exc.code, "data": None}
     return {"ok": True, "data": {"doc_id": payload.doc_id.strip()}}
+
+# ---------------------------------------------------------------------------
+# 消息附件（multipart 真实上传）
+#
+# Linger 的 composer 上传走 POST /v0/rooms/{roomId}/message-attachment-uploads
+# （teamhub-document-transfer-client.ts:129-135），前端用 XHR 拿 onprogress 与
+# abort；服务端上限 50 MiB（apps/teamhub/internal/config/config.go:275
+# ArtifactMaxBytes 默认 50<<20）。EvoHarness 之前只把文本内容拼进 prompt、
+# 二进制只带文件名——用户指出「没有学习 linger，不能添加文件」。
+#
+# 这里落成同样的三段式：先上传拿到 attachment_id，发送时消息正文带引用，
+# 之后可通过 GET 下载。文件落在 data/attachments/<id>/<原文件名>，id 是随机
+# hex，用户文件名绝不拼进路径（防穿越）。
+# ---------------------------------------------------------------------------
+
+_ATTACHMENTS_DIR = ROOT / "data" / "attachments"
+# 与 Linger 的 ArtifactMaxBytes 一致：50 MiB
+_ATTACHMENT_MAX_BYTES = 50 * 1024 * 1024
+_ATTACHMENT_ID_RE = re.compile(r"^[a-f0-9]{32}$")
+
+
+def _attachment_root() -> Path:
+    _ATTACHMENTS_DIR.mkdir(parents=True, exist_ok=True)
+    return _ATTACHMENTS_DIR
+
+
+def _safe_attachment_name(name: str) -> str:
+    """只保留基名并压掉路径分隔符/控制字符，避免路径穿越。"""
+    base = str(name or "").replace("\x00", "")
+    for sep in ("\\", "/"):
+        base = base.split(sep)[-1]
+    keep = "._- ()[]"
+    cleaned = "".join(
+        ch if (ch.isalnum() or ch in keep) else "_"
+        for ch in base
+    ).strip(" .")
+    return cleaned[:120] or "attachment"
+
+
+@app.post("/api/attachments")
+async def attachments_upload(request: Request, name: str = ""):
+    """接收一个文件的原始字节（前端用 XHR 上传以便拿到 onprogress）。
+
+    返回 data:{attachment_id, name, size}；超限返回 413 与
+    reason_code=attachment_too_large，与 Linger 的 PAYLOAD_TOO_LARGE 对齐。
+    """
+    raw = await request.body()
+    if not raw:
+        return {"ok": False, "reason_code": "empty_body", "data": None}
+    if len(raw) > _ATTACHMENT_MAX_BYTES:
+        return JSONResponse(
+            status_code=413,
+            content={
+                "ok": False,
+                "reason_code": "attachment_too_large",
+                "limit_bytes": _ATTACHMENT_MAX_BYTES,
+                "size_bytes": len(raw),
+                "data": None,
+            },
+        )
+    try:
+        root = _attachment_root()
+        attachment_id = secrets.token_hex(16)
+        folder = root / attachment_id
+        folder.mkdir(parents=True, exist_ok=False)
+        safe_name = _safe_attachment_name(
+            name or request.headers.get("x-attachment-name", ""))
+        (folder / safe_name).write_bytes(raw)
+        (folder / ".meta.json").write_text(
+            json.dumps({"name": safe_name, "size": len(raw)}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    except OSError:
+        return {"ok": False, "reason_code": "attachment_write_failed", "data": None}
+    return {
+        "ok": True,
+        "data": {"attachment_id": attachment_id, "name": safe_name, "size": len(raw)},
+    }
+
+
+@app.get("/api/attachments/item")
+async def attachments_item(attachment_id: str = ""):
+    """下载/预览一个已上传附件。"""
+    token = (attachment_id or "").strip()
+    if not _ATTACHMENT_ID_RE.match(token):
+        return {"ok": False, "reason_code": "bad_attachment_id", "data": None}
+    folder = _ATTACHMENTS_DIR / token
+    meta_path = folder / ".meta.json"
+    if not meta_path.is_file():
+        return {"ok": False, "reason_code": "attachment_not_found", "data": None}
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"ok": False, "reason_code": "attachment_meta_unreadable", "data": None}
+    name = _safe_attachment_name(str(meta.get("name") or "attachment"))
+    path = folder / name
+    if not path.is_file():
+        return {"ok": False, "reason_code": "attachment_not_found", "data": None}
+    return FileResponse(path, filename=name,
+                        media_type="application/octet-stream")
+
+
+@app.get("/api/attachments/list")
+async def attachments_list(attachment_id: str = ""):
+    """附件元数据（不含字节），给消息气泡显示文件名与大小。"""
+    token = (attachment_id or "").strip()
+    if not _ATTACHMENT_ID_RE.match(token):
+        return {"ok": False, "reason_code": "bad_attachment_id", "data": None}
+    meta_path = _ATTACHMENTS_DIR / token / ".meta.json"
+    if not meta_path.is_file():
+        return {"ok": False, "reason_code": "attachment_not_found", "data": None}
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"ok": False, "reason_code": "attachment_meta_unreadable", "data": None}
+    return {
+        "ok": True,
+        "data": {
+            "attachment_id": token,
+            "name": str(meta.get("name") or "attachment"),
+            "size": int(meta.get("size") or 0),
+        },
+    }
 
 
 

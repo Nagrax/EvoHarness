@@ -722,6 +722,157 @@ def main() -> int:
             record("docs_tree_readable", "GET /api/docs/tree", "happy", False, {},
                    str(error))
 
+
+        # ── ⑤c4 附件上传（multipart 原始字节）：happy + 负向 + 安全 ──────
+        # Linger 的附件上限是服务端 50 MiB（ArtifactMaxBytes）；这里固定三件事：
+        # ①正常上传能拿回 attachment_id；②非 hex id 一律拒（防路径穿越）；
+        # ③空 body 必须可读失败而不是 5xx。
+        attachment_id = ""
+        try:
+            payload = b"hello attachment\n" * 16
+            r = client.post("/api/attachments",
+                            params={"name": "contract-note.txt"},
+                            content=payload,
+                            headers={"content-type": "application/octet-stream"})
+            body = r.json() if r.status_code == 200 else {}
+            data = body.get("data") or {}
+            attachment_id = str(data.get("attachment_id") or "")
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and len(attachment_id) == 32
+                  and data.get("size") == len(payload)
+                  and data.get("name") == "contract-note.txt")
+            record("attachments_upload_contract", "POST /api/attachments", "happy", ok,
+                   {"status": r.status_code, "id_len": len(attachment_id),
+                    "size": data.get("size")})
+        except Exception as error:  # noqa: BLE001
+            record("attachments_upload_contract", "POST /api/attachments", "happy",
+                   False, {}, str(error))
+        try:
+            r = client.get("/api/attachments/item",
+                           params={"attachment_id": attachment_id or "no-such-attachment"})
+            # 正常路径是二进制下载（FileResponse），断言字节与上传内容一致；
+            # 找不到时是可读失败信封。两者都不得 5xx。
+            if r.status_code == 200 and r.headers.get("content-type", "").startswith(
+                    "application/octet-stream"):
+                ok = r.content == payload
+                detail = {"status": r.status_code, "bytes": len(r.content),
+                          "bytes_match": ok}
+            else:
+                body = r.json() if r.status_code == 200 else {}
+                ok = r.status_code == 200 and body.get("ok") is False
+                detail = {"status": r.status_code, "reason": body.get("reason_code")}
+            record("attachments_item_contract", "GET /api/attachments/item", "happy",
+                   ok, detail)
+        except Exception as error:  # noqa: BLE001
+            record("attachments_item_contract", "GET /api/attachments/item", "happy",
+                   False, {}, str(error))
+        # 安全：id 必须是 32 位小写 hex；`../` 之类的穿越串一律拒，绝不落到磁盘路径
+        try:
+            traversal = client.get("/api/attachments/item",
+                                   params={"attachment_id": "../../server/app.py"})
+            body = traversal.json() if traversal.status_code == 200 else {}
+            ok = (traversal.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "bad_attachment_id")
+            record("attachments_item_rejects_traversal", "GET /api/attachments/item",
+                   "security", ok,
+                   {"status": traversal.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("attachments_item_rejects_traversal", "GET /api/attachments/item",
+                   "security", False, {}, str(error))
+        try:
+            empty = client.post("/api/attachments", content=b"",
+                                headers={"content-type": "application/octet-stream"})
+            body = empty.json() if empty.status_code == 200 else {}
+            ok = body.get("ok") is False and body.get("reason_code") == "empty_body"
+            record("attachments_upload_rejects_empty", "POST /api/attachments",
+                   "negative", ok, {"reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("attachments_upload_rejects_empty", "POST /api/attachments",
+                   "negative", False, {}, str(error))
+        try:
+            listing = client.get("/api/attachments/list",
+                                 params={"attachment_id": attachment_id or "no-such-attachment"})
+            body = listing.json() if listing.status_code == 200 else {}
+            ok = (listing.status_code == 200 and isinstance(body.get("ok"), bool)
+                  and (body.get("ok") is True or body.get("reason_code") == "attachment_not_found"))
+            record("attachments_list_contract", "GET /api/attachments/list", "happy", ok,
+                   {"status": listing.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("attachments_list_contract", "GET /api/attachments/list", "happy",
+                   False, {}, str(error))
+        try:
+            bad_list = client.get("/api/attachments/list",
+                                  params={"attachment_id": "NOT-HEX-AT-ALL"})
+            body = bad_list.json() if bad_list.status_code == 200 else {}
+            ok = (bad_list.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "bad_attachment_id")
+            record("attachments_list_rejects_bad_id", "GET /api/attachments/list",
+                   "negative", ok, {"reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("attachments_list_rejects_bad_id", "GET /api/attachments/list",
+                   "negative", False, {}, str(error))
+
+
+        # ── ⑤c5 日报按期查询：happy + 负向 ──────────────────────────
+        # Linger 的日报是 Wiki Timeline 上的周期报告，列表与正文两段取数
+        # （memory-browser.ts:61-64）。这里固定三件事：
+        # ①日期列表按倒序且只含日期/计数；②按日期能取到同一份；
+        # ③不存在的日期必须可读失败，不得 5xx。
+        try:
+            days = client.get("/api/daily/days", params={"limit": 30})
+            days_body = days.json() if days.status_code == 200 else {}
+            items = (days_body.get("data") or {}).get("items")
+            dates = [str(it.get("date") or "") for it in items] if isinstance(items, list) else []
+            ok = (days.status_code == 200 and days_body.get("ok") is True
+                  and isinstance(items, list)
+                  and dates == sorted(dates, reverse=True)
+                  and all("counts" in it for it in items))
+            record("daily_days_contract", "GET /api/daily/days", "happy", ok,
+                   {"status": days.status_code, "count": len(dates),
+                    "first": dates[0] if dates else None})
+            sample_date = dates[0] if dates else ""
+        except Exception as error:  # noqa: BLE001
+            record("daily_days_contract", "GET /api/daily/days", "happy", False, {},
+                   str(error))
+            sample_date = ""
+        try:
+            one = client.get("/api/daily", params={"date": sample_date or "1970-01-01"})
+            one_body = one.json() if one.status_code == 200 else {}
+            rep = one_body.get("report") or {}
+            ok = (one.status_code == 200 and isinstance(one_body.get("available"), bool)
+                  and (one_body.get("available") is False
+                       or (rep.get("logical_date") == sample_date
+                           and isinstance(rep.get("sections"), dict))))
+            record("daily_by_date_contract", "GET /api/daily", "happy", ok,
+                   {"status": one.status_code, "available": one_body.get("available"),
+                    "date": rep.get("logical_date")})
+        except Exception as error:  # noqa: BLE001
+            record("daily_by_date_contract", "GET /api/daily", "happy", False, {}, str(error))
+        # 不存在的日期：可读失败信封，reason_code 明确
+        try:
+            miss = client.get("/api/daily", params={"date": "1970-01-01"})
+            miss_body = miss.json() if miss.status_code == 200 else {}
+            ok = (miss.status_code == 200 and miss_body.get("available") is False
+                  and miss_body.get("reason") in ("no_reports", "feishu_daily_db_missing"))
+            record("daily_missing_date_contract", "GET /api/daily", "negative", ok,
+                   {"status": miss.status_code, "reason": miss_body.get("reason")})
+        except Exception as error:  # noqa: BLE001
+            record("daily_missing_date_contract", "GET /api/daily", "negative", False, {},
+                   str(error))
+        # limit 越界必须被夹住，不得 5xx 也不得无限取
+        try:
+            big = client.get("/api/daily/days", params={"limit": 999999})
+            big_body = big.json() if big.status_code == 200 else {}
+            big_items = (big_body.get("data") or {}).get("items")
+            ok = (big.status_code == 200 and isinstance(big_items, list)
+                  and len(big_items) <= 365)
+            record("daily_days_limit_clamped", "GET /api/daily/days", "negative", ok,
+                   {"status": big.status_code,
+                    "count": len(big_items) if isinstance(big_items, list) else None})
+        except Exception as error:  # noqa: BLE001
+            record("daily_days_limit_clamped", "GET /api/daily/days", "negative", False, {},
+                   str(error))
+
         # ── ⑪ 静态资源与 favicon 不应 500 ─────────────────
         for path in ("/docs", "/openapi.json"):
             try:
