@@ -1177,6 +1177,7 @@ transition:opacity var(--dur),transform var(--dur-layout) var(--ease-town);
 .set-body label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--app-muted)}
 .set-body input{height:34px;border-radius:8px;background:var(--app-surface);box-shadow:var(--town-shadow-outline);border:none;outline:none;padding:0 10px;font-size:13px;color:var(--app-ink)}
 .set-body input:focus{box-shadow:0 0 0 4px var(--app-ring)}
+.set-err{font-size:12px;color:var(--app-danger);line-height:1.55}
 .set-note{font-size:11.5px;color:var(--app-placeholder);line-height:1.65}
 .set-note b{color:var(--app-muted);font-weight:500}
 .set-foot{display:none;gap:8px;justify-content:flex-end;padding:12px 20px 16px;border-top:1px solid var(--app-border)}
@@ -7038,6 +7039,7 @@ function openSettings(){
     +'<label>API Key<input id="setKey" type="password" placeholder="sk-..." spellcheck="false"></label>'
     +'<label>模型名<input id="setModel" placeholder="DeepSeek-V3.2" spellcheck="false"></label>'
     +'<label>访问令牌（本标签页）<input id="setAccessToken" type="password" autocomplete="off" spellcheck="false"></label>'
+    +'<div class="set-err" id="setError" role="alert" hidden></div>'
     +'<div class="set-note">公开部署使用 <b>自带 Key</b> 模式：配置只存在浏览器 localStorage，随请求发送给服务端，不写盘。修改后建议<b>新建对话</b>。</div>'
     /* ── 身份：本地账号注册 / 登录（此前只有模型配置，用户找不到注册入口）── */
     +'<div class="set-sep"></div>'
@@ -7057,7 +7059,18 @@ function openSettings(){
   $('#setAccessToken').value=sessionStorage.getItem('evo.accessToken')||'';
   $('#setModal .set-head h3').textContent='模型 API 设置';
   $('#setClear').onclick=()=>{if(typeof invalidateSkills==='function')invalidateSkills();const previous=sessionStorage.getItem('evo.accessToken')||'';localStorage.removeItem('evo.api');sessionStorage.removeItem('evo.accessToken');closeSettings();updateSrvModel();toast('已清除本机配置');if(previous)location.reload()};
-  $('#setSave').onclick=()=>{if(typeof invalidateSkills==='function')invalidateSkills();const c={base:$('#setBase').value.trim(),key:$('#setKey').value.trim(),model:$('#setModel').value.trim()};localStorage.setItem('evo.api',JSON.stringify(c));const previous=sessionStorage.getItem('evo.accessToken')||'',token=$('#setAccessToken').value.trim();if(token)sessionStorage.setItem('evo.accessToken',token);else sessionStorage.removeItem('evo.accessToken');closeSettings();updateSrvModel();toast('配置已保存');if(previous!==token)location.reload()};
+  $('#setSave').onclick=()=>{
+    /* 之前空表单也提示「配置已保存」：用户以为配好了，下一次请求才失败。
+       校验放在保存前，错误就地显示，不关面板、不动已存的配置。 */
+    const base=$('#setBase').value.trim(),key=$('#setKey').value.trim(),model=$('#setModel').value.trim();
+    const errBox=$('#setError');
+    const fail=msg=>{if(errBox){errBox.textContent=msg;errBox.hidden=false}return false};
+    if(errBox)errBox.hidden=true;
+    if(!base&&!key&&!model){fail('还没有填写配置。要移除本机配置，请点「清除」。');return}
+    if(base&&!/^https?:\/\//i.test(base)){fail('API 地址要以 http:// 或 https:// 开头。');return}
+    if(base&&!key){fail('填了 API 地址，还要填 API Key。');return}
+    if(!base&&key){fail('填了 API Key，还要填 API 地址。');return}
+    if(typeof invalidateSkills==='function')invalidateSkills();const c={base,key,model};localStorage.setItem('evo.api',JSON.stringify(c));const previous=sessionStorage.getItem('evo.accessToken')||'',token=$('#setAccessToken').value.trim();if(token)sessionStorage.setItem('evo.accessToken',token);else sessionStorage.removeItem('evo.accessToken');closeSettings();updateSrvModel();toast('配置已保存');if(previous!==token)location.reload()};
   $('#setModal').classList.add('open');$('#setMask').classList.add('open');
   setTimeout(()=>$('#setBase').focus(),80);
 }
