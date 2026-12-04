@@ -43,19 +43,28 @@ def default_scope() -> ProjectionScope:
     settings = get_settings()
     return ProjectionScope(settings.tenant_id, settings.feishu_owner_open_id)
 
+
+def _projection_io_path(path: Path) -> Path:
+    # Reuse the native writer's resolved Windows extended-path boundary for
+    # binding, publication and rebuild queues, not just the final SKILL.md read.
+    from app.memory.skill_bridge import _import_evolution
+    return _import_evolution()._skill_io_path(path)
+
+
 def root_for(scope: ProjectionScope) -> Path:
     explicit = os.environ.get("EVOHARNESS_SKILLS_ROOT", "").strip()
     if explicit and scope == default_scope():
-        return Path(explicit).resolve()
+        return _projection_io_path(Path(explicit).resolve())
     if explicit:
         base = Path(explicit).resolve().parent
     else:
         from app.core.config import get_settings
         settings = get_settings()
         base = Path(settings.test_db_prefix or tempfile.gettempdir()).resolve() if settings.test_mode else Path(settings.evoharness_root or Path.cwd()).resolve() / ".evoharness"
-    return base / "knowledge-projections" / scope.key / "skills"
+    return _projection_io_path(base / "knowledge-projections" / scope.key / "skills")
 
 def bind_root(root: Path, scope: ProjectionScope) -> None:
+    root = _projection_io_path(root)
     root.mkdir(parents=True, exist_ok=True)
     binding = root / ".projection-scope.json"
     expected = scope.as_dict()
@@ -69,6 +78,7 @@ def bind_root(root: Path, scope: ProjectionScope) -> None:
             raise ValueError("projection_root_scope_mismatch")
 
 def atomic_json(path: Path, value: dict) -> None:
+    path = _projection_io_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor, name = tempfile.mkstemp(prefix=".projection-", dir=path.parent)
     try:

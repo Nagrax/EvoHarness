@@ -136,7 +136,8 @@ def test_boot_iife_calls_update_rail_identity():
     )
     # 位于会话/头像初始化之后，未被提前 return 挡掉（首载路径在 initManagedWorkspace 之后）。
     assert boot.index("updateRailIdentity();") > boot.index("paintChatChipAvatar();")
-    assert "if(await initManagedWorkspace())return" in boot
+    assert "if(await initManagedWorkspace()==='redirect')return" in boot
+    assert "if(managedWorkspace&&!await loadManagedSessions())return;" in boot
     assert boot.index("updateRailIdentity();") > boot.index("newSession();")
 
 

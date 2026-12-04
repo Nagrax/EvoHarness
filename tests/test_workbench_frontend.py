@@ -25,7 +25,7 @@ const records={
 let fail=false;
 let requested=[];
 const context={$,workScope:'personal',document:{createElement(){return {}}},localStorage:{getItem(k){return k==='evo.orgId'?'org':''}},workIdentity(){return {tenant:'t',owner:'o'}},apiFetch:async url=>{requested.push(url);return {json:async()=>fail?{ok:false,reason_code:'denied',next_action:'check'}:{ok:true,data:records[url.split('?')[0]]}}},failText(j){return j.reason_code},esc2(s){return String(s??'')},openWorkDrawer(){},setView(){},openIdentity(){},skList(){},skCards(){}};
-vm.createContext(context);vm.runInContext(source,context);
+context.localStore=context.localStorage;vm.createContext(context);vm.runInContext(source,context);
 assert.equal(context.viewFromHash(''),'home');assert.equal(context.viewFromHash('#/chat'),'chat');assert.equal(context.viewFromHash('#/work'),'work');
 (async()=>{
  await context.loadHome();assert.match(requested[0],/org=$/);
@@ -58,7 +58,7 @@ const context={workIdentity:()=>({owner:'operator'}),workOrg:()=>'org',workDrawe
  document:{body:{dataset:{view:'work'}}},toast:x=>messages.push(x),failText:x=>x.reason_code,
  closeWorkDrawer(){},loadWork(){refresh++},openWorkDrawer(){drawer++},loadHome(){},
  opCall:async(op,params)=>{calls.push({op,params});if(op==='run_request_payload')return {ok:true,data:{target_revision:2,payload:{goal:'x'}}};if(op==='submit_approval')return {ok:true};return {ok:false,reason_code:'blocked'}}};
-vm.createContext(context);vm.runInContext(source,context);
+context.localStore=context.localStorage;vm.createContext(context);vm.runInContext(source,context);
 (async()=>{await context.approveAndStart(7);assert.deepEqual(calls.map(c=>c.op),['run_request_payload','submit_approval','start_run']);assert.equal(calls[1].params.grantee_id,'operator');assert.equal(calls[2].params.actor_id,'operator');assert.equal(refresh,1);assert.equal(drawer,1);assert.match(messages[0],/批准已记录/);})().catch(e=>{console.error(e);process.exitCode=1});
 '''
     result = subprocess.run([node, '-e', script, str(frontend)], capture_output=True, text=True, encoding='utf-8')
@@ -118,6 +118,7 @@ const context = {
     return { ok: true, data: { spaces: [{ space_id: id, title: id + ' space' }] } };
   },
 };
+context.localStore=context.localStorage;context.workspacePrefix="";context.managedWorkspace=null;context.updateSrvModel=()=>{};context.newSession=()=>{};context.paintChatChipAvatar=()=>{};context.updateRailIdentity=()=>{};context.toast=()=>{};context.location={hash:""};context.viewFromHash=()=>"chat";context.apiFetch=async()=>({ok:true,json:async()=>({})});context.window={};
 vm.createContext(context);
 vm.runInContext(source, context);
 (async () => {

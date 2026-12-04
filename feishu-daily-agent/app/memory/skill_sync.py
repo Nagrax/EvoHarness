@@ -121,7 +121,7 @@ def _known_scopes(tenant: str) -> dict[str, set[ProjectionScope]]:
     root = root_for(default_scope())
     roots = [root]
     explicit = os.environ.get("EVOHARNESS_SKILLS_ROOT", "").strip()
-    container = Path(explicit).resolve().parent / "knowledge-projections" if explicit else root.parents[1]
+    container = root.parent / "knowledge-projections" if explicit else root.parents[1]
     if container.is_dir():
         roots.extend(container.glob("*/skills"))
     for projection_root in roots:

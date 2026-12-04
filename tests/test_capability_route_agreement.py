@@ -98,6 +98,9 @@ def test_managed_declares_library_unavailable_and_the_route_is_absent(tmp_path):
     assert out["mode"] == "managed"
     assert out["flags"]["documents"]["read"] is False
     assert out["flags"]["attachments"] is False
+    assert out["flags"]["personal_chat"] is True
+    assert all(out["flags"][name] is False for name in
+               ("shared_chat", "local_skill_tools", "activity", "connectors"))
     # In a managed workspace the route does not exist at all for anyone,
     # including the deployment admin token — stronger than "unauthorized".
     assert out["routes"]["/api/docs"]["status"] == 404
@@ -118,8 +121,9 @@ def test_capability_flags_are_exactly_the_known_set():
     """A new flag must be reviewed here — the frontend keys off these names."""
     caps = runtime_capabilities(hosted=False, managed=False, demo=False)
     assert set(caps) == {
-        "version", "mode", "work", "documents", "shared_chat", "attachments",
+        "version", "mode", "work", "documents", "shared_chat", "personal_chat", "attachments",
         "activity", "connectors", "local_skill_tools", "scoped_skills", "identity",
     }
     assert set(caps["work"]) == {"read", "write"}
     assert set(caps["documents"]) == {"read", "write", "scope"}
+    assert caps["personal_chat"] is False

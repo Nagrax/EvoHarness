@@ -18,7 +18,7 @@ let token='test-only-token';
 const calls=[];
 const context={Headers, URL, location:{href:'https://work.example/',origin:'https://work.example'},
   sessionStorage:{getItem:()=>token},fetch:(url,init)=>{calls.push({url,init});return Promise.resolve({ok:true})}};
-vm.createContext(context);
+context.localStorage=context.sessionStorage;vm.createContext(context);
 vm.runInContext(HELPER,context);
 context.apiFetch('/api/work/schema',{headers:{'Content-Type':'application/json'}});
 context.apiFetch('https://external.example/api/work/schema');

@@ -17,6 +17,7 @@ from evoharness.models import Base, ExperienceHead, SystemState
 # 注册组织、Run、治理与知识表，保证 create_all 不依赖调用方恰好导入子模块。
 import evoharness.organization.models  # noqa: F401
 import evoharness.organization.access  # noqa: F401
+import evoharness.personal_chat  # noqa: F401  # Account-scoped message history and budget policy.
 import evoharness.organization.capabilities  # noqa: F401  # DE-42 岗位能力证据表
 import evoharness.work.models  # noqa: F401
 import evoharness.work.intake_journal  # noqa: F401  # DE-05 产品库事务内 intake 日志

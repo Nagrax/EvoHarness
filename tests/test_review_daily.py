@@ -74,7 +74,7 @@ let reloads=0;
 const storage=m=>({getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)});
 const ctx={$:node,loadApiCfg:()=>({}),localStorage:storage(local),sessionStorage:storage(session),
  closeSettings(){},updateSrvModel(){},toast(){},setTimeout(){},location:{reload(){reloads++}}};
-vm.createContext(ctx);vm.runInContext(SCRIPT,ctx);ctx.openSettings();
+ctx.localStore=ctx.localStorage;ctx.sessionStore=ctx.sessionStorage;vm.createContext(ctx);vm.runInContext(SCRIPT,ctx);ctx.openSettings();
 assert(node('#setModal .set-body').innerHTML.includes('id="setAccessToken"'));
 assert.equal(node('#setAccessToken').value,'before');
 node('#setAccessToken').value=' after ';node('#setSave').onclick();

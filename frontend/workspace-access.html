@@ -4,26 +4,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EvoHarness 工作区</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f5f7fa;color:#182235;font:16px system-ui,sans-serif}
-main{max-width:440px;margin:8vh auto;padding:22px}h1{font-size:25px}h2{font-size:17px;margin-top:0}
-section{background:white;border:1px solid #dce3ed;border-radius:12px;padding:22px;margin:16px 0}
-label{display:grid;gap:6px;margin:12px 0}input,select,button{font:inherit;border:1px solid #b8c4d4;border-radius:7px;padding:9px 11px;min-width:0}
-button{cursor:pointer;background:white;color:#172337}button[type=submit]{background:#193d76;color:white}button:disabled{opacity:.6}
-nav,.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}nav{justify-content:space-between}a{color:#174786}
-#status{color:#9d2424;min-height:1.4em}#inviteCode{width:100%}[hidden]{display:none!important}
+*{box-sizing:border-box}body{position:relative;margin:0;min-height:100vh;background:#fff;color:#181818;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+.brand{position:absolute;top:32px;left:5.5rem;z-index:2;font-size:19px;font-weight:650;letter-spacing:-.03em}
+main{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(30rem,1fr)}
+.illustration{position:relative;grid-column:1;grid-row:1;min-height:100vh;display:flex;align-items:center;padding:8rem 12%}
+.illustration:before{content:"";position:absolute;inset:0 -3rem 0 0;background-image:linear-gradient(#1c1c1c0b 1px,transparent 1px),linear-gradient(90deg,#1c1c1c0b 1px,transparent 1px);background-size:40px 40px;mask-image:linear-gradient(90deg,#000 0%,#000 62%,transparent 98%)}
+.illustration-content{position:relative;max-width:350px}.illustration h2{font-family:Georgia,"Songti SC",serif;font-size:clamp(38px,4.5vw,64px);font-weight:400;line-height:1.15;letter-spacing:-.025em;margin:0 0 48px}
+.timeline{border-left:1px solid #d8d8d4;padding-left:20px;display:grid;gap:24px;color:#74746e}.timeline span{position:relative}.timeline span:before{content:"";position:absolute;left:-24px;top:.55em;width:7px;height:7px;border-radius:50%;background:#bcbcb6}
+.content{grid-column:2;grid-row:1;align-self:center;justify-self:center;width:min(25rem,calc(100% - 3rem));margin-right:6rem;padding:6rem 0 5rem;z-index:1}
+h1{font-family:Georgia,"Songti SC",serif;font-size:2.75rem;line-height:1.1;font-weight:400;letter-spacing:-.025em;margin:0 0 2rem}h2{font-size:17px;margin:0 0 14px}
+label{display:grid;gap:6px;margin:0 0 18px}input,select,button{font:inherit;min-width:0}input,select{width:100%;height:44px;border:1px solid #d4d4cf;border-radius:10px;padding:0 14px;background:#fff;color:inherit}
+.password-field{position:relative;display:block}.password-field input{padding-right:56px}.password-field button{position:absolute;right:7px;top:5px;min-height:34px;padding:4px 8px;border:0;color:#777;background:transparent}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #777;outline-offset:2px}
+button{cursor:pointer;border:1px solid #d4d4cf;border-radius:10px;background:#fff;color:#181818;min-height:40px;padding:8px 14px}button:hover{background:#f5f5f2}button[type=submit]{background:#181818;border-color:#181818;color:#fff}button[type=submit]:hover{background:#343434}button:disabled{opacity:.6;cursor:wait}
+#credentials>button[type=submit]{width:100%;height:44px;margin-top:6px}.auth-switch{display:block;margin:18px auto 0;border:0;color:#6f706a;background:transparent}.auth-switch:hover{color:#181818}
+nav,.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}nav{justify-content:space-between}a{color:inherit}#account section{border:1px solid #e6e6e1;border-radius:12px;padding:20px;margin:16px 0}#account h1{font-size:2rem;margin:0}
+#status{color:#a22727;min-height:1.4em;margin-top:16px}#inviteCode{width:100%}[hidden]{display:none!important}
+.footer{position:absolute;bottom:24px;right:calc(25% + 3rem);color:#888;font-size:12px}
+@media(max-width:1023px){main{display:block}.illustration{display:none}.brand{left:24px;top:24px}.content{margin:0 auto;min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:6rem 0}.footer{right:0;left:0;text-align:center}h1{font-size:2.3rem}}
 </style>
+<div class="brand">EvoHarness</div>
 <main>
-  <nav><strong>EvoHarness</strong><a href="/">返回演示</a></nav>
+  <aside class="illustration" aria-hidden="true"><div class="illustration-content"><h2>数字员工<br>工作区</h2><div class="timeline"><span>任务</span><span>执行</span><span>验收</span></div></div></aside>
+  <div class="content">
   <section id="auth" hidden>
     <h1 id="authTitle">登录工作区</h1>
     <form id="credentials">
       <label>用户名<input name="username" autocomplete="username" required maxlength="48" autocapitalize="none"></label>
-      <label>密码<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label>
+      <label>密码<span class="password-field"><input name="password" type="password" autocomplete="current-password" required maxlength="128"><button id="togglePassword" type="button" aria-label="显示密码" aria-pressed="false">显示</button></span></label>
       <label id="inviteLabel" hidden>邀请码<input name="invitation" maxlength="128" autocomplete="off"></label>
-      <div class="actions"><button type="submit" id="submitAuth">登录</button><button id="toggleAuth" type="button">邀请码注册</button></div>
+      <button type="submit" id="submitAuth">登录</button><button class="auth-switch" id="toggleAuth" type="button">邀请码注册</button>
     </form>
   </section>
   <div id="account" hidden>
+    <a href="/workspace/">返回消息</a>
     <nav><h1 id="accountName"></h1><button id="logout">退出登录</button></nav>
     <section id="existing" hidden>
       <h2>我的组织</h2>
@@ -43,7 +57,9 @@ nav,.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}nav{justify
     </section>
   </div>
   <p id="status" role="status" aria-live="polite"></p>
+  </div>
 </main>
+<footer class="footer">© EvoHarness</footer>
 <script>
 const el=id=>document.getElementById(id);
 const messages={invalid_credentials:'用户名或密码有误，或登录暂被限流。',invitation_invalid:'邀请码无效、已过期或已使用。',
@@ -51,11 +67,19 @@ const messages={invalid_credentials:'用户名或密码有误，或登录暂被�
   username_unavailable:'用户名已被使用。',registration_conflict:'注册冲突，请核对用户名和邀请码。',
   try_again_later:'当前请求较多，请稍后重试。',workspace_login_required:'请重新登录。',
   organization_management_not_granted:'只有组织管理员可以执行此操作。'};
-let signup=false, organizations=[];
+let signup=false, organizations=[], expectedSubject='', identityChanged=false;
 async function call(route,body){
-  const init=body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
+  if(identityChanged)throw new Error('账号已更换，正在重新加载');
+  const authenticating=route==='/api/access/login'||route==='/api/access/register';
+  const init=body===undefined?{headers:{}}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)};
+  if(!authenticating&&expectedSubject)init.headers['X-Workspace-Subject']=expectedSubject;
   const res=await fetch('.'+route,init), result=await res.json();
+  if(res.status===409&&res.headers.get('X-Workspace-Reload')==='1'){
+    identityChanged=true;el('status').textContent='账号已更换，正在重新加载';location.reload();
+    throw new Error('账号已更换，正在重新加载');
+  }
   if(!result.ok){const failure=new Error(messages[result.reason_code]||result.reason_code||'请求未完成，请重试。');failure.status=res.status;throw failure}
+  if(authenticating)expectedSubject='';
   return result.data;
 }
 async function action(button, run){
@@ -72,7 +96,9 @@ function selectOrg(){
 }
 async function refresh(selected){
   try{
-    const account=await call('/api/access/me');organizations=account.organizations;
+    const account=await call('/api/access/me');
+    if(typeof account.subject!=='string'||!account.subject)throw new Error('工作区身份不可用');
+    expectedSubject=account.subject;organizations=account.organizations;
     el('auth').hidden=true;el('account').hidden=false;
     el('accountName').textContent=account.username;
     el('bootstrap').hidden=!account.can_bootstrap;
@@ -81,7 +107,8 @@ async function refresh(selected){
     if(organizations.some(org=>org.id===selected))el('orgPicker').value=selected;
     selectOrg();
     if(!organizations.length&&!account.can_bootstrap)el('status').textContent='当前账号没有有效的组织成员资格。';
-  }catch(error){if(error.status!==401)throw error;el('auth').hidden=false;el('account').hidden=true}
+    return account;
+  }catch(error){if(error.status!==401)throw error;expectedSubject='';el('auth').hidden=false;el('account').hidden=true;return null}
 }
 el('toggleAuth').onclick=()=>{
   signup=!signup;
@@ -94,19 +121,25 @@ el('toggleAuth').onclick=()=>{
   form.elements.password.minLength=signup?14:1;
   el('status').textContent='';
 };
+el('togglePassword').onclick=()=>{
+  const input=el('credentials').elements.password,visible=input.type==='password';
+  input.type=visible?'text':'password';el('togglePassword').textContent=visible?'隐藏':'显示';
+  el('togglePassword').setAttribute('aria-label',visible?'隐藏密码':'显示密码');
+  el('togglePassword').setAttribute('aria-pressed',String(visible));
+};
 el('credentials').onsubmit=event=>{
   event.preventDefault();const form=event.currentTarget;
   action(event.submitter,async()=>{
     await call(signup?'/api/access/register':'/api/access/login',Object.fromEntries(new FormData(form)));
-    form.reset();await refresh();
-    if(!signup&&organizations.length===1)location.assign(el('enter').href);
+    form.reset();if(!await refresh())throw new Error('登录状态未建立，请重试。');
+    location.assign(organizations.length?el('enter').href:'./');
   });
 };
 el('orgPicker').onchange=selectOrg;
 el('logout').onclick=event=>action(event.currentTarget,async()=>{await call('/api/access/logout',{});location.replace('./access')});
 el('createOrg').onsubmit=event=>{
   event.preventDefault();const form=event.currentTarget;
-  action(event.submitter,async()=>{const data=await call('/api/access/organization',{name:form.elements.name.value});form.reset();await refresh(data.org_id)});
+  action(event.submitter,async()=>{const data=await call('/api/access/organization',{name:form.elements.name.value});form.reset();await refresh(data.org_id);if(currentOrg()?.id===data.org_id)location.assign(el('enter').href)});
 };
 el('invite').onclick=event=>action(event.currentTarget,async()=>{
   const org=currentOrg(), result=await call('/api/access/invitation',{org_id:org.id});

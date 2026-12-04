@@ -275,7 +275,9 @@ def ensure_delivery_skill(employee, space_id):
         raise OSError("invalid workspace skill scope")
     configured = os.getenv("EVOHARNESS_SKILLS_ROOT", "").strip()
     root = Path(configured) if configured else Path.home() / ".evoharness" / "skills"
-    directory = root / f"delivery-{employee}-{space_id}"
+    from agents.skill_evolution import _skill_io_path
+
+    directory = _skill_io_path(root / f"delivery-{employee}-{space_id}")
     directory.mkdir(parents=True, exist_ok=True)
     target = directory / "SKILL.md"
     if target.is_file():

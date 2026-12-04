@@ -147,7 +147,7 @@ def test_model_pill_preserves_separate_effort_and_hides_unknown_effort():
     run_node(r'''
 let cfg={model:'GPT-5.6-Terra',effort:'medium'};
 const nodes={'#chatModel':{},'#chatModelLabel':{},'#chatModelEffort':{}};
-const ctx={$:key=>nodes[key],window:{},loadApiCfg:()=>cfg};vm.createContext(ctx);
+const ctx={$:key=>nodes[key],window:{},managedWorkspace:null,loadApiCfg:()=>cfg};vm.createContext(ctx);
 vm.runInContext(html.slice(html.indexOf('const REASONING_EFFORT_TEXT='),html.indexOf('function openModelPicker(')),ctx);
 ctx.composerModelPaint();assert.equal(nodes['#chatModelLabel'].textContent,'GPT-5.6-Terra');
 assert.equal(nodes['#chatModelEffort'].textContent,'中');assert.equal(nodes['#chatModelEffort'].hidden,false);

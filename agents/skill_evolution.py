@@ -79,6 +79,7 @@ def _today() -> str:
 def _append_jsonl(path: Path, row: dict[str, Any]) -> None:
     if skill_state_read_only():
         return
+    path = _skill_io_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
@@ -108,6 +109,7 @@ def record_skill_load_issue(
 
 
 def _read_json(path: Path, default: Any) -> Any:
+    path = _skill_io_path(path)
     if not path.is_file():
         return default
     try:
@@ -119,6 +121,7 @@ def _read_json(path: Path, default: Any) -> Any:
 def _write_json(path: Path, value: Any) -> None:
     if skill_state_read_only():
         return
+    path = _skill_io_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
@@ -926,6 +929,7 @@ def _sync_usage_into_provenance(stats: dict[str, Any]) -> None:
 
 
 def _file_signature(path: Path) -> tuple[int, int, str]:
+    path = _skill_io_path(path)
     try:
         st = path.stat()
         raw = path.read_bytes()
@@ -943,7 +947,7 @@ _usage_index_cache: dict[str, dict[str, Any]] | None = None
 
 def _usage_index_key() -> tuple[Any, ...]:
     root = get_evolution_dir()
-    history_root = root / HISTORY_DIR
+    history_root = _skill_io_path(root / HISTORY_DIR)
     history_sig: list[tuple[str, int, int, str]] = []
     if history_root.is_dir():
         for path in sorted(history_root.glob("*.jsonl")):
@@ -964,7 +968,7 @@ def _load_usage_index() -> dict[str, dict[str, Any]]:
     if _usage_index_cache_key == key and _usage_index_cache is not None:
         return {name: dict(item) for name, item in _usage_index_cache.items()}
     stats: dict[str, dict[str, Any]] = {}
-    usage_path = get_evolution_dir() / USAGE_LOG
+    usage_path = _skill_io_path(get_evolution_dir() / USAGE_LOG)
     if usage_path.is_file():
         for line in usage_path.read_text(encoding="utf-8", errors="replace").splitlines():
             try:
@@ -992,7 +996,7 @@ def _load_usage_index() -> dict[str, dict[str, Any]]:
                 item["version"] = row.get("version")
                 item["file"] = row.get("file")
 
-    history_root = get_evolution_dir() / HISTORY_DIR
+    history_root = _skill_io_path(get_evolution_dir() / HISTORY_DIR)
     if history_root.is_dir():
         for path in history_root.glob("*.jsonl"):
             count = len([line for line in path.read_text(encoding="utf-8", errors="replace").splitlines() if line.strip()])
@@ -1031,8 +1035,8 @@ def load_skill_stats_scoped(scope: dict) -> dict[str, dict[str, Any]]:
     """按作用域归集 usage 事件（DE-06）；旧无 scope 行不混入受域统计。"""
     key = _scope_key(scope or {})
     stats: dict[str, dict[str, Any]] = {}
-    history_root = history_dir(scope)
-    path = get_evolution_dir() / USAGE_LOG
+    history_root = _skill_io_path(history_dir(scope))
+    path = _skill_io_path(get_evolution_dir() / USAGE_LOG)
     lines = path.read_text(encoding="utf-8", errors="replace").splitlines() if path.is_file() else []
     for line in lines:
         try:

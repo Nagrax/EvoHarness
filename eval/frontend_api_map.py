@@ -30,7 +30,7 @@ def backend_routes() -> dict[str, str]:
     routes = {path: method.upper() for method, path in ROUTE_RE.findall(APP.read_text(encoding="utf-8"))}
     routes.update({
         path: method.upper()
-        for method, path in ROUTE_RE.findall(WORKSPACE.read_text(encoding="utf-8"))
+        for method, path in ROUTE_RE.findall((WORKSPACE.read_text(encoding="utf-8") + (REPO / "server" / "personal_chat.py").read_text(encoding="utf-8")))
         if path.startswith("/api/")
     })
     return routes

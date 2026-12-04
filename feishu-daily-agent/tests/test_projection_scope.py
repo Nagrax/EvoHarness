@@ -43,6 +43,30 @@ def test_private_owners_and_spaces_do_not_merge(projection):
     assert len(skill_bridge.list_skill_domains()) == 1
 
 
+def test_long_projection_root_publishes_private_content_and_scope_binding(projection, monkeypatch):
+    root = projection / "long-skills"
+    while len(str(root)) < 250:
+        root = root / "long-projection-segment"
+    monkeypatch.setenv("EVOHARNESS_SKILLS_ROOT", str(root))
+    scopes = []
+    with session_scope() as session:
+        for owner, answer in [("ou_a", "LONG-A-PRIVATE"), ("ou_b", "LONG-B-PRIVATE")]:
+            item = experience.create_candidate(session, question="年假", answer=answer, owner=owner)
+            scopes.append(ProjectionScope.from_payload(skill_sync._as_dict(item)))
+    for scope, own, other in [(scopes[0], "LONG-A-PRIVATE", "LONG-B-PRIVATE"),
+                               (scopes[1], "LONG-B-PRIVATE", "LONG-A-PRIVATE")]:
+        target = root_for(scope) / "feishu-hr/SKILL.md"
+        assert target.is_file(), "after-commit projection must actually publish, not merely queue a rebuild"
+        content = target.read_text(encoding="utf-8")
+        assert own in content and other not in content
+        binding = json.loads((target.parent.parent / ".projection-scope.json").read_text(encoding="utf-8"))
+        assert binding == scope.as_dict()
+        manifest = json.loads((target.parent / ".projection.json").read_text(encoding="utf-8"))
+        assert manifest["scope"] == scope.as_dict()
+        assert manifest["source_revisions"]
+    assert scopes[1].key in str(root_for(scopes[1]))
+
+
 def test_binding_mismatch_blocks_read_and_write(projection, settings, monkeypatch):
     skill_bridge.sync_domain("hr", [{"id": 1, "question": "年假", "answer": "A-PRIVATE"}])
     original = (projection / "skills/feishu-hr/SKILL.md").read_bytes()

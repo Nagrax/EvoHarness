@@ -22,6 +22,40 @@ ORIGIN = "https://workspace.test"
 TEST_PASSPHRASE = "correct-horse-test-only"
 
 
+def test_scoped_evolution_long_history_paths_preserve_readback_and_scope(tmp_path, monkeypatch):
+    from agents import skill_evolution as evolution
+    scope = {"tenant": "workspace", "space": "space-" + "b" * 32,
+             "owner": "ai-" + "a" * 32, "producer": "workspace-starter", "source_revision": 1}
+    root = tmp_path / "evolution"
+    while len(str(root / "history_scoped" / scope["tenant"] / scope["space"] / scope["owner"])) < 280:
+        root = root / "long-history-segment"
+    monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(root))
+    history = evolution.history_dir(scope) / "delivery-review.jsonl"
+    evolution._append_jsonl(history, {"event": "snapshot", "skill": "delivery-review", "scope": scope})
+    evolution._append_jsonl(history, {"event": "snapshot", "skill": "delivery-review",
+                                    "scope": {**scope, "owner": "other"}})
+    assert evolution.load_skill_stats_scoped(scope)["delivery-review"]["snapshots"] == 1
+    assert evolution.load_skill_stats_scoped({**scope, "owner": "other"}) == {}
+    state = history.parent / "state.json"
+    evolution._write_json(state, {"scope": scope, "value": "交接确认"})
+    assert evolution._read_json(state, {}) == {"scope": scope, "value": "交接确认"}
+    assert history.parts[-4:] == (scope["tenant"], scope["space"], scope["owner"], "delivery-review.jsonl")
+
+
+def test_workspace_starter_handles_long_absolute_directory(tmp_path, monkeypatch):
+    from agents.skill_evolution import _skill_io_path
+    root = tmp_path / "skills"
+    employee, space = "ai-" + "a" * 32, "space-" + "b" * 32
+    while len(str(root / f"delivery-{employee}-{space}")) < 280:
+        root = root / "long-starter-segment"
+    monkeypatch.setenv("EVOHARNESS_SKILLS_ROOT", str(root))
+    access.ensure_delivery_skill(employee, space)
+    target = root / f"delivery-{employee}-{space}" / "SKILL.md"
+    assert "name: delivery-review" in _skill_io_path(target).read_text(encoding="utf-8")
+    access.ensure_delivery_skill(employee, space)
+    assert [p.name for p in _skill_io_path(target.parent).iterdir()] == ["SKILL.md"]
+
+
 def test_web_and_worker_can_initialize_a_new_database_concurrently(tmp_path):
     url = f"sqlite:///{tmp_path / 'fresh.sqlite'}"
     launch = Barrier(2)

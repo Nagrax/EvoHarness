@@ -1,0 +1,13 @@
+# Replace the host and loopback port for the target deployment.
+workspace.example.com {
+    redir /workspace /workspace/ 303
+    handle_path /workspace/* {
+        request_body {
+            max_size 128KB
+        }
+        reverse_proxy 127.0.0.1:8880
+    }
+    handle {
+        redir * /workspace{uri} 303
+    }
+}

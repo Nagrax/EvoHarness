@@ -18,7 +18,23 @@ ORIGIN = os.environ.get("EVOHARNESS_WORKSPACE_ORIGIN", "").rstrip("/")
 PUBLIC_API = {"/api/access/login", "/api/access/register"}
 ACCOUNT_API = {"/api/access/me", "/api/access/logout", "/api/access/organization",
                "/api/access/invitation", "/api/access/employee", "/api/access/delegate",
-               "/api/access/artifact", "/api/access/memory", "/api/access/feishu/task"}
+               "/api/access/artifact", "/api/access/memory", "/api/access/feishu/task",
+               "/api/access/chat", "/api/access/chat/history", "/api/access/chat/sessions",
+               "/api/access/chat/stop"}
+
+
+def personal_chat_config(principal):
+    """Only the operator profile can supply a hosted model or its credential."""
+    from server import app as web
+    from server.personal_chat import PersonalChatConfig
+
+    if os.environ.get("EVOHARNESS_PERSONAL_CHAT_ENABLED") != "1" or not web.USE_OPENAI:
+        return None
+    return PersonalChatConfig(
+        api_base=web.API_BASE, api_key=web.API_KEY, model=web.MODEL,
+        timeout_seconds=float(os.environ.get("EVOHARNESS_PERSONAL_CHAT_TIMEOUT", "600")),
+        default_token_limit=int(os.environ.get("EVOHARNESS_PERSONAL_CHAT_TOKEN_LIMIT", "0")),
+    )
 
 
 class Credentials(BaseModel):
@@ -97,9 +113,19 @@ def install(app, get_api, frontend: Path):
                     return RedirectResponse(PREFIX + "/access", status_code=303)
                 if path != "/access":
                     return error("workspace_login_required", 401)
+            claimed_subject = request.headers.get("x-workspace-subject")
+            principal = request.state.workspace_principal
+            if principal and claimed_subject and claimed_subject != principal["subject"]:
+                response = error("workspace_identity_changed", 409)
+                response.headers["X-Workspace-Reload"] = "1"
+                response.headers["Cache-Control"] = "no-store"
+                return response
         response = await call_next(request)
         response.headers["Cache-Control"] = "no-store"
         return response
+
+    from server import personal_chat
+    personal_chat.install(app, get_api, personal_chat_config)
 
     @app.get("/access", include_in_schema=False)
     def access_page():

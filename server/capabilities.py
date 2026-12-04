@@ -19,6 +19,7 @@ def runtime_capabilities(*, hosted: bool, managed: bool, demo: bool, principal=N
                       'write': not managed and not demo,
                       'scope': 'principal-org-space' if authenticated else 'local'},
         'shared_chat': host_runtime,
+        'personal_chat': bool(managed and authenticated and not demo),
         'attachments': host_runtime,
         'activity': host_runtime,
         'connectors': host_runtime,

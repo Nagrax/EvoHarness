@@ -3188,18 +3188,38 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ═════════ 同源 API 认证 ═════════ */
 const workspacePrefix=['/workspace','/workspace-legacy'].find(prefix=>new URL(location.href).pathname.startsWith(prefix+'/'))||'';
 let managedWorkspace=null;
+/* Hosted pages never touch the legacy, unscoped browser state. */
+function scopedStorage(raw){
+  function key(k){
+    if(workspacePrefix!=='/workspace')return k;
+    if(!managedWorkspace?.tenant||!managedWorkspace?.subject)return null;
+    return 'evo.workspace.'+encodeURIComponent(JSON.stringify([managedWorkspace.tenant,managedWorkspace.subject]))+'.'+k;
+  }
+  return {getItem: function getItem(k){const n=key(k);return n===null?null:raw.getItem(n)},
+    setItem: function setItem(k,v){const n=key(k);if(n!==null)raw.setItem(n,v)},
+    removeItem: function removeItem(k){const n=key(k);if(n!==null)raw.removeItem(n)},
+    clearCurrent: function clearCurrent(){if(workspacePrefix!=='/workspace'||!managedWorkspace)return;
+      for(const name of ['evo.api','evo.sessions','evo.identity','evo.accessToken'])raw.removeItem(key(name));}};
+}
+const localStore=scopedStorage(localStorage),sessionStore=scopedStorage(sessionStorage);
 function apiFetch(input,init={}){
   const url=new URL(input,location.href);
   const headers=new Headers(init.headers||{});
   if(url.origin===location.origin&&url.pathname.startsWith('/api/')){
+    if(workspacePrefix==='/workspace'){
+      const routes={'/api/chat':'/api/access/chat','/api/history':'/api/access/chat/history','/api/stop':'/api/access/chat/stop'};
+      url.pathname=routes[url.pathname]||url.pathname;
+      if(managedWorkspace?.subject)headers.set('X-Workspace-Subject',managedWorkspace.subject);
+    }
     if(workspacePrefix)url.pathname=workspacePrefix+url.pathname;
     else{
-      const token=sessionStorage.getItem('evo.accessToken')||'';
+      const token=sessionStore.getItem('evo.accessToken')||'';
       if(token)headers.set('Authorization','Bearer '+token);
     }
   }
   return fetch(url,{...init,headers}).then(response=>{
-    if(managedWorkspace&&response.status===401)location.replace('/workspace/access');
+    if(managedWorkspace&&response.status===401){localStore.clearCurrent();sessionStore.clearCurrent();location.replace('/workspace/access');throw new Error('登录已过期')}
+    if(managedWorkspace&&response.status===409&&response.headers.get('X-Workspace-Reload')==='1'){location.reload();throw new Error('账号已更换，正在重新加载')}
     return response;
   });
 }
@@ -3306,7 +3326,7 @@ try{
 }catch{}
 
 const state={
-  sid:null,sessions:JSON.parse(localStorage.getItem('evo.sessions')||'[]'),
+  sid:null,sessions:JSON.parse(localStore.getItem('evo.sessions')||'[]'),sessionsReadFailed:false,
   mode:'acceptEdits',busy:false,busyStart:0,tickTimer:null,
   cur:null,curText:'',renderTimer:null,curActs:0,
   homeCache:null,homeAt:0,evCache:null,
@@ -3325,7 +3345,7 @@ function sidebarWidthClamp(w){
 }
 function readSidebarWidth(){
   try{
-    const raw=localStorage.getItem('evo.sidebarWidth');
+    const raw=localStore.getItem('evo.sidebarWidth');
     return raw?sidebarWidthClamp(Number(raw)):SIDEBAR_DEFAULT;
   }catch{return SIDEBAR_DEFAULT}
 }
@@ -3336,7 +3356,7 @@ function applySidebarWidth(w){
 }
 function saveSidebarWidth(w){
   const clamped=sidebarWidthClamp(w);
-  try{localStorage.setItem('evo.sidebarWidth',String(clamped))}catch{}
+  try{localStore.setItem('evo.sidebarWidth',String(clamped))}catch{}
   applySidebarWidth(clamped);
   const handle=$('#panelResize');
   if(handle)handle.setAttribute('aria-valuenow',String(clamped));
@@ -3577,7 +3597,7 @@ addEventListener('hashchange',()=>{
 });
 
 /* ═══════════ sessions ═══════════ */
-function saveSessions(){localStorage.setItem('evo.sessions',JSON.stringify(state.sessions.slice(0,30)))}
+function saveSessions(){localStore.setItem('evo.sessions',JSON.stringify(state.sessions.slice(0,30)))}
 let sessQuery='';
 /* Linger 的会话行：Agent/会话名 + 最新一条消息摘要（latest_message），没有就写"暂无消息" */
 function renderSessions(){
@@ -3623,7 +3643,7 @@ function renderSessions(){
       +'<svg viewBox="0 0 24 24" fill="currentColor">'
       +'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>'
       +'</button></span></div>';
-    }).join(''):'<div class="panel-note">还没有会话</div>';
+    }).join(''):'<div class="panel-note">'+(state.sessionsReadFailed?'会话加载失败，请刷新重试':'还没有会话')+'</div>';
 }
 /* 最新消息摘要：优先用后端回填的 last 文本，其次本地缓存的 sub，最后给相对时间 */
 function latestLine(session){
@@ -3648,6 +3668,7 @@ function toggleSessionPin(id){
   saveSessions();renderSessions();
 }
 function sessionActions(id){
+  if(managedWorkspace){toast('当前工作区暂不支持重命名或删除会话');return}
   const s=state.sessions.find(x=>x.id===id);
   if(!s)return;
   const choice=prompt('重命名会话（留空则删除）',s.title||'');
@@ -3668,7 +3689,9 @@ function sessionActions(id){
 }
 $('#sessSearch').addEventListener('input',()=>{sessQuery=$('#sessSearch').value.trim();renderSessions()});
 function newSession(){
-  state.sid=(crypto.randomUUID?crypto.randomUUID():''+Date.now()+Math.random()).slice(0,8);
+  if(managedWorkspace&&state.busy){toast('请先停止或等待当前对话完成');return}
+  const id=crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
+  state.sid=managedWorkspace?id:id.slice(0,8);
   /* Linger 的直聊头部显示 Agent 名（room-surface.tsx L845 headerName）；
      草稿态没有会话名，就显示 EvoHarness，不造「新消息」这种占位词。 */
   $('#chatIn').innerHTML='';$('#chatTitle').textContent='EvoHarness';
@@ -3678,6 +3701,10 @@ function newSession(){
 function renderWelcome(){
   chatIn.innerHTML='<div class="date-divider">'+esc(new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'}))+'</div>';
   const el=document.createElement('div');el.className='msg ai';
+  if(managedWorkspace){
+    el.innerHTML='<span class="avatar face">'+initials('EvoHarness')+'</span><div class="content"><div class="who"><span>EvoHarness</span></div><div class="bubble"><p>希望我先帮你做点什么？</p></div></div>';
+    chatIn.appendChild(el);return;
+  }
   el.innerHTML='<span class="avatar face">'+initials('EvoHarness')+'</span>'
     +'<div class="content"><div class="who"><span>EvoHarness</span></div>'
     +'<div class="bubble"><p>希望我先帮你做点什么？</p></div>'
@@ -3702,11 +3729,13 @@ function renderWelcome(){
   }));
 }
 async function openSession(id){
+  if(managedWorkspace&&state.busy){toast('请先停止或等待当前对话完成');return}
   state.sid=id;$('#chatIn').innerHTML='';
   const s=state.sessions.find(x=>x.id===id);$('#chatTitle').textContent=s?s.title:'对话';
   setBusy(false);renderSessions();setView('chat');
   try{
     const r=await apiFetch('/api/history?session_id='+encodeURIComponent(id));
+    if(!r.ok)throw new Error('读取失败');
     const j=await r.json();
     if(j.messages&&j.messages.length){
       showChat();
@@ -3720,7 +3749,8 @@ async function openSession(id){
       scrollBottom(true);
       return;
     }
-  }catch{/* 无历史 */ }
+    if(managedWorkspace){renderWelcome();return}
+  }catch{if(managedWorkspace){$('#chatIn').textContent='无法读取会话，请重试。';return}/* 无历史 */ }
   showChat();
   addUser('（此会话没有可恢复的历史）');
   const el=addAssistant(true);
@@ -3884,10 +3914,16 @@ function toast(msg){
   const t=document.createElement('div');t.className='tst';t.textContent=msg;
   $('#toast').appendChild(t);setTimeout(()=>t.remove(),5000);
 }
+function personalChatError(code){
+  return ({personal_chat_budget_not_configured:'个人对话额度尚未配置',personal_chat_budget_exhausted:'个人对话额度不足',personal_chat_model_not_configured:'服务模型尚未配置',personal_chat_busy:'当前会话正在处理',personal_chat_stopped:'已停止',personal_chat_timeout:'请求超时',personal_chat_provider_failed:'模型服务暂不可用',personal_chat_storage_unavailable:'会话存储不可用'})[code]||code;
+}
 async function sendMsg(){
   if(document.body.dataset.view!=='chat')setView('chat');
   const text=$('#input').value.trim();
   if(!text||state.busy)return;
+  if(managedWorkspace&&(composerFiles.length||docContexts.length||replyContext)){
+    toast('当前个人对话暂不支持附件、文档或引用，请移除后发送。');return;
+  }
   $('#input').value='';autoGrow();
   clearWelcome();
   const s=state.sessions.find(x=>x.id===state.sid);
@@ -3961,7 +3997,7 @@ async function sendMsg(){
   try{
     const res=await apiFetch('/api/chat',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({session_id:state.sid,message:outgoing,permission_mode:state.mode,
+      body:JSON.stringify(managedWorkspace?{session_id:state.sid,message:text}:{session_id:state.sid,message:outgoing,permission_mode:state.mode,
         api_base:cfg.base||null,
         /* EH-12 候选：优先发引用；没有引用时才退回旧的明文路径。 */
         api_secret_ref:cfg.secret_ref||null,
@@ -3969,7 +4005,7 @@ async function sendMsg(){
         model:cfg.model||null,
         document_refs,attachment_refs}),
     });
-    if(!res.ok||!res.body)throw new Error('HTTP '+res.status);
+    if(!res.ok||!res.body){let problem=null;try{problem=await res.json()}catch{}throw new Error(personalChatError(problem?.reason_code||('HTTP '+res.status)))}
     const reader=res.body.getReader(),dec=new TextDecoder();
     let buf='';
     while(true){
@@ -3989,8 +4025,13 @@ async function sendMsg(){
   }
 }
 async function doStop(){
-  await apiFetch('/api/stop',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({session_id:state.sid})}).catch(()=>{});
+  if(managedWorkspace){
+    try{const response=await apiFetch('/api/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:state.sid})});
+      const result=await response.json();if(!response.ok||!result.stopped){toast('无法停止当前请求');return}$('#statusTxt').textContent='正在停止';
+    }catch{toast('无法停止当前请求')}
+    return;
+  }
+  await apiFetch('/api/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({session_id:state.sid})}).catch(()=>{});
   setBusy(false,'已停止');state.cur=null;state.curText='';
 }
 function handleEvent(ev){
@@ -4024,7 +4065,7 @@ function handleEvent(ev){
       break}
     case'info':addNotice('info','信息',ev.data);break;
     case'warn':addNotice('warn','注意',ev.data);break;
-    case'error':addNotice('err','错误',ev.data);break;
+    case'error':addNotice('err','错误',managedWorkspace?personalChatError(ev.data):ev.data);break;
     case'cost':if(state.cur){const f=state.cur.querySelector('.foot');f.innerHTML+='<span>'+esc(ev.data)+'</span>'}break;
     case'spinner':if(ev.data)$('#statusTxt').textContent=ev.data;break;
     case'subagent_start':addSubLine('子任务 · '+ev.data+' 启动');break;
@@ -4273,7 +4314,7 @@ function paintPocketNote(pop){
   if(ta){
     ta.oninput=()=>{
       const day=rpNoteViewDay||new Date().toISOString().slice(0,10);
-      localStorage.setItem(rpNoteKey(day),ta.value);
+      localStore.setItem(rpNoteKey(day),ta.value);
       const meta=$('#rpNoteMeta');
       if(meta)meta.textContent='已保存';
     };
@@ -4335,7 +4376,7 @@ async function finishNoteDictation(){
       /* Linger：定稿写进当前段落（不覆盖已有内容） */
       ta.value=(ta.value?ta.value+' ':'')+text.trim();
       const day=rpNoteViewDay||new Date().toISOString().slice(0,10);
-      localStorage.setItem(rpNoteKey(day),ta.value);
+      localStore.setItem(rpNoteKey(day),ta.value);
       /* 转写结果要重绘面板才能显示 */
       paintPocketNote();
     }
@@ -4373,12 +4414,12 @@ const REACTIONS=[
    EvoHarness 没有后端 reaction 表，先本机保存；接口就绪后换存储即可。 */
 function msgReactionKey(sid,idx){return 'evo.reactions.'+sid+'.'+idx}
 function readReactions(sid,idx){
-  try{return JSON.parse(localStorage.getItem(msgReactionKey(sid,idx))||'[]')}catch{return []}
+  try{return JSON.parse(localStore.getItem(msgReactionKey(sid,idx))||'[]')}catch{return []}
 }
 function toggleReaction(sid,idx,id){
   const cur=readReactions(sid,idx);
   const next=cur.includes(id)?cur.filter(x=>x!==id):cur.concat([id]);
-  try{localStorage.setItem(msgReactionKey(sid,idx),JSON.stringify(next))}catch{}
+  try{localStore.setItem(msgReactionKey(sid,idx),JSON.stringify(next))}catch{}
   return next;
 }
 
@@ -4663,7 +4704,6 @@ function setView(v,keepHash){
       void docEditorLeave().then(ok=>{if(ok){setLibraryDocMode(false);setView(v,keepHash)}});return;
     }
   }
-  if(document.body.dataset.workspace&&['chat','daily'].includes(v))v='home';
   if(!VIEWS.includes(v))v='home';
   document.body.dataset.view=v;
   const board=BOARD_OF[v]||'app';
@@ -4700,7 +4740,7 @@ function setView(v,keepHash){
     tab.setAttribute('aria-selected',String(Boolean(inGroup&&wants)));
   });
   if(!keepHash&&location.hash!==(HASH[v]||'')){
-    const route=HASH[v]||location.pathname;
+    const route=HASH[v]||location.pathname+location.search;
     if(typeof history.pushState==='function')history.pushState(null,'',route);
     else history.replaceState(null,'',route);
   }
@@ -5040,12 +5080,12 @@ function _avatarKey(name){
 function _avatarUploaded(name,kind){
   /* 只有人类成员可上传；Agent 不使用（Linger L45/L107） */
   if(String(kind||'')==='agent')return '';
-  try{return localStorage.getItem(_avatarKey(name))||''}catch{return ''}
+  try{return localStore.getItem(_avatarKey(name))||''}catch{return ''}
 }
 function _avatarSet(name,dataUrl){
   try{
-    if(dataUrl)localStorage.setItem(_avatarKey(name),dataUrl);
-    else localStorage.removeItem(_avatarKey(name));
+    if(dataUrl)localStore.setItem(_avatarKey(name),dataUrl);
+    else localStore.removeItem(_avatarKey(name));
   }catch{toast('头像保存失败：浏览器存储不可用')}
 }
 /* 等比缩到最长边 <=256 再转 data URL，避免撑爆 localStorage */
@@ -5154,7 +5194,7 @@ async function loadHome(){
   const orgInput=$('#homeScopeOrg');
   if(!scope||!orgInput)return;
   scope.value=workScope;
-  orgInput.value=$('#wkOrg').value||localStorage.getItem('evo.orgId')||'';
+  orgInput.value=$('#wkOrg').value||localStore.getItem('evo.orgId')||'';
   $('#wkOrg').value=orgInput.value;
   orgInput.hidden=workScope!=='org';
   const id=workIdentity();
@@ -5252,20 +5292,20 @@ $('#homeScopeOrg').addEventListener('input',()=>{invalidateSkills();skInitialize
 $('#homeScope').onchange=()=>{
   invalidateSkills();skInitialized=false;
   workScope=$('#homeScope').value;
-  localStorage.setItem('evo.workScope',workScope);
+  localStore.setItem('evo.workScope',workScope);
   loadHome();
 };
 $('#homeScopeOrg').onchange=()=>{
   const org=$('#homeScopeOrg').value.trim();
   $('#wkOrg').value=org;
-  localStorage.setItem('evo.orgId',org);
+  localStore.setItem('evo.orgId',org);
   organizationScopeChanged();
 };
 let approvalRequestSequence=0;
 /* 审批页不再手输组织 ID：从组织视图拿真实组织列表填下拉，默认选当前组织 */
 async function initApprovalView(){
   const select=$('#approvalOrg');
-  const current=managedWorkspace?.org||localStorage.getItem('evo.orgId')||orgId()||'';
+  const current=managedWorkspace?.org||localStore.getItem('evo.orgId')||orgId()||'';
   if(!select.options.length){
     select.replaceChildren(new Option('加载组织…',''));
     const j=await fetchJson('/api/work/org?org='+encodeURIComponent(current));
@@ -5369,11 +5409,11 @@ $('#approvalOrg').addEventListener('input',()=>{
 /* ═════════ work view ═════════ */
 const WORK_BUCKETS=[['pending','待处理'],['in_progress','进行中'],['awaiting_me','待我处理'],['delivered','已交付'],['cancelled','已取消']];
 const WORK_BADGE={dryrun_not_live:'wk-dry',waiting_authorization:'wk-wait',waiting_budget:'wk-wait',waiting_dependency:'wk-wait',waiting_resource:'wk-wait',waiting_external:'wk-wait',awaiting_acceptance:'wk-wait',awaiting_acceptance_review:'wk-wait',failed_needs_decision:'wk-unknown',receipt_unknown:'wk-unknown',delivered:'wk-done',cancelled:'wk-cancel'};
-let workScope=localStorage.getItem('evo.workScope')||'personal';
+let workScope=localStore.getItem('evo.workScope')||'personal';
 function workIdentity(){
   if(managedWorkspace)return{tenant:managedWorkspace.tenant,owner:managedWorkspace.subject};
   if(document.body.dataset.publicDemo)return{tenant:'local',owner:'founder'};
-  try{return JSON.parse(localStorage.getItem('evo.identity')||'null')}catch{return null}
+  try{return JSON.parse(localStore.getItem('evo.identity')||'null')}catch{return null}
 }
 function workOrg(){const el=$('#wkOrg');return workScope==='org'?(el.value||'').trim():''}
 function badge(code,label){
@@ -5700,12 +5740,12 @@ $('#wkRefresh').onclick=loadWork;
 $('#wkScope').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   invalidateSkills();skInitialized=false;
-  workScope=b.dataset.scope;localStorage.setItem('evo.workScope',workScope);
-  if(workScope==='org'&&!$('#wkOrg').value)$('#wkOrg').value=localStorage.getItem('evo.orgId')||'';
+  workScope=b.dataset.scope;localStore.setItem('evo.workScope',workScope);
+  if(workScope==='org'&&!$('#wkOrg').value)$('#wkOrg').value=localStore.getItem('evo.orgId')||'';
   loadWork();
 });
 $('#wkOrg').addEventListener('change',()=>{
-  localStorage.setItem('evo.orgId',$('#wkOrg').value.trim());
+  localStore.setItem('evo.orgId',$('#wkOrg').value.trim());
   organizationScopeChanged();
 });
 $('#wkOrg').addEventListener('input',()=>{invalidateSkills();skInitialized=false});
@@ -5724,7 +5764,7 @@ function openIdentity(){
   $('#idSave').onclick=()=>{
     const tenant=$('#idTenant').value.trim(),owner=$('#idOwner').value.trim();
     if(!tenant||!owner){toast('租户与本人 ID 都必填');return}
-    localStorage.setItem('evo.identity',JSON.stringify({tenant,owner}));
+    localStore.setItem('evo.identity',JSON.stringify({tenant,owner}));
     closeSettings();
     organizationScopeChanged();
     updateRailIdentity();
@@ -5892,11 +5932,16 @@ function openAccountMenu(){
       e.target.value='';
     };
   }
-  menu.querySelectorAll('[data-am]').forEach(btn=>btn.onclick=()=>{
+  menu.querySelectorAll('[data-am]').forEach(btn=>btn.onclick=async()=>{
     const key=btn.dataset.am;
     menu.remove();
-    if(key==='settings')openWorkbenchSettings();
-    if(key==='logout'){localStorage.removeItem('evo.identity');invalidateLibrary();updateRailIdentity();toast('已退出登录')}
+    if(key==='settings'){if(managedWorkspace)location.assign('/workspace/access');else openWorkbenchSettings()}
+    if(key==='logout'){
+      if(managedWorkspace){
+        try{const r=await apiFetch('/api/access/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw new Error('退出失败');localStore.clearCurrent();sessionStore.clearCurrent();location.replace('/workspace/access')}
+        catch(e){toast(e.message||'退出失败，请重试')}
+      }else{localStore.removeItem('evo.identity');invalidateLibrary();updateRailIdentity();toast('已退出登录')}
+    }
   });
   setTimeout(()=>{
     const close=e=>{if(!menu.contains(e.target)){menu.remove();document.removeEventListener('click',close)}};
@@ -5953,7 +5998,7 @@ const RP_MIN=272,RP_DEFAULT=430;
 const RP_CHAT_MIN=320,RP_OVERLAY_W=320;
 function rpMaxWidth(){return Math.max(540,Math.round(window.innerWidth*0.6))}
 function rpWidth(){
-  const saved=Number(localStorage.getItem('evo.rpanelWidth')||0);
+  const saved=Number(localStore.getItem('evo.rpanelWidth')||0);
   return Math.min(rpMaxWidth(),Math.max(RP_MIN,saved||RP_DEFAULT));
 }
 /* 按当前可用空间决定右栏是占位还是浮层；占位时才写回用户宽度 */
@@ -5979,7 +6024,7 @@ function rpSetWidth(w){
   let max=rpMaxWidth();
   if(el&&wrap&&!overlay)max=Math.min(max,Math.max(RP_MIN,wrap.clientWidth-RP_CHAT_MIN));
   const next=Math.min(max,Math.max(RP_MIN,Math.round(w)));
-  localStorage.setItem('evo.rpanelWidth',String(next));
+  localStore.setItem('evo.rpanelWidth',String(next));
   if(el&&!overlay)el.style.width=next+'px';
   else if(el)syncRpanelFit();
   return next;
@@ -6692,11 +6737,11 @@ const NOTES_W=360, NOTES_H=440;
 function rpRenderNotes(){
   const today=new Date().toISOString().slice(0,10);
   const day=rpNoteViewDay||today;
-  const saved=localStorage.getItem(rpNoteKey(day))||'';
+  const saved=localStore.getItem(rpNoteKey(day))||'';
   const days=[];
   for(let i=1;i<=14;i++){
     const d=new Date(Date.now()-i*86400000).toISOString().slice(0,10);
-    if(localStorage.getItem(rpNoteKey(d)))days.push(d);
+    if(localStore.getItem(rpNoteKey(d)))days.push(d);
   }
   const isToday=day===today;
   /* Linger 面板内部分两态：今天页（可直接写）与 All notes（往日列表） */
@@ -6708,7 +6753,7 @@ function rpRenderNotes(){
       +'<span class="note-meta">'+days.length+' 页</span></div>'
       +'<div class="note-all-list">'+(days.length?days.map(d=>
           '<button class="note-page" data-note="'+esc(d)+'"><span>'+esc(d)+'</span>'
-          +'<span class="note-page-t">'+esc((localStorage.getItem(rpNoteKey(d))||'').slice(0,40))+'</span></button>'
+          +'<span class="note-page-t">'+esc((localStore.getItem(rpNoteKey(d))||'').slice(0,40))+'</span></button>'
         ).join(''):'<div class="rpanel-empty">还没有往日笔记</div>')+'</div>';
   }
   /* 只返回正文：头部与麦克风由 paintPocketNote 统一生成
@@ -6924,7 +6969,7 @@ document.addEventListener('click',e=>{
   if(note){
     const day=note.dataset.note;
     const key=rpNoteKey(day);
-    localStorage.setItem(key,localStorage.getItem(key)||'');
+    localStore.setItem(key,localStore.getItem(key)||'');
     rpNoteViewDay=day;
     rpOpenTab('notes');
     return;
@@ -6944,11 +6989,11 @@ document.addEventListener('input',e=>{
   if(t.id==='rpNote'){
     /* 用户要求的「往日页」：正在看往日就写到那一天，否则写今天 */
     const day=rpNoteViewDay||new Date().toISOString().slice(0,10);
-    localStorage.setItem(rpNoteKey(day),t.value);
+    localStore.setItem(rpNoteKey(day),t.value);
     const meta=$('#rpNoteMeta');
     if(meta)meta.textContent='已保存';
     clearTimeout(rpNoteTimer);
-    rpNoteTimer=setTimeout(()=>{localStorage.setItem(rpNoteKey(day),t.value)},200);
+    rpNoteTimer=setTimeout(()=>{localStore.setItem(rpNoteKey(day),t.value)},200);
   }
   if(t.id==='rpRoomTitle'){
     const s2=state.sessions.find(x=>x.id===state.sid);
@@ -7422,6 +7467,7 @@ function reasoningEffortText(value){
   return REASONING_EFFORT_TEXT[v]||'';
 }
 function composerModelLabel(){
+  if(managedWorkspace)return window._serverModel||'服务模型';
   const cfg=loadApiCfg()||{};
   const m=cfg.model||window._serverModel||'';
   return m?m:'选择模型';
@@ -7449,6 +7495,7 @@ function composerModelPaint(){
   paintModelPill(composerModelLabel(),composerModelEffort());
 }
 function openModelPicker(){
+  if(managedWorkspace){toast('服务模型：'+(window._serverModel||'暂不可用'));return}
   const old=$('#modelPop');if(old){old.remove();return}
   const cfg=loadApiCfg()||{};
   const pop=document.createElement('div');
@@ -7475,7 +7522,7 @@ function openModelPicker(){
   if(save)save.onclick=()=>{
     const v=($('#modelPopInput')||{}).value||'';
     const next={...(loadApiCfg()||{}),model:v.trim()};
-    localStorage.setItem('evo.api',JSON.stringify(next));
+    localStore.setItem('evo.api',JSON.stringify(next));
     composerModelPaint();
     pop.remove();
     toast(v.trim()?'模型已切换：'+v.trim():'已清空模型（用服务端默认）');
@@ -7488,7 +7535,7 @@ function openModelPicker(){
    注意：这段曾在我替换 composer 块时被整段丢掉，表现为「点附件没反应」。 */
 
 const _chatAttach=$('#chatAttach');
-if(_chatAttach)_chatAttach.onclick=()=>{const i=$('#chatAttachInput');if(i)i.click()};
+if(_chatAttach)_chatAttach.onclick=()=>{if(managedWorkspace){toast('当前个人对话暂不支持附件');return}const i=$('#chatAttachInput');if(i)i.click()};
 const _chatAttachInput=$('#chatAttachInput');
 if(_chatAttachInput)_chatAttachInput.onchange=e=>{
   composerAddFiles(e.target.files||[]);
@@ -7550,7 +7597,7 @@ function railInitials(name){
 }
 function updateRailIdentity(){
   const id=workIdentity()||{};
-  const owner=id.owner||managedWorkspace?.username||'';
+  const owner=managedWorkspace?.username||id.owner||'';
   const tx=$('#railIdentityText');if(tx)tx.textContent=owner||'未设置';
   /* 轨底部是账号入口，画本人头像（之前这里是一个空的浅色块，谁也没往里画东西） */
   const av=$('#railAvatar');
@@ -7559,16 +7606,16 @@ function updateRailIdentity(){
 
 /* ═══════════ 模型配置 ═══════════ */
 function loadApiCfg(){
-  try{return JSON.parse(localStorage.getItem('evo.api')||'null')}catch{return null}
+  try{return JSON.parse(localStore.getItem('evo.api')||'null')}catch{return null}
 }
 
 /* ── 设置里的身份区：本地注册 / 登录 ─────────────────────────────── */
 
 
 function currentIdentity(){
-  if(managedWorkspace)return{name:managedWorkspace.subject||managedWorkspace.owner,managed:true};
+  if(managedWorkspace)return{name:managedWorkspace.username||managedWorkspace.subject,managed:true};
   try{
-    const id=JSON.parse(localStorage.getItem('evo.identity')||'null');
+    const id=JSON.parse(localStore.getItem('evo.identity')||'null');
     if(id&&id.owner)return{name:id.owner,managed:false};
   }catch{}
   return null;
@@ -7585,7 +7632,7 @@ function renderAccountSection(){
       +'</div>';
     const out=$('#accSignOut');
     if(out)out.onclick=()=>{
-      localStorage.removeItem('evo.identity');invalidateLibrary();
+      localStore.removeItem('evo.identity');invalidateLibrary();
       toast('已退出');renderAccountSection();updateRailIdentity();
     };
     return;
@@ -7635,7 +7682,7 @@ function renderAccountSection(){
         return;
       }
       const data=r.data||{};
-      localStorage.setItem('evo.identity',JSON.stringify({
+      localStore.setItem('evo.identity',JSON.stringify({
         tenant:data.org_id||'local',owner:data.name||name.trim()}));
       toast(kind==='login'?'已登录':'已注册并登录');
       invalidateLibrary();renderAccountSection();updateRailIdentity();loadHome();
@@ -7672,7 +7719,7 @@ function renderAccountSection(){
         if(payload.type!=='evo.feishu.login')return;
         window.removeEventListener('message',onMessage);
         if(!payload.ok){err.textContent=payload.message||'登录失败';return}
-        localStorage.setItem('evo.identity',JSON.stringify({
+        localStore.setItem('evo.identity',JSON.stringify({
           tenant:'feishu',owner:payload.open_id,name:payload.name}));
         toast('已用飞书登录'+(payload.name?('：'+payload.name):''));
         invalidateLibrary();renderAccountSection();updateRailIdentity();
@@ -7686,12 +7733,12 @@ function renderAccountSection(){
           clearInterval(timer);
           window.removeEventListener('message',onMessage);
           try{
-            const raw=localStorage.getItem('evo.feishu.identity');
+            const raw=localStore.getItem('evo.feishu.identity');
             if(raw){
               const payload=JSON.parse(raw);
-              localStorage.removeItem('evo.feishu.identity');
+              localStore.removeItem('evo.feishu.identity');
               if(payload&&payload.ok){
-                localStorage.setItem('evo.identity',JSON.stringify({
+                localStore.setItem('evo.identity',JSON.stringify({
                   tenant:'feishu',owner:payload.open_id,name:payload.name}));
                 toast('已用飞书登录');
                 invalidateLibrary();renderAccountSection();updateRailIdentity();loadHome();
@@ -7732,13 +7779,13 @@ function openSettings(){
   $('#setKey').value='';
   $('#setKey').placeholder=cfg.secret_ref?'已托管（留空则沿用）':'sk-...';
   $('#setModel').value=cfg.model||'';
-  $('#setAccessToken').value=sessionStorage.getItem('evo.accessToken')||'';
+  $('#setAccessToken').value=sessionStore.getItem('evo.accessToken')||'';
   $('#setModal .set-head h3').textContent='模型 API 设置';
   $('#setClear').onclick=()=>{
     if(typeof invalidateSkills==='function')invalidateSkills();
-    const previous=sessionStorage.getItem('evo.accessToken')||'';
+    const previous=sessionStore.getItem('evo.accessToken')||'';
     const ref=(loadApiCfg()||{}).secret_ref||'';
-    localStorage.removeItem('evo.api');sessionStorage.removeItem('evo.accessToken');
+    localStore.removeItem('evo.api');sessionStore.removeItem('evo.accessToken');
     /* EH-12 候选：清除本机配置时同时撤销服务端托管的那份凭据。 */
     if(ref){try{apiFetch('/api/credentials/revoke',{method:'POST',
       headers:{'Content-Type':'application/json'},body:JSON.stringify({secret_id:ref})}).catch(()=>{})}catch{}}
@@ -7759,9 +7806,9 @@ function openSettings(){
     /* EH-12 候选：Key 不再明文留在浏览器。提交到服务端加密存储，本地只保存引用。 */
     const finish=(ref)=>{
       const c={base,model};if(ref)c.secret_ref=ref;
-      localStorage.setItem('evo.api',JSON.stringify(c));
-      const previous=sessionStorage.getItem('evo.accessToken')||'';
-      if(token)sessionStorage.setItem('evo.accessToken',token);else sessionStorage.removeItem('evo.accessToken');
+      localStore.setItem('evo.api',JSON.stringify(c));
+      const previous=sessionStore.getItem('evo.accessToken')||'';
+      if(token)sessionStore.setItem('evo.accessToken',token);else sessionStore.removeItem('evo.accessToken');
       closeSettings();updateSrvModel();toast(ref?'配置已保存（Key 已加密托管）':'配置已保存');
       if(previous!==token)location.reload();
     };
@@ -7785,13 +7832,13 @@ function openSettings(){
 }
 function closeSettings(){$('#setModal').classList.remove('open');$('#setMask').classList.remove('open')}
 function openWorkbenchSettings(){
-  if(managedWorkspace){location.assign('/workspace/access');return}
+  if(managedWorkspace){toast('服务模型：'+(window._serverModel||'暂不可用'));return}
   if(document.body.dataset.publicDemo){location.assign('/workspace/');return}
   openSettings();
 }
 const srvBtn=$('#srv');
 if(srvBtn)srvBtn.addEventListener('click',()=>{setPanel(false,compactNav.matches);openWorkbenchSettings()});
-$('#chatModel').addEventListener('click',openWorkbenchSettings);
+$('#chatModel').addEventListener('click',()=>{if(!managedWorkspace)openWorkbenchSettings()});
 $('#setClose').onclick=closeSettings;
 $('#setMask').onclick=closeSettings;
 function updateSrvModel(){
@@ -7800,6 +7847,11 @@ function updateSrvModel(){
     paintModelPill('登录工作区','');
     paintAgentStatusDot('unknown');
     return;
+  }
+  if(managedWorkspace){
+    const model=window._serverModel||'服务模型';
+    paintModelPill(model,'');const button=$('#chatModel');if(button)button.title='服务端模型：'+model;
+    paintAgentStatusDot(window._online?'online':'offline');return;
   }
   const cfg=loadApiCfg();
   const model=cfg?.key?(cfg.model||'自定义模型'):(window._serverKeyDefault?window._serverModel:'');
@@ -8580,7 +8632,7 @@ const APP_SUMMARY={
 /* Composio 托管授权：用户明确说「没有 COMPOSIO_API_KEY，你辅助我，应该有管线」。
    这里给出真实的注册引导，并把 key 存在 localStorage（仅本机，不发往别处）。 */
 function composioKey(){
-  try{return localStorage.getItem('evo.composioKey')||''}catch{return ''}
+  try{return localStore.getItem('evo.composioKey')||''}catch{return ''}
 }
 /* FE-11：composioGuideHtml 删除——Linger connected-apps-page.tsx 没有配置横幅；
    Composio Key 的注册/粘贴引导保留在应用管理对话框（openConnManage）与
@@ -8721,9 +8773,10 @@ const OG_TENANT='local',OG_OWNER='founder';
 let organizationScopeVersion=0;
 let knMode='docs'; /* FE-10：默认页签=我的页面（Linger workspaceTabs 默认 owned），最近是页首常驻区块 */
 function orgId(){
+  if(typeof managedWorkspace!=='undefined'&&managedWorkspace)return managedWorkspace.org||'';
   if(document.body.dataset.workspace)return document.body.dataset.workspace;
   if(document.body.dataset.publicDemo)return'org-demo';
-  try{return localStorage.getItem('evo.orgId')||'org-demo'}catch{return'org-demo'}
+  try{return localStore.getItem('evo.orgId')||'org-demo'}catch{return'org-demo'}
 }
 let organizationRequest=0,goalRequest=0,knowledgeRequest=0,knowledgeSearch=0;
 function organizationScopeChanged(){
@@ -8914,7 +8967,7 @@ let knTreeKey='',knDocsKey='',knTreeRead=0,knDocsRead=0;
 let libraryPrincipalToken='',libraryPrincipalVersion=0;
 function libraryScopeKey(){
   const identity=workIdentity()||{},org=orgId(),space=$('#knSpace');
-  const token=typeof sessionStorage==='undefined'?'':sessionStorage.getItem('evo.accessToken')||'';
+  const token=typeof sessionStorage==='undefined'?'':sessionStore.getItem('evo.accessToken')||'';
   if(token!==libraryPrincipalToken){libraryPrincipalToken=token;libraryPrincipalVersion++}
   return JSON.stringify([org,space?.dataset.org===org?space.value:'',
     identity.tenant||'',identity.owner||'',libraryPrincipalVersion]);
@@ -9790,18 +9843,20 @@ async function loadDelegation(task,button,select){
 async function initManagedWorkspace(){
   if(workspacePrefix!=='/workspace')return false;
   const response=await apiFetch('/api/access/me');
-  if(response.status===404)return false;
-  if(response.status===401){location.replace('/workspace/access');return true}
+  if(response.status===401){location.replace('/workspace/access');return 'redirect'}
+  if(!response.ok)throw new Error('无法读取工作区身份');
   const session=await response.json();
-  if(!session.ok)throw new Error('工作区暂不可用');
+  if(!session.ok||!session.data?.tenant||!session.data?.subject||!Array.isArray(session.data.organizations))throw new Error('工作区身份不可用');
   const requested=new URLSearchParams(location.search).get('org');
   const org=session.data.organizations.find(item=>item.id===requested)||session.data.organizations[0];
-  if(!org){location.replace('/workspace/access');return true}
-  managedWorkspace={...session.data,org:org.id};
-  document.body.dataset.workspace=org.id;
-  workScope='org';$('#wkOrg').value=org.id;$('#wkOrg').readOnly=$('#approvalOrg').readOnly=true;
+  managedWorkspace={...session.data,org:org?.id||''};
+  document.body.dataset.workspace=managedWorkspace.org;
+  workScope=org?'org':'personal';$('#wkOrg').value=managedWorkspace.org;$('#wkOrg').readOnly=$('#approvalOrg').readOnly=true;
   $('#workspaceAccount').hidden=false;
-  $('#taskNew').hidden=false;
+  $('#taskNew').hidden=!org;
+  const mode=$('#modeRow');if(mode)mode.hidden=true;
+  const mic=$('#chatMic');if(mic)mic.hidden=true;
+  const attach=$('#chatAttach');if(attach)attach.title='当前个人对话暂不支持附件';
   $('#taskNew').onclick=async()=>{
     const draft=$('#taskDraft'),form=$('#taskForm');
     const result=await fetchJson('/api/work/org?org='+encodeURIComponent(org.id));
@@ -9837,11 +9892,26 @@ async function initManagedWorkspace(){
       form.reset();$('#taskDraft').close();loadHome();openWorkDrawer(result.data.id);
     }catch(error){$('#taskDraftError').textContent=error.message}finally{button.disabled=false}
   };
-  setView(viewFromHash(location.hash,'chat'),true);
+  return 'ready';
+}
+async function loadManagedSessions(){
+  let saved=[];try{saved=JSON.parse(localStore.getItem('evo.sessions')||'[]')}catch{}
+  if(!Array.isArray(saved))saved=[];
+  try{
+    const response=await apiFetch('/api/access/chat/sessions');
+    if(!response.ok)throw new Error('会话不可用');
+    const data=await response.json();if(!data?.ok||!Array.isArray(data.data?.sessions))throw new Error('会话不可用');
+    state.sessions=data.data.sessions.filter(s=>s&&typeof s.id==='string').map(s=>({id:s.id,title:String(s.title||'新消息'),ts:Date.parse(s.updated_at)||0,pinned:!!saved.find(x=>x.id===s.id)?.pinned}));
+    state.sessionsReadFailed=false;saveSessions();
+  }catch(error){
+    if(error.message==='登录已过期'||error.message==='账号已更换，正在重新加载')return false;
+    state.sessions=[];state.sessionsReadFailed=true;
+  }
   return true;
 }
 (async()=>{
-  try{if(await initManagedWorkspace())return}catch(error){$('#homeState').textContent=error.message;return}
+  try{if(await initManagedWorkspace()==='redirect')return}catch(error){$('#homeState').textContent=error.message;toast(error.message);return}
+  if(managedWorkspace&&!await loadManagedSessions())return;
   newSession();
   paintChatChipAvatar();
   /* R4-03：轨底部账户头像首载绘制（Linger room-navigation.tsx L230-232 首载即渲染 accountMenu；
@@ -9850,9 +9920,10 @@ async function initManagedWorkspace(){
   /* Linger 启动后进消息，工作台只是连接器板块里的一个页签 */
   const initialView=viewFromHash(location.hash,'chat');
   setView(initialView,true);
+  if(managedWorkspace&&initialView==='chat'&&state.sessions.length)await openSession(state.sessions[0].id);
   let j={};
   try{
-    const r=await apiFetch('/api/health');j=await r.json();
+    const r=await apiFetch('/api/health');if(!r.ok)throw new Error('服务不可用');j=await r.json();
     window._serverModel=j.model;
     window._serverKeyDefault=!!j.server_key_default;
     /* 后端暂未上报 reasoning_effort（R5 实测），有则写入供 pill 第二段使用 */

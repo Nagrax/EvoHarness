@@ -28,7 +28,8 @@ assert.equal(ctx.viewFromHash('#/chat','chat'),'chat');
 assert.equal(ctx.viewFromHash('#/eval','chat'),'apps');
 assert.equal(ctx.viewFromHash('#/unknown','chat'),'chat');
 const entrances=html.match(/viewFromHash\(location.hash,'chat'\)/g)||[];
-assert.equal(entrances.length,3,'managed startup, local startup and history share the resolver');
+assert.equal(entrances.length,2,'shared managed/local startup and history use the resolver');
+assert.ok(html.includes("if(managedWorkspace&&!await loadManagedSessions())return;"),'managed initialization rejoins shared startup');
 const navigation=html.slice(html.indexOf('if(!keepHash&&location.hash'),html.indexOf("if(v==='chat')",html.indexOf('if(!keepHash&&location.hash')));
 let pushed=[],replaced=[];
 const nav={keepHash:false,location:{hash:'',pathname:'/'},HASH:{apps:'#/apps'},v:'apps',

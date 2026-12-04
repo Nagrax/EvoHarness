@@ -83,21 +83,37 @@ systemctl status evoharness-web evoharness-worker
 
 飞书另装 `ops/evoharness-feishu.service`，其 supervisor 使用进程锁和数据库租约拒绝第二个渠道实例。升级时先停止这些服务，完成一致备份与迁移，再切换 `current` 链接。
 
-## 公网演示与正式工作区
+## 公网登录工作台
 
-公网演示使用独立系统用户和合成数据库。用根 CLI 的 init 命令初始化演示数据后，设置 EVOHARNESS_PUBLIC_DEMO=1 启用只读接口清单。演示实例独立监听回环地址，省略模型密钥、Worker 和飞书进程。
+公网首页直接进入邀请制登录，登录或注册成功后进入 Linger 布局的消息界面。没有组织的账号也进入主界面；建立组织、邀请成员和配置岗位是显式管理操作。`EVOHARNESS_PUBLIC_DEMO=1` 仅用于独立、本机合成数据预览，正式公网入口不连接该服务。
 
-反向代理在 HTTPS 上把首页和普通 API 路由到演示实例。把 /workspace/ 及其所有子路径设为已认证入口，去掉 /workspace 前缀后转给私有 Web 实例。正式实例的直连监听保持在回环地址，反向代理验证每个请求。访问密码及其哈希保存在部署机，放在源码之外。
+反向代理剥离 `/workspace` 前缀并转给独立 Web 服务，其余路径跳转到对应 `/workspace` 路径。可从 [`ops/workspace.Caddyfile`](../ops/workspace.Caddyfile) 调整域名和回环端口。Caddy 的兜底重定向须保留显式 `*` 匹配器，避免将目标解释为路径匹配器。HTTPS 由反向代理提供，应用逐请求认证；不在登录入口叠加共享 Basic Auth。
 
 ### 邀请制组织工作区
 
-邀请制工作区使用独立 Web、Worker、数据库和 Skill 目录，不覆盖旧工作区、飞书影子实例或公网演示库。为新服务设置 `EVOHARNESS_WORKSPACE_ORIGIN`（完整 HTTPS Origin，不含路径）、`EVOHARNESS_DATABASE_URL` 和共享的 `EVOHARNESS_SKILLS_ROOT`。两服务使用相同数据库、模型配置和运行用户。先初始化独立数据库并生成一致快照，再启动 Web 与 live Worker。验证启动和登录后，再调整反向代理。
+邀请制工作区使用独立 Web、Worker、数据库和 Skill 目录，不覆盖旧工作区、飞书影子实例或已有数据。为新服务设置 `EVOHARNESS_WORKSPACE_ORIGIN`（完整 HTTPS Origin，不含路径）、`EVOHARNESS_DATABASE_URL` 和共享的 `EVOHARNESS_SKILLS_ROOT`。两服务使用相同数据库、模型配置和运行用户。先初始化独立数据库并生成一致快照，再启动 Web 与 live Worker。验证启动和登录后，再调整反向代理。
 
 `ops/evoharness-workspace-web.service` 与 `ops/evoharness-workspace-worker.service` 提供单独的 Linux 服务模板。使用专用用户 `evoharness-workspace`；SQLite 库与 Skill 目录应在 `/var/lib/evoharness-workspace/`，配置保存在仅 root 可读的 `/etc/evoharness/workspace.env`。部署前验证 `current` 指向已测试发布目录，并保存反向代理原配置用于回滚。
 
 `/workspace` 应重定向到 `/workspace/`；反向代理剥离 `/workspace` 前缀，将整个路径交给新 Web 服务，并限制请求体大小，例如 128 KiB。此路由不再使用 Basic Auth；应用对每个 API 请求验证独立会话，拒绝直接访问共享运行时。不要将新 Web 服务直接绑定公网。旧工作区继续使用独立入口和原认证，不共享 Cookie。
 
-开通管理员账号：在新实例环境内以服务用户运行 `python -m server.workspace_invite`，通过受控渠道交付输出的一次性邀请码。登录后建立组织、邀请验收成员、添加数字员工，再从工作台创建任务和派工。人类验收后可保留复盘、提炼已有岗位 SOP 的候选修订，采用后仍进入实验分层。
+开通管理员账号：在新实例环境内以服务用户运行 `python -m server.workspace_invite`，通过受控渠道交付输出的一次性邀请码。登录后直接进入消息界面。需要协作时从账号管理建立组织、邀请验收成员、添加数字员工，再从工作页创建任务和派工。人类验收后可保留复盘、提炼已有岗位 SOP 的候选修订，采用后仍进入实验分层。
+
+### 账号消息与服务模型
+
+邀请制工作区可显式启用以下配置；沿用服务端 `API / APIKEY / MODEL` 的 OpenAI 兼容配置，不使用客户端模型或密钥：
+
+```dotenv
+EVOHARNESS_PERSONAL_CHAT_ENABLED=1
+EVOHARNESS_PERSONAL_CHAT_TOKEN_LIMIT=100000
+EVOHARNESS_PERSONAL_CHAT_TIMEOUT=600
+```
+
+额度为每个邀请账号的累计 token 上限，不是每日补发。默认 `0` 不自动开通额度；正值只在该账号首次消息时初始化缺失的预算，不覆盖已有额度（含显式零）。策略来源与预算记录保存在数据库中。超时是运维可调整的请求保护，不是评测能力或发布合格标准。未知用量、取消或异常按预留额度保守结算，并保留未知用量标记，不报告为真实计量。
+
+`POST /api/access/chat` 只接受 `session_id / message`；历史、会话列表和停止接口位于同一路径下的 `/history /sessions /stop`。这些路径须经过应用 Cookie 会话与同源校验。客户端可携带 `X-Workspace-Subject` 防止同浏览器切换账号后旧页面继续操作；该声明不授予身份。会话数据库及浏览器缓存按账号隔离，不能把旧的共享会话历史直接开放给登录成员。
+
+此入口仅文本对话，返回模型完整响应后通过 SSE 交付；没有原生工具、宿主文件、附件读取、Skills 或共享长期记忆权限。附带材料必须通过已有任务与交付流程处理，不能将文本对话视作 Worker 执行。部署升级会增量创建个人消息与预算策略表，仍先备份并在副本验证迁移。
 
 ### 飞书单消息导入
 

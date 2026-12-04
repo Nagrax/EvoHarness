@@ -27,7 +27,7 @@ const ctx={$,window:{__libDocs:[]},orgId:()=>org,workIdentity:()=>({tenant:'t',o
   if(defer){defer=false;return new Promise(resolve=>releases.push(()=>resolve({ok:true,data:{items:[{title:'STALE'}],title:'STALE'}})))}
   return {ok:true,data:{items:[{title}],title}};
  }};
-vm.createContext(ctx);vm.runInContext(state+tree+data+open+panel,ctx);
+ctx.sessionStore=ctx.sessionStorage;vm.createContext(ctx);vm.runInContext(state+tree+data+open+panel,ctx);
 (async()=>{
  assert.equal((await ctx.loadDocsTree()).items[0].title,'a-alice');
  $('#libMoveModal').classList.contains=()=>true;
