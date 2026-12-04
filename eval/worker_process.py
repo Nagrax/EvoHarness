@@ -118,6 +118,46 @@ class _WindowsJob:
             self.handle = None
 
 
+def _ps_group_members_alive(pgid):
+    try:
+        result = subprocess.run(['ps', '-A', '-o', 'pgid=', '-o', 'stat='],
+                                capture_output=True, text=True, timeout=2, check=True)
+        return any(int(parts[0]) == pgid and not parts[1].startswith('Z')
+                   for line in result.stdout.splitlines() if len(parts := line.split()) >= 2)
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        raise WorkerCleanupError('worker_group_query_failed') from exc
+
+
+def _group_members_alive(pgid):
+    proc = Path('/proc')
+    if not proc.is_dir():
+        return _ps_group_members_alive(pgid)
+    for entry in proc.iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            # comm can contain spaces and parentheses; fields after its last
+            # closing parenthesis start with state, ppid and process group.
+            fields = (entry / 'stat').read_text(errors='replace').rsplit(')', 1)[1].split()
+            if int(fields[2]) == pgid and fields[0] != 'Z':
+                return True
+        except (FileNotFoundError, ProcessLookupError, IndexError):
+            continue
+        except PermissionError:
+            return _ps_group_members_alive(pgid)
+        except (OSError, ValueError) as exc:
+            raise WorkerCleanupError('worker_group_query_failed') from exc
+    return False
+
+
+def _wait_posix_group(pgid, timeout=10):
+    deadline = time.monotonic() + timeout
+    while _group_members_alive(pgid):
+        if time.monotonic() >= deadline:
+            raise WorkerCleanupError('worker_group_still_active')
+        time.sleep(0.01)
+
+
 class _Owner:
     def __init__(self):
         self.job = _WindowsJob() if os.name == "nt" else None
@@ -141,6 +181,10 @@ class _Owner:
             process.wait(timeout=10)
         except subprocess.TimeoutExpired as exc:
             raise WorkerCleanupError("worker_process_still_active") from exc
+        if not self.job:
+            # killpg delivery is asynchronous, even when the parent was
+            # already reaped. Do not return while group members can run.
+            _wait_posix_group(process.pid)
 
     def close(self):
         if self.job:

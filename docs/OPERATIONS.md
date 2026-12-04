@@ -149,7 +149,7 @@ Run 的 `trigger` 区分 `human / event / timer`。缺字段的旧 Run 保持人
 
 `eval/failure_stability.py` 从原始 GAIA 数据恢复题目和附件，预测记录仅用于选题。缺少原题或附件时拒绝重测。每次重复使用独立 HOME、工作目录和临时文件目录；`EVOHARNESS_BENCHMARK_SCRATCH` 指定该次工具提示中的临时目录。有效结果必须匹配题目 ID 与 worker 输出结构；基础设施错误、watchdog 超时和缺失结果不进入能力失败率分母。
 
-Windows worker 先在启动握手处等待，加入专属 [Job Object](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) 后才运行原评测模块。结果完整落盘后允许自然退出；线程或工具仍在运行时，生产者回收该 Job，等待进程句柄退出并核对 Job 内活动进程归零。外层超时也沿同一路径清理。Job 归属或清理失败属于基础设施故障，不能据此宣布实验成功。POSIX 使用原进程组边界，独立会话不具有 Windows Job 的后代归属保证。
+Windows worker 先在启动握手处等待，加入专属 [Job Object](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) 后才运行原评测模块。结果完整落盘后允许自然退出；线程或工具仍在运行时，生产者回收该 Job，等待进程句柄退出并核对 Job 内活动进程归零。外层超时也沿同一路径清理。Job 归属或清理失败属于基础设施故障，不能据此宣布实验成功。POSIX 使用原进程组边界，发送终止信号后等待组内非僵尸成员退出；独立会话不具有 Windows Job 的后代归属保证。
 
 `perTask.runOutcomes` 保留实际退出码、`committedCleanup`、`cleanupVerified`、最终标记、token 计数与基础设施状态。超时未返回的用量不代表实际费用为零。生产者主动清理已落盘结果与 worker 自然异常退出分别记录；watchdog 即使成功清理仍是基础设施失败。每题有效重复数、总体置信度及命令退出码按实际有效结果计算，不用过程退出码替代题目结果。
 

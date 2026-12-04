@@ -12,8 +12,8 @@ B2 —— 新的对象级授权层把 ``principal["admin"]`` 当成「可读所�
 B1 —— ``.gitignore`` 的 ``credentials*`` 前缀把源码目录
 ``evoharness/credentials/`` 一起忽略了（``git ls-files`` 为空），而
 ``server/app.py`` 有 6 处 import；干净检出会直接 ModuleNotFoundError。
-本文件用 ``git status --porcelain -uall`` 的可见性锁定这条例外（与复核给出的
-验收方式一致：能看到这两个文件才算修好）。
+本文件同时核验忽略规则和 Git 源文件清单；已提交的干净检出与未跟踪的新源码
+都必须可见，不能把「没有未提交改动」误判为「被忽略」。
 """
 from __future__ import annotations
 
@@ -207,16 +207,16 @@ def test_credentials_module_is_not_ignored():
     for relative in ("evoharness/credentials/__init__.py",
                      "evoharness/credentials/store.py"):
         assert (REPO / relative).is_file(), f"{relative} 不存在，凭据存储模块缺失"
-        ignored = _git("check-ignore", "--quiet", relative)
+        ignored = _git("check-ignore", "--no-index", "--quiet", relative)
         assert ignored.returncode == 1, (
             f"{relative} 仍被 .gitignore 忽略："
-            f"{_git('check-ignore', '-v', relative).stdout.strip()}")
-    visible = _git("status", "--porcelain", "-uall", "--",
+            f"{_git('check-ignore', '--no-index', '-v', relative).stdout.strip()}")
+    visible = _git("ls-files", "--cached", "--others", "--exclude-standard", "--",
                    "evoharness/credentials").stdout
-    listed = {line[3:].strip() for line in visible.splitlines() if line.strip()}
+    listed = {line.strip() for line in visible.splitlines() if line.strip()}
     assert {"evoharness/credentials/__init__.py",
             "evoharness/credentials/store.py"} <= listed, (
-        f"git status 看不到凭据模块（仍被忽略）：{visible!r}")
+        f"Git 清单看不到凭据模块（仍被忽略）：{visible!r}")
 
 
 def test_credentials_module_imports_without_extra_state():

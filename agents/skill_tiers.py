@@ -354,26 +354,9 @@ def _write_tiers_atomic(path: Path, value: dict[str, Any]) -> None:
     # 修复：唯一 tmp 名（对齐 agents/session.py 的 atomic_write_text）+ 短退避重试。
     if skill_state_read_only():
         return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    # Wall-clock resolution can repeat across threads on Windows.
     tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
     payload = json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-    last_error: OSError | None = None
-    for attempt in range(5):
-        try:
-            tmp.write_text(payload, encoding="utf-8")
-            os.replace(str(tmp), str(path))
-            return
-        except PermissionError as error:  # Windows 瞬时锁：退避后重试
-            last_error = error
-            time.sleep(0.05 * (attempt + 1))
-    # 重试用尽：清理残留 tmp 后把错误抛给调用方（set_tier 会记审计失败），不静默丢写。
-    try:
-        if tmp.exists():
-            tmp.unlink()
-    except OSError:
-        pass
-    raise last_error if last_error is not None else RuntimeError("tiers write failed")
+    _write_atomic_payload(path, payload, tmp)
 
 
 def set_tier(
@@ -490,23 +473,32 @@ def _atomic_write_text(path: Path, text: str) -> None:
     """同目录唯一 tmp + os.replace 原子写（与 _write_tiers_atomic 同款 Windows 加固）。"""
     if skill_state_read_only():
         return
-    path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f".{path.name}.{os.getpid()}.{uuid.uuid4().hex}.tmp")
-    last_error: OSError | None = None
-    for attempt in range(5):
-        try:
-            tmp.write_text(text, encoding="utf-8")
-            os.replace(str(tmp), str(path))
-            return
-        except PermissionError as error:  # Windows 瞬时锁：退避后重试
-            last_error = error
-            time.sleep(0.05 * (attempt + 1))
+    _write_atomic_payload(path, text, tmp)
+
+
+def _write_atomic_payload(path: Path, text: str, tmp: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     try:
-        if tmp.exists():
-            tmp.unlink()
-    except OSError:
-        pass
-    raise last_error if last_error is not None else RuntimeError("atomic write failed")
+        # Keep the completed source closed while retrying the rename. Reopening
+        # it on each sharing violation can renew the scanner/indexer lock.
+        written = False
+        for attempt in range(12):
+            try:
+                if not written:
+                    tmp.write_text(text, encoding="utf-8")
+                    written = True
+                os.replace(str(tmp), str(path))
+                return
+            except PermissionError:
+                if attempt == 11:
+                    raise
+                time.sleep(min(0.02 * 2 ** attempt, 0.5))
+    finally:
+        try:
+            tmp.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def restore_content(

@@ -106,3 +106,30 @@ def test_natural_nonzero_after_commit_is_not_credited_as_owned_cleanup(tmp_path,
     assert result.returncode == 7
     assert result.committed_cleanup is False
     assert all(not alive(pid) for pid in json.loads(pids.read_text()))
+
+
+def test_posix_owner_waits_until_group_members_are_stopped(monkeypatch):
+    import signal
+    observed = []
+    states = iter([True, True, False])
+    def group_alive(pgid):
+        observed.append(pgid)
+        return next(states)
+    monkeypatch.setattr(runner, '_group_members_alive', group_alive)
+    monkeypatch.setattr(runner.os, 'killpg', lambda *args: None, raising=False)
+    monkeypatch.setattr(signal, 'SIGKILL', 9, raising=False)
+    monkeypatch.setattr(runner.time, 'sleep', lambda _: None)
+    class Process:
+        pid = 987654
+        def wait(self, timeout):
+            assert timeout == 10
+    owner = runner._Owner.__new__(runner._Owner)
+    owner.job = None
+    owner.stop(Process())
+    assert observed == [987654, 987654, 987654]
+
+
+def test_posix_group_that_stays_alive_is_a_cleanup_error(monkeypatch):
+    monkeypatch.setattr(runner, '_group_members_alive', lambda _: True)
+    with pytest.raises(runner.WorkerCleanupError):
+        runner._wait_posix_group(987654, timeout=0)
