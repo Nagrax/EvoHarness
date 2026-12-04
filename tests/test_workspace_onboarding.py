@@ -106,7 +106,12 @@ def test_invited_organization_browser_contract(tmp_path, monkeypatch):
         return get(client, "/api/access/me").json()["data"]
 
     assert owner.get("/", follow_redirects=False).headers["location"] == "/workspace/access"
-    assert "登录工作区" in owner.get("/access").text
+    assert 'id="authTitle">登录</h1>' in owner.get("/access").text
+    logo = outsider.get("/logo.png")
+    assert logo.status_code == 200
+    assert logo.headers["content-type"] == "image/png"
+    assert logo.content == (web.ROOT / "logo.png").read_bytes()
+    assert outsider.get("/README.md").status_code == 404
     assert owner.get("/api/work/schema").status_code == 401
     assert owner.post("/api/access/login", json={"username": "no-user", "password": TEST_PASSPHRASE}).status_code == 403
     with api._session() as db:

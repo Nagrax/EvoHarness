@@ -4,36 +4,99 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EvoHarness 工作区</title>
 <style>
-*{box-sizing:border-box}body{position:relative;margin:0;min-height:100vh;background:#fff;color:#181818;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
-.brand{position:absolute;top:32px;left:5.5rem;z-index:2;font-size:19px;font-weight:650;letter-spacing:-.03em}
-main{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(30rem,1fr)}
-.illustration{position:relative;grid-column:1;grid-row:1;min-height:100vh;display:flex;align-items:center;padding:8rem 12%}
-.illustration:before{content:"";position:absolute;inset:0 -3rem 0 0;background-image:linear-gradient(#1c1c1c0b 1px,transparent 1px),linear-gradient(90deg,#1c1c1c0b 1px,transparent 1px);background-size:40px 40px;mask-image:linear-gradient(90deg,#000 0%,#000 62%,transparent 98%)}
-.illustration-content{position:relative;max-width:350px}.illustration h2{font-family:Georgia,"Songti SC",serif;font-size:clamp(38px,4.5vw,64px);font-weight:400;line-height:1.15;letter-spacing:-.025em;margin:0 0 48px}
-.timeline{border-left:1px solid #d8d8d4;padding-left:20px;display:grid;gap:24px;color:#74746e}.timeline span{position:relative}.timeline span:before{content:"";position:absolute;left:-24px;top:.55em;width:7px;height:7px;border-radius:50%;background:#bcbcb6}
-.content{grid-column:2;grid-row:1;align-self:center;justify-self:center;width:min(25rem,calc(100% - 3rem));margin-right:6rem;padding:6rem 0 5rem;z-index:1}
-h1{font-family:Georgia,"Songti SC",serif;font-size:2.75rem;line-height:1.1;font-weight:400;letter-spacing:-.025em;margin:0 0 2rem}h2{font-size:17px;margin:0 0 14px}
-label{display:grid;gap:6px;margin:0 0 18px}input,select,button{font:inherit;min-width:0}input,select{width:100%;height:44px;border:1px solid #d4d4cf;border-radius:10px;padding:0 14px;background:#fff;color:inherit}
-.password-field{position:relative;display:block}.password-field input{padding-right:56px}.password-field button{position:absolute;right:7px;top:5px;min-height:34px;padding:4px 8px;border:0;color:#777;background:transparent}
+*{box-sizing:border-box}
+body{position:relative;margin:0;min-height:100vh;background:#fafaf9;color:#181916;font:15px/1.5 "Segoe UI",Inter,"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif;letter-spacing:.008em}
+.brand{position:absolute;top:clamp(26px,4.1vw,60px);left:clamp(25px,6.9vw,132px);z-index:2;display:flex;align-items:center;gap:12px;font-size:clamp(25px,2.5vw,48px);font-weight:750;letter-spacing:-.055em;line-height:1}
+.brand img{display:block;width:clamp(32px,2.7vw,52px);height:auto}
+main{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.illustration{position:relative;display:flex;align-items:center;justify-content:center;padding:clamp(112px,16vh,200px) clamp(28px,3.4vw,65px) clamp(76px,10vh,124px) clamp(60px,9vw,175px)}
+.illustration:before{content:"";position:absolute;inset:0;background-image:linear-gradient(#20201a0c 1px,transparent 1px),linear-gradient(90deg,#20201a0c 1px,transparent 1px);background-size:60px 60px;mask-image:linear-gradient(90deg,#000 38%,transparent 100%);pointer-events:none}
+.illustration-content{position:relative;max-width:565px;width:100%}
+.illustration h2{margin:0;font-size:clamp(42px,4vw,72px);font-weight:300;letter-spacing:-.018em;line-height:1.16}
+.illustration h2 strong{font-weight:700}
+.hero-summary{max-width:560px;color:#727268;margin:22px 0 0;font-size:clamp(16px,1.2vw,22px);line-height:1.58}
+.preview-events{--rail:#d3d3cc;position:relative;display:grid;gap:clamp(20px,2.55vh,34px);margin:clamp(54px,9vh,115px) 0 0;padding:0 0 0 clamp(29px,2.2vw,42px);list-style:none}
+.preview-events:before{content:"";position:absolute;left:6px;top:.6em;bottom:.5em;width:1px;background:var(--rail)}
+.preview-events li{position:relative}
+.preview-events li:before{content:"";position:absolute;left:calc(0px - clamp(29px,2.2vw,42px));top:.57em;width:12px;height:12px;border:2px solid #77786c;border-radius:50%;background:#77786c;box-sizing:border-box}
+.preview-events li:nth-child(2):before{border-color:#b63a16;background:#b63a16}
+.preview-events li:last-child:before{background:#fafaf9}
+.preview-events time{color:#737367;font-size:clamp(14px,1.08vw,20px);font-variant-numeric:tabular-nums}
+.preview-events p{margin:1px 0 0;color:#4b4c45;font-size:clamp(16px,1.16vw,22px)}
+.preview-events li:nth-child(2) p{color:#181916}
+.preview-events li:last-child p{color:#737367}
+.content{align-self:center;justify-self:center;position:relative;width:min(37.5rem,calc(100% - 5rem));margin-right:clamp(0px,4vw,78px);padding:6rem 0 5rem;z-index:1}
+h1{margin:0 0 12px;font-size:clamp(44px,4vw,64px);font-weight:300;letter-spacing:0;line-height:1.14}
+h2{font-size:17px;margin:0 0 14px}
+.auth-intro{color:#717166;font-size:clamp(16px,1.2vw,22px);margin:0 0 clamp(30px,4.4vh,54px)}
+label{display:grid;gap:8px;margin:0 0 18px}
+input,select,button{font:inherit;min-width:0}
+input,select{width:100%;height:44px;border:1px solid #d5d5d0;border-radius:11px;padding:0 16px;background:#fff;color:inherit}
+#credentials label{font-size:clamp(15px,1.12vw,20px);margin-bottom:clamp(20px,2.2vh,30px)}
+#credentials input,#credentials .credential-fields>button[type=submit]{height:clamp(50px,5.6vh,66px)}
+#credentials input::placeholder{color:#767671}
+.password-field{position:relative;display:block}
+.password-field input{padding-right:60px}
+.password-field button{position:absolute;right:8px;top:50%;transform:translateY(-50%);display:grid;place-items:center;min-width:44px;min-height:40px;padding:4px 8px;border:0;color:#707167;background:transparent}
+.password-field svg{width:21px;height:21px}
+#togglePassword .eye-slash{opacity:0}
+#togglePassword[aria-pressed="true"] .eye-slash{opacity:1}
 input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #777;outline-offset:2px}
-button{cursor:pointer;border:1px solid #d4d4cf;border-radius:10px;background:#fff;color:#181818;min-height:40px;padding:8px 14px}button:hover{background:#f5f5f2}button[type=submit]{background:#181818;border-color:#181818;color:#fff}button[type=submit]:hover{background:#343434}button:disabled{opacity:.6;cursor:wait}
-#credentials>button[type=submit]{width:100%;height:44px;margin-top:6px}.auth-switch{display:block;margin:18px auto 0;border:0;color:#6f706a;background:transparent}.auth-switch:hover{color:#181818}
-nav,.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}nav{justify-content:space-between}a{color:inherit}#account section{border:1px solid #e6e6e1;border-radius:12px;padding:20px;margin:16px 0}#account h1{font-size:2rem;margin:0}
-#status{color:#a22727;min-height:1.4em;margin-top:16px}#inviteCode{width:100%}[hidden]{display:none!important}
-.footer{position:absolute;bottom:24px;right:calc(25% + 3rem);color:#888;font-size:12px}
-@media(max-width:1023px){main{display:block}.illustration{display:none}.brand{left:24px;top:24px}.content{margin:0 auto;min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:6rem 0}.footer{right:0;left:0;text-align:center}h1{font-size:2.3rem}}
+button{cursor:pointer;border:1px solid #d4d4cf;border-radius:11px;background:#fff;color:#181818;min-height:40px;padding:8px 14px}
+button:hover{background:#f5f5f2}
+button[type=submit]{background:#191a17;border-color:#191a17;color:#fff}
+button[type=submit]:hover{background:#343434}
+button:disabled{opacity:.6;cursor:wait}
+#credentials .credential-fields>button[type=submit]{width:100%;display:flex;align-items:center;justify-content:center;gap:.6em;margin-top:5px;font-size:clamp(15px,1.16vw,21px);font-weight:600;box-shadow:0 2px 3px #0002}
+.auth-switch{display:block;margin:12px auto 0;border:0;color:#686960;background:transparent}
+.auth-switch:hover{color:#181818}
+nav,.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}nav{justify-content:space-between}
+a{color:inherit}#account section{border:1px solid #e6e6e1;border-radius:12px;padding:20px;margin:16px 0}#account h1{font-size:2rem;margin:0}
+#status,#accountStatus{color:#962e1a;background:#f8ede8;border:1px solid #e9bcad;border-radius:10px;padding:12px 15px;margin:0 0 24px;overflow-wrap:anywhere}
+#status:empty,#accountStatus:empty{display:none}#inviteCode{width:100%}[hidden]{display:none!important}
+.footer{position:absolute;bottom:28px;right:0;width:50%;padding-right:clamp(0px,4vw,78px);text-align:center;color:#717166;font-size:13px}
+@media(min-width:1024px){
+  .illustration{padding-block:clamp(112px,13vh,156px) clamp(80px,9vh,112px)}
+  .preview-events{margin-top:clamp(44px,6vh,72px);gap:clamp(20px,2.4vh,29px)}
+  .content{padding:clamp(112px,13vh,156px) 0 76px}
+  .auth-intro{margin-bottom:clamp(26px,3.3vh,40px)}
+}
+@media(max-width:1023px){
+  main{display:block}.illustration{display:none}.brand{left:24px;top:24px}
+  .content{width:min(33rem,calc(100% - 3rem));margin:0 auto;min-height:100svh;display:flex;flex-direction:column;justify-content:center;padding:6rem 0 5rem}
+  h1{font-size:2.65rem}.footer{left:0;right:0;width:auto;padding:0;bottom:20px}
+}
 </style>
-<div class="brand">EvoHarness</div>
+<div class="brand"><img src="./logo.png" width="52" height="52" alt=""><span>EvoHarness</span></div>
 <main>
-  <aside class="illustration" aria-hidden="true"><div class="illustration-content"><h2>数字员工<br>工作区</h2><div class="timeline"><span>任务</span><span>执行</span><span>验收</span></div></div></aside>
+  <aside class="illustration" aria-labelledby="heroTitle">
+    <div class="illustration-content">
+      <div class="hero-copy">
+        <h2 id="heroTitle"><strong>你的数字员工，</strong><br>总是先你一步。</h2>
+        <p class="hero-summary">EvoHarness 运行在你自己的电脑上，记着你手头的工作，在事情被落下之前主动提醒你。</p>
+      </div>
+      <ol class="preview-events" aria-label="数字员工提醒示例">
+        <li><time datetime="09:00">上午 9:00</time><p>明天要演示，我把简报草拟好了。</p></li>
+        <li><time datetime="13:30">下午 1:30</time><p>代码我看过了，有两点建议。</p></li>
+        <li><time datetime="17:00">下午 5:00</time><p>下班前说一声：演示文稿准备好了。</p></li>
+      </ol>
+    </div>
+  </aside>
   <div class="content">
   <section id="auth" hidden>
-    <h1 id="authTitle">登录工作区</h1>
+    <div class="auth-copy">
+      <h1 id="authTitle">登录</h1>
+      <p class="auth-intro" id="authIntro">欢迎回到 EvoHarness。</p>
+    </div>
     <form id="credentials">
-      <label>用户名<input name="username" autocomplete="username" required maxlength="48" autocapitalize="none"></label>
-      <label>密码<span class="password-field"><input name="password" type="password" autocomplete="current-password" required maxlength="128"><button id="togglePassword" type="button" aria-label="显示密码" aria-pressed="false">显示</button></span></label>
-      <label id="inviteLabel" hidden>邀请码<input name="invitation" maxlength="128" autocomplete="off"></label>
-      <button type="submit" id="submitAuth">登录</button><button class="auth-switch" id="toggleAuth" type="button">邀请码注册</button>
+      <div class="credential-fields">
+        <label>用户名<input name="username" autocomplete="username" required maxlength="48" autocapitalize="none" placeholder="输入用户名"></label>
+        <label>密码<span class="password-field"><input name="password" type="password" autocomplete="current-password" required maxlength="128"><button id="togglePassword" type="button" aria-label="显示密码" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="m3 3 18 18"/></svg></button></span></label>
+        <label id="inviteLabel" hidden>邀请码<input name="invitation" maxlength="128" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="输入管理员发给你的邀请码"></label>
+        <p id="status" role="status" aria-live="polite"></p>
+        <button type="submit" id="submitAuth"><span id="submitAuthText">登录</span><span aria-hidden="true">→</span></button>
+      </div>
+      <button class="auth-switch" id="toggleAuth" type="button">邀请码注册</button>
     </form>
   </section>
   <div id="account" hidden>
@@ -55,13 +118,14 @@ nav,.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}nav{justify
         <button type="submit">创建组织</button>
       </form>
     </section>
+    <p id="accountStatus" role="status" aria-live="polite"></p>
   </div>
-  <p id="status" role="status" aria-live="polite"></p>
   </div>
 </main>
 <footer class="footer">© EvoHarness</footer>
 <script>
 const el=id=>document.getElementById(id);
+const feedback=()=>el(el('auth').hidden?'accountStatus':'status');
 const messages={invalid_credentials:'用户名或密码有误，或登录暂被限流。',invitation_invalid:'邀请码无效、已过期或已使用。',
   invalid_username:'用户名需为 3–48 个英文字母、数字、点、连字符或下划线。','invalid_password':'密码至少 14 个字符。',
   username_unavailable:'用户名已被使用。',registration_conflict:'注册冲突，请核对用户名和邀请码。',
@@ -75,7 +139,7 @@ async function call(route,body){
   if(!authenticating&&expectedSubject)init.headers['X-Workspace-Subject']=expectedSubject;
   const res=await fetch('.'+route,init), result=await res.json();
   if(res.status===409&&res.headers.get('X-Workspace-Reload')==='1'){
-    identityChanged=true;el('status').textContent='账号已更换，正在重新加载';location.reload();
+    identityChanged=true;feedback().textContent='账号已更换，正在重新加载';location.reload();
     throw new Error('账号已更换，正在重新加载');
   }
   if(!result.ok){const failure=new Error(messages[result.reason_code]||result.reason_code||'请求未完成，请重试。');failure.status=res.status;throw failure}
@@ -83,8 +147,8 @@ async function call(route,body){
   return result.data;
 }
 async function action(button, run){
-  button.disabled=true;el('status').textContent='';
-  try{await run()}catch(error){el('status').textContent=error.message||'服务不可用，请重试。'}finally{button.disabled=false}
+  button.disabled=true;feedback().textContent='';
+  try{await run()}catch(error){feedback().textContent=error.message||'服务不可用，请重试。'}finally{button.disabled=false}
 }
 function currentOrg(){return organizations.find(org=>org.id===el('orgPicker').value)}
 function selectOrg(){
@@ -106,14 +170,15 @@ async function refresh(selected){
     el('orgPicker').replaceChildren(...organizations.map(org=>new Option(org.name,org.id)));
     if(organizations.some(org=>org.id===selected))el('orgPicker').value=selected;
     selectOrg();
-    if(!organizations.length&&!account.can_bootstrap)el('status').textContent='当前账号没有有效的组织成员资格。';
+    if(!organizations.length&&!account.can_bootstrap)el('accountStatus').textContent='当前账号没有有效的组织成员资格。';
     return account;
   }catch(error){if(error.status!==401)throw error;expectedSubject='';el('auth').hidden=false;el('account').hidden=true;return null}
 }
 el('toggleAuth').onclick=()=>{
   signup=!signup;
-  el('authTitle').textContent=signup?'注册工作区':'登录工作区';
-  el('submitAuth').textContent=signup?'注册':'登录';
+  el('authTitle').textContent=signup?'注册':'登录';
+  el('authIntro').textContent=signup?'使用一次性邀请码创建账号。以后用用户名和密码登录。':'欢迎回到 EvoHarness。';
+  el('submitAuthText').textContent=signup?'注册':'登录';
   el('toggleAuth').textContent=signup?'返回登录':'邀请码注册';
   el('inviteLabel').hidden=!signup;
   const form=el('credentials');form.elements.invitation.required=signup;
@@ -123,7 +188,7 @@ el('toggleAuth').onclick=()=>{
 };
 el('togglePassword').onclick=()=>{
   const input=el('credentials').elements.password,visible=input.type==='password';
-  input.type=visible?'text':'password';el('togglePassword').textContent=visible?'隐藏':'显示';
+  input.type=visible?'text':'password';
   el('togglePassword').setAttribute('aria-label',visible?'隐藏密码':'显示密码');
   el('togglePassword').setAttribute('aria-pressed',String(visible));
 };
@@ -148,8 +213,8 @@ el('invite').onclick=event=>action(event.currentTarget,async()=>{
 });
 el('employee').onsubmit=event=>{
   event.preventDefault();const form=event.currentTarget;
-  action(event.submitter,async()=>{await call('/api/access/employee',{org_id:currentOrg().id,name:form.elements.name.value});form.reset();el('status').textContent='数字员工已加入组织。'});
+  action(event.submitter,async()=>{await call('/api/access/employee',{org_id:currentOrg().id,name:form.elements.name.value});form.reset();el('accountStatus').textContent='数字员工已加入组织。'});
 };
-refresh().catch(error=>{el('status').textContent=error.message});
+refresh().catch(error=>{if(!expectedSubject)el('auth').hidden=false;feedback().textContent=error.message});
 </script>
 </html>

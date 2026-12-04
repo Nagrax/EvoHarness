@@ -96,7 +96,7 @@ async function fixture(){
   assert.equal(f.requests[1].init.headers['X-Workspace-Subject'],'account-A',operation);
   assert.equal(f.mutations(),0,operation+' must not mutate the newly logged-in account');
   assert.equal(f.reloads(),1);assert.deepEqual(f.visits,[],'failed operation must not navigate onward');
-  assert(f.node('status').textContent.includes('账号已更换'));
+  assert(f.node('accountStatus').textContent.includes('账号已更换'));
   assert.equal(target.resets,undefined,'failed operation must not reset forms or continue');
   f.node('logout').onclick({currentTarget:{}});await f.settle();
   assert.equal(f.requests.length,2,'after mismatch no further action is sent before reload');

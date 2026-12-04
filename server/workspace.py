@@ -15,6 +15,7 @@ from evoharness.organization import access
 
 PREFIX = "/workspace"
 ORIGIN = os.environ.get("EVOHARNESS_WORKSPACE_ORIGIN", "").rstrip("/")
+PUBLIC_ASSETS = {"/logo.png"}
 PUBLIC_API = {"/api/access/login", "/api/access/register"}
 ACCOUNT_API = {"/api/access/me", "/api/access/logout", "/api/access/organization",
                "/api/access/invitation", "/api/access/employee", "/api/access/delegate",
@@ -99,14 +100,14 @@ def install(app, get_api, frontend: Path):
     @app.middleware("http")
     async def workspace_boundary(request: Request, call_next):
         path, method = request.url.path, request.method
-        if path not in {"/", "/access", "/api/health"} | PUBLIC_API | ACCOUNT_API and not path.startswith("/api/work/"):
+        if path not in {"/", "/access", "/api/health"} | PUBLIC_ASSETS | PUBLIC_API | ACCOUNT_API and not path.startswith("/api/work/"):
             return error("workspace_route_not_found", 404)
         if method != "GET" and method != "HEAD" and (
             request.headers.get("origin") != ORIGIN
             or request.headers.get("content-type", "").split(";", 1)[0] != "application/json"
         ):
             return error("workspace_same_origin_required", 403)
-        if path not in PUBLIC_API and path != "/api/health":
+        if path not in PUBLIC_API | PUBLIC_ASSETS and path != "/api/health":
             request.state.workspace_principal = await run_in_threadpool(identity, request.cookies.get(access.COOKIE))
             if request.state.workspace_principal is None:
                 if path == "/":
@@ -130,6 +131,10 @@ def install(app, get_api, frontend: Path):
     @app.get("/access", include_in_schema=False)
     def access_page():
         return FileResponse(frontend / "workspace-access.html")
+
+    @app.get("/logo.png", include_in_schema=False)
+    def workspace_logo():
+        return FileResponse(frontend.parent / "logo.png", media_type="image/png")
 
     def authenticate(request, credentials, *, signup):
         try:
