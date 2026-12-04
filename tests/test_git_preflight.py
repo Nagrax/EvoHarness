@@ -42,6 +42,12 @@ def _matches(rel: str) -> bool:
     "node_modules/pkg/index.js",
     "__pycache__/m.pyc",
     "data/browser-profile/Default/Cookies",
+    # 凭据「文件」必须继续被判敏感（2026-12 由裸子串收窄成文件名/后缀形态后新增）。
+    "credentials.json",
+    "ops/credentials.yaml",
+    "deploy.credentials",
+    "config/provider-credential.json",
+    "config/aws_credential.txt",
 ])
 def test_sensitive_paths_are_flagged(path):
     assert _matches(path), f"{path} 应被识别为敏感路径"
@@ -53,6 +59,12 @@ def test_sensitive_paths_are_flagged(path):
     "frontend/index.html",
     "README.md",
     "eval/git_preflight.py",
+    # 源码目录不是凭据文件：裸子串 `credentials` 曾把整个 EH-12 存储模块判敏感，
+    # 导致 `import server.app` 依赖的源码永远过不了 preflight（复核 B1）。
+    "evoharness/credentials/__init__.py",
+    "evoharness/credentials/store.py",
+    "tests/test_credential_store.py",
+    "server/credential_routes.py",
 ])
 def test_normal_paths_are_not_flagged(path):
     assert not _matches(path), f"{path} 不应被误判为敏感"

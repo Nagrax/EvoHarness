@@ -22,11 +22,13 @@ from pathlib import Path
 import hashlib
 
 from dotenv import find_dotenv, load_dotenv
+
+from evoharness.redaction import redact, redact_data
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 ROOT = Path(__file__).resolve().parent.parent
 load_dotenv(find_dotenv(usecwd=True) or str(ROOT / ".env"), override=False)
@@ -161,15 +163,34 @@ def _activity_write(session_id: str, data: dict) -> None:
     tmp.replace(path)
 
 
-def _activity_append(session_id: str, turn_id: str, record: dict) -> None:
-    """把一条事件挂到当前轮的执行链上（同步写入，异常不影响对话）。"""
+def _activity_append(session_id: str, turn_id: str, record: dict,
+                     owner: str = "") -> None:
+    """把一条事件挂到当前轮的执行链上（同步写入，异常不影响对话）。
+
+    ``owner`` 是本次写入的可信主体（hosted 模式下来自 Bearer token 的 subject）。
+    它同时写进轮次与文件级归属，供 ``/api/activity`` 读取时做主体校验；local
+    模式没有 Principal 语义，owner 为空，读取侧保持既有行为（不新增限制）。
+    """
     try:
         data = _activity_read(session_id)
+        subject = str(owner or "").strip()
+        # 落盘前的最后一道脱敏：**整条记录递归**过 redact_data，覆盖 text/result
+        # 这类已知字符串字段，也覆盖 tool_call 的 input（任意嵌套结构，常回显
+        # Authorization 头）、saveError 等所有新增/未知字段。调用点
+        # （_record_activity_event / chat 的 prompt 记录）已经脱敏过，这里再兜一次：
+        # 任何新增写入路径都不会把凭据写进活动链。redact 幂等，重复调用无副作用。
+        record = redact_data(dict(record))
+        # 文件级归属只认第一次写入的主体：同一会话被另一主体续写时不得改写归属
+        # （否则后写入者可以「抢」走别人会话的可见性）。
+        if subject and not str(data.get("owner") or "").strip():
+            data["owner"] = subject
         turns = [t for t in data.get("turns", []) if isinstance(t, dict)]
         turn = next((t for t in turns if t.get("id") == turn_id), None)
         if turn is None:
             turn = {"id": turn_id, "startedAt": record.get("at"), "records": []}
             turns.append(turn)
+        if subject:
+            turn["owner"] = subject
         records = turn.setdefault("records", [])
         records.append(record)
         if len(records) > ACTIVITY_MAX_RECORDS:
@@ -184,16 +205,59 @@ def _activity_append(session_id: str, turn_id: str, record: dict) -> None:
               f"{type(error).__name__}: {error}")
 
 
+def _activity_owner(data: dict) -> str:
+    """会话归属主体：优先文件级 owner，其次轮次级（兼容只写轮次的旧文件）。"""
+    owner = str(data.get("owner") or "").strip()
+    if owner:
+        return owner
+    for turn in data.get("turns", []):
+        if isinstance(turn, dict):
+            candidate = str(turn.get("owner") or "").strip()
+            if candidate:
+                return candidate
+    return ""
+
+
+def _activity_denial(request: Request, data: dict) -> dict | None:
+    """执行链读取的主体校验；返回 None 表示放行，返回 dict 表示拒绝。
+
+    · 有归属：只有同一主体可读，管理员也不例外（A/B 主体隔离，审核 EH-05）。
+    · 无归属（历史记录 / local 模式）：降级为「仅管理员可见」—— 显式要求
+      admin，而不是把无归属记录当成「所有管理员都拥有」而放宽；local 模式没有
+      Principal 语义，保持原行为（不新增限制）。
+    """
+    principal = _hosted_principal(request)
+    owner = _activity_owner(data)
+    if not owner:
+        if principal is not None and not principal.get("admin"):
+            return {"ok": False, "reason_code": "activity_not_authorized"}
+        return None
+    if principal is None:
+        # local 单用户模式没有主体语义：保持原行为不变。
+        return None
+    subject = str(principal.get("subject") or "").strip()
+    if subject and subject == owner:
+        return None
+    return {"ok": False, "reason_code": "activity_not_authorized"}
+
+
 def _activity_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
 
-def _record_activity_event(session_id: str, turn_id: str, event: dict) -> None:
+def _record_activity_event(session_id: str, turn_id: str, event: dict,
+                           owner: str = "") -> None:
     """把一条 SSE 事件变成执行链上的一条记录。
 
     只记录对「这次回答做了什么」有意义的事件：工具调用与结果配对、子代理、
     错误、成本、结束汇总。纯文本增量不落盘 —— 刷新页面后正文由会话历史给出，
     执行链只回答「它跑了哪些步骤、哪步失败、花了多久」。
+
+    ``owner`` 是写入方的可信主体，随记录一起落盘供读取侧做归属校验。落盘前
+    ``tool_result.result``、``error/warn/info.text`` 以及 ``tool_call.input``
+    （任意嵌套结构，常回显 ``Authorization`` 头）全部经 ``redact()`` /
+    ``redact_data()`` 脱敏：工具输出可能包含 ``cat .env`` 之类的凭据回显，而
+    执行链是浏览器可读投影。``_activity_append`` 里还有一次整记录递归兜底。
     """
     kind = str(event.get("type") or "")
     at = _activity_now()
@@ -202,28 +266,28 @@ def _record_activity_event(session_id: str, turn_id: str, event: dict) -> None:
             "kind": "tool",
             "at": at,
             "name": str(event.get("name") or ""),
-            "input": event.get("input"),
+            "input": redact_data(event.get("input")),
             "status": "running",
-        })
+        }, owner=owner)
     elif kind == "tool_result":
         _activity_append(session_id, turn_id, {
             "kind": "tool_result",
             "at": at,
             "name": str(event.get("name") or ""),
-            "result": str(event.get("result") or "")[:4000],
-        })
+            "result": redact(str(event.get("result") or ""))[:4000],
+        }, owner=owner)
     elif kind in ("subagent_start", "subagent_end"):
         _activity_append(session_id, turn_id, {
             "kind": kind,
             "at": at,
             "name": str(event.get("data") or ""),
-        })
+        }, owner=owner)
     elif kind in ("error", "warn", "info"):
         _activity_append(session_id, turn_id, {
             "kind": kind,
             "at": at,
-            "text": str(event.get("data") or "")[:2000],
-        })
+            "text": redact(str(event.get("data") or ""))[:2000],
+        }, owner=owner)
     elif kind == "done":
         _activity_append(session_id, turn_id, {
             "kind": "done",
@@ -232,7 +296,7 @@ def _record_activity_event(session_id: str, turn_id: str, event: dict) -> None:
             "turns": event.get("turns"),
             "elapsed": event.get("elapsed"),
             "saveError": str(event.get("saveError") or ""),
-        })
+        }, owner=owner)
 
 
 _patch_agent_ui()
@@ -267,6 +331,22 @@ def _resolve_api_config() -> tuple[str | None, str | None, bool]:
 
 API_BASE, API_KEY, USE_OPENAI = _resolve_api_config()
 MODEL = _clean(os.environ.get("MODEL")) or "deepseek-chat"
+
+# 服务端推理强度档位（FE-R3-02 数据链路）。取值集合与前端 REASONING_EFFORT_TEXT
+# 一致；空串表示「服务端无档位配置」，前端据此只显示模型名。
+REASONING_EFFORT_LEVELS = ("none", "low", "medium", "high", "xhigh", "max", "ultra")
+
+
+def _server_reasoning_effort() -> str:
+    """当前服务端推理强度档位；无配置项时返回空串（如实上报）。
+
+    现状：Agent 只接 ``--thinking`` 布尔开关（``agents/main.py``），**没有**
+    ``reasoning_effort`` 档位配置，因此这里只能如实返回空串。不读 env、不猜值：
+    报一个模型并不会执行的档位，就是「硬造显示值」，比空值更误导。
+    将来真正接入档位时，在这里返回实际生效值（并保证 ∈ REASONING_EFFORT_LEVELS），
+    ``/api/health`` 的响应形状与前端读取逻辑都不用改。
+    """
+    return ""
 
 
 def _env_flag(name: str, default: bool = False) -> bool:
@@ -592,6 +672,7 @@ def _work_gate(request: Request) -> "tuple[dict | None, JSONResponse | None]":
 PUBLIC_DEMO = _env_flag("EVOHARNESS_PUBLIC_DEMO")
 _PUBLIC_DEMO_READS = frozenset({
     "/", "/api/health", "/api/work/schema", "/api/work/view", "/api/work/item",
+    "/api/work/capabilities",
     "/api/work/evidence", "/api/work/approvals", "/api/work/health",
     "/api/work/skills", "/api/work/knowledge", "/api/work/org",
     "/api/eval/report", "/api/daily/latest",
@@ -613,9 +694,10 @@ async def _shared_runtime_gate(request: Request, call_next):
     仅凭登录就访问宿主历史或驱动模型/工具。健康探针和 CORS 预检保持可用。
     """
     path = request.url.path
-    shared = path in {"/api/chat", "/api/history", "/api/stop"} or any(
+    shared = path in {"/api/chat", "/api/history", "/api/stop", "/api/activity", "/api/connectors", "/api/meetings",
+                       "/api/auth/feishu/start", "/api/auth/feishu/status"} or any(
         path == prefix or path.startswith(prefix + "/")
-        for prefix in ("/api/skills", "/api/eval", "/api/daily"))
+        for prefix in ("/api/skills", "/api/eval", "/api/daily", "/api/attachments", "/api/voice"))
     if shared and request.method != "OPTIONS":
         denied = _require_hosted_admin(request)
         if denied:
@@ -649,18 +731,50 @@ if DEPLOYMENT_MODE == "hosted" and not HOSTED_TOKEN \
     )
 
 
-def _resolve_request_config(api_base: str | None, api_key: str | None, model: str | None):
+def _resolve_request_config(api_base: str | None, api_key: str | None, model: str | None,
+                            secret_ref: str | None = None, principal=None):
     """用户自带配置（BYOK）优先；缺失时回落到服务端 .env 配置。
 
     服务端共享额度回落需显式开启 EVOHARNESS_ALLOW_SERVER_KEY=1，否则缺失 BYOK 时
     不静默使用服务端 API_KEY（返回 None，由调用方拒绝）。
 
+    EH-12：``secret_ref`` 优先于 ``api_key``。引用由服务端解密，明文只在进程内传给
+    模型客户端，不进入任何返回值、日志或事件。
+
     返回 (api_base, api_key, model, use_openai)。"""
     base = (api_base or "").strip() or API_BASE
-    key = (api_key or "").strip() or (API_KEY if ALLOW_SERVER_KEY else None)
+    key = None
+    if secret_ref:
+        key = _secret_ref_value(secret_ref, principal=principal)
+        if key is None:
+            # 引用无效时**不回落到服务端额度**：用户以为自己配了 key，
+            # 静默改用服务端额度会变成代付且难以察觉。
+            return base, None, (model or "").strip() or MODEL, not _is_anthropic_base(base)
+    if not key:
+        key = (api_key or "").strip() or (API_KEY if ALLOW_SERVER_KEY else None)
     name = (model or "").strip() or MODEL
     use_openai = not _is_anthropic_base(base)
     return base, key, name, use_openai
+
+
+def _secret_ref_value(secret_id: str, *, principal=None):
+    """EH-12：从加密存储取出一个凭据值。取不到返回 None，从不抛给调用方。"""
+    try:
+        from evoharness.credentials import SecretError, SecretRef, SecretStore, default_root
+        store = SecretStore(default_root())
+        record = store.describe(secret_id)
+        subject = str((principal or {}).get("subject") or "") or record["subject"]
+        ref = SecretRef(secret_id=secret_id, org_id=record["org_id"],
+                        subject=record["subject"], revision=record["revision"])
+        holder = {}
+        store.use(ref, action="chat.complete", subject=subject,
+                  org_id=record["org_id"],
+                  adapter=lambda value, _target: holder.setdefault("value", value))
+        return str(holder.get("value") or "") or None
+    except SecretError:
+        return None
+    except Exception:  # noqa: BLE001 - a broken vault belongs to the user's own request
+        return None
 
 
 def _apply_web_permissions(agent: Agent, permission_mode: str, allow_confirm: bool) -> None:
@@ -716,8 +830,18 @@ def _web_sdk_client(base: str | None, key: str | None, name: str,
 
 def _get_agent(session_id: str, permission_mode: str, api_base: str | None = None,
                api_key: str | None = None, model: str | None = None,
-               auto_confirm_enabled: bool | None = None) -> Agent:
-    base, key, name, use_openai = _resolve_request_config(api_base, api_key, model)
+               auto_confirm_enabled: bool | None = None,
+               secret_ref: str | None = None, principal=None,
+               resolved_key: str | None = None) -> Agent:
+    if resolved_key is not None:
+        # Caller already resolved the credential (single decrypt per request).
+        base = (api_base or "").strip() or API_BASE
+        key = resolved_key or (api_key or "").strip() or (API_KEY if ALLOW_SERVER_KEY else None)
+        name = (model or "").strip() or MODEL
+        use_openai = not _is_anthropic_base(base)
+    else:
+        base, key, name, use_openai = _resolve_request_config(
+            api_base, api_key, model, secret_ref=secret_ref, principal=principal)
     # 请求期按真实绑定地址修正后的自动批准开关（None → 用全局 AUTO_CONFIRM）
     allow_confirm = AUTO_CONFIRM if auto_confirm_enabled is None else auto_confirm_enabled
     # 配置指纹：用户换 key/模型后，同会话的旧 Agent 不复用（上下文属于旧配置）
@@ -769,6 +893,13 @@ class ChatRequest(BaseModel):
     api_base: str | None = None
     api_key: str | None = None
     model: str | None = None
+    # EH-12：凭据引用。请求只携带引用，不携带明文；服务端从加密存储取出并
+    # 只交给模型客户端。api_key 保留用于向后兼容（老客户端），但新客户端应改用本字段。
+    api_secret_ref: str | None = None
+    # EH-10：结构化引用。只有这里携带的 ID 才会被服务端按可信主体读取并注入；
+    # message 正文里拼的 ID 只作展示，不作为读取依据。revision/sha256 用于版本绑定。
+    document_refs: list[object] = []
+    attachment_refs: list[object] = []
 
 
 # permission_mode 白名单：只接受已知档；非法值（如 'plan '、'Default'、'foo'）回退到最安全的
@@ -1142,15 +1273,22 @@ async def meetings(days: int = 7, meeting_id: int = 0):
 
 
 @app.get("/api/activity")
-async def activity(session_id: str, message_id: str = ""):
+async def activity(request: Request, session_id: str, message_id: str = ""):
     """右侧栏「活动」面板的数据源：按轮次返回执行链。
 
     - 不传 message_id：返回该会话全部轮次（最新的在前），供 agentActivity 面板
       显示「这个会话里 Agent 最近在跑什么」。
     - 传 message_id：只返回那一轮（taskActivity 面板：某条消息触发的执行链）。
+
+    归属校验：写入时记录了可信主体（见 ``_activity_append``）。读取时同一主体
+    放行，其他主体（含另一个管理员）一律 403 ``activity_not_authorized``，响应
+    只含机器可读原因码、不含任何提示文本或执行链内容。
     """
     _reject_unsafe_session_id(session_id)
     data = _activity_read(session_id)
+    denied = _activity_denial(request, data)
+    if denied:
+        return JSONResponse(status_code=403, content=denied)
     turns = [t for t in data.get("turns", []) if isinstance(t, dict)]
     if message_id:
         turns = [t for t in turns if t.get("id") == message_id]
@@ -1567,6 +1705,13 @@ async def eval_skills():
 
 @app.get("/api/health")
 async def health():
+    """运行事实。``reasoning_effort`` 供前端模型胶囊显示服务端档位（FE-R3-02）。
+
+    服务端目前没有独立的推理强度配置项（Agent 只接 ``thinking`` 开关，没有
+    ``reasoning_effort`` 档位），因此这里如实上报空串 —— 前端把空串当「无档位」
+    并只显示模型名。协议是「键恒存在，值 ∈ 档位集合 或 空串」，将来接入真实
+    配置项时只需改 ``_server_reasoning_effort()`` 的取数，不改接口形状。
+    """
     return {
         "ok": True,
         "model": MODEL,
@@ -1578,6 +1723,8 @@ async def health():
         # 服务端共享额度是否「默认」可用（false = 有配置但不回落，用户仍须自带 key）。
         # 语义拆分：server_configured 只说"有共享额度"，server_key_default 才说"默认会用"。
         "server_key_default": bool(ALLOW_SERVER_KEY and API_KEY),
+        # 当前服务端推理强度档位；无配置项时为空串（键必须存在，前端在读）。
+        "reasoning_effort": _server_reasoning_effort(),
     }
 
 
@@ -1595,12 +1742,70 @@ async def stop(req: StopRequest, request: Request):
     return {"ok": False}
 
 
+def _resolve_chat_references(req: "ChatRequest", request: Request):
+    """EH-10: read referenced docs/attachments under the caller's authority.
+
+    Returns (prompt_message, consumed) where ``consumed`` is a compact report
+    (no file bodies) suitable for an SSE event.  Resolution failures are
+    *reported*, never silently dropped: the model is told the reference failed,
+    and the client gets a machine-readable reason_code.
+    """
+    from evoharness.work.reference_context import (
+        build_reference_prompt, consumption_report, resolve_attachment_reference,
+        resolve_document_reference,
+    )
+
+    refs = []
+    doc_refs = req.document_refs or []
+    att_refs = req.attachment_refs or []
+    if not doc_refs and not att_refs:
+        return req.message, []
+    principal = _hosted_principal(request)
+    for kind, submitted in (("document", doc_refs), ("attachment", att_refs)):
+        for index, ref in enumerate(submitted):
+            valid = isinstance(ref, dict)
+            fields = ref if valid else {}
+            fallback_id = fields.get("doc_id" if kind == "document" else "attachment_id")
+            ref_id = str(fields.get("ref_id") or fallback_id or f"{kind}:{index}")
+            name = str(fields.get("name") or "")
+            if index >= 20 or not valid:
+                result = {"kind": kind, "ref_id": ref_id, "name": name, "version": "",
+                          "status": "failed", "content": "",
+                          "reason_code": ("reference_count_limit" if index >= 20
+                                          else "reference_invalid")}
+            else:
+                try:
+                    if kind == "document":
+                        with _docs_session() as session:
+                            result = resolve_document_reference(
+                                session, doc_id=str(ref.get("doc_id") or ""),
+                                principal=principal, revision=ref.get("revision"),
+                                name=name, ref_id=ref_id)
+                    else:
+                        result = resolve_attachment_reference(
+                            _ATTACHMENTS_DIR,
+                            attachment_id=str(ref.get("attachment_id") or ""),
+                            id_pattern=_ATTACHMENT_ID_RE, principal=principal,
+                            sha256=str(ref.get("sha256") or ""), name=name, ref_id=ref_id)
+                except Exception as error:  # noqa: BLE001 - isolate each reference
+                    result = {"kind": kind, "ref_id": ref_id, "name": name, "version": "",
+                              "status": "failed", "content": "",
+                              "reason_code": f"resolve_error:{type(error).__name__}"}
+            result["source_index"] = index
+            refs.append(result)
+    return build_reference_prompt(refs, req.message), consumption_report(refs)
+
+
 @app.post("/api/chat")
 async def chat(req: ChatRequest, request: Request):
     session_id = req.session_id
     _reject_unsafe_session_id(session_id)
     LOCKS.setdefault(session_id, asyncio.Lock())
     lock = LOCKS[session_id]
+
+    # EH-10: resolve structured references before the turn starts.  This is
+    # synchronous filesystem/SQLite work, kept small (20 refs cap).
+    prompt_message, consumed_refs = _resolve_chat_references(req, request)
 
     # 请求期按真实绑定地址修正自动批准（修复 uvicorn --host 0.0.0.0 与 BIND_HOST 脱节）
     auto_confirm_on = _effective_auto_confirm(request.scope.get("server"))
@@ -1610,19 +1815,40 @@ async def chat(req: ChatRequest, request: Request):
 
     async def live_stream():
         started = time.time()
-        req_key = (req.api_key or "").strip()
+        # EH-12：引用优先。有效引用等同于"已配置 key"，但服务端从不同渠道取明文；
+        # 引用无效时按拒绝处理（不能假装已配置去换服务端代付）。
+        _principal = _hosted_principal(request)
+        secret_value = (_secret_ref_value(req.api_secret_ref, principal=_principal)
+                        if req.api_secret_ref else None)
+        req_key = (req.api_key or "").strip() or (secret_value or "")
         # 本地/回环 api_base（如本地 Ollama）通常免 key：允许不带 key（EVOHARNESS_ALLOW_LOCAL_NO_KEY 可关）。
         local_base = LOCAL_NO_KEY_OK and _is_local_api_base((req.api_base or "").strip() or API_BASE)
         if not req_key and not (ALLOW_SERVER_KEY and API_KEY) and not local_base:
             # BYOK 缺失且未显式开启服务端共享额度回落：拒绝，不静默计费服务端 key
-            if API_KEY and not ALLOW_SERVER_KEY:
+            if req.api_secret_ref:
+                reason = "凭据引用无效或已失效，请在模型设置中重新保存"
+            elif API_KEY and not ALLOW_SERVER_KEY:
                 reason = "服务端已配置共享额度，但默认不再回落使用（EVOHARNESS_ALLOW_SERVER_KEY=1 可显式开启）"
             else:
                 reason = "服务端未配置模型 key"
-            yield _sse({"type": "error", "data": f"未配置模型 API key：点击左下角「模型设置」填入你自己的 API 配置（{reason}）"})
+            yield _sse({"type": "error", "data": redact(
+                f"未配置模型 API key：点击左下角「模型设置」填入你自己的 API 配置（{reason}）")})
             yield _sse({"type": "end"})
             return
         yield _sse({"type": "start", "model": (req.model or "").strip() or MODEL})
+        # EH-10：引用消费回执。每个引用有明确 consumed/failed 与版本摘要，不含正文；
+        # 失败引用不会被静默当作已读，前端可据此提示用户移除或重试。
+        if consumed_refs:
+            # One complete receipt frame. The read window stays backwards compatible;
+            # excess entries have explicit receipts and never enter a resolver.
+            processed = [item for item in consumed_refs
+                         if item.get("reason_code") != "reference_count_limit"]
+            rejected = [item for item in consumed_refs
+                        if item.get("reason_code") == "reference_count_limit"]
+            receipt = {"type": "references", "data": processed}
+            if rejected:
+                receipt["rejected_references"] = rejected
+            yield _sse(receipt)
         # 对外/通配绑定判定（与 auto_confirm 修正同源）：用于 acceptEdits 的安全门降级
         _server = request.scope.get("server")
         exposed_bind = _is_exposed_bind(
@@ -1634,15 +1860,19 @@ async def chat(req: ChatRequest, request: Request):
             async with lock:
                 RUNNING[session_id] = True
                 agent = _get_agent(session_id, mode, req.api_base, req.api_key, req.model,
-                                   auto_confirm_enabled=auto_confirm_on)
+                                   auto_confirm_enabled=auto_confirm_on,
+                                   secret_ref=req.api_secret_ref,
+                                   principal=_principal,
+                                   resolved_key=secret_value)
                 # 本轮执行链的标识：右侧栏 taskActivity 按 turn 读它。
                 turn_id = f"{session_id}:{int(time.time() * 1000)}"
+                _owner = str((_principal or {}).get("subject") or "").strip()
                 _activity_append(session_id, turn_id, {
                     "kind": "prompt",
                     "at": _activity_now(),
-                    "text": req.message[:2000],
-                })
-                chat_task = asyncio.create_task(agent.chat(req.message))
+                    "text": redact(req.message[:2000]),
+                }, owner=_owner)
+                chat_task = asyncio.create_task(agent.chat(prompt_message))
                 while True:
                     get_event = asyncio.create_task(queue.get())
                     done, _ = await asyncio.wait(
@@ -1650,7 +1880,7 @@ async def chat(req: ChatRequest, request: Request):
                     )
                     if get_event.done() and not get_event.cancelled():
                         event = get_event.result()
-                        _record_activity_event(session_id, turn_id, event)
+                        _record_activity_event(session_id, turn_id, event, owner=_owner)
                         yield _sse(event)
                     elif not get_event.done():
                         get_event.cancel()
@@ -1658,14 +1888,14 @@ async def chat(req: ChatRequest, request: Request):
                         break
                     while not queue.empty():
                         event = queue.get_nowait()
-                        _record_activity_event(session_id, turn_id, event)
+                        _record_activity_event(session_id, turn_id, event, owner=_owner)
                         yield _sse(event)
                 try:
                     await chat_task
                 except Exception as error:  # noqa: BLE001
                     failure = {"type": "error",
-                               "data": f"{type(error).__name__}: {error}"}
-                    _record_activity_event(session_id, turn_id, failure)
+                               "data": redact(f"{type(error).__name__}: {error}")}
+                    _record_activity_event(session_id, turn_id, failure, owner=_owner)
                     yield _sse(failure)
                 summary = {
                     "type": "done",
@@ -1676,7 +1906,7 @@ async def chat(req: ChatRequest, request: Request):
                     # 旧实现把保存异常静默吞掉，用户只会觉得"历史莫名丢了"。
                     "saveError": getattr(agent, "last_save_error", "") or "",
                 }
-                _record_activity_event(session_id, turn_id, summary)
+                _record_activity_event(session_id, turn_id, summary, owner=_owner)
                 yield _sse(summary)
         finally:
             RUNNING[session_id] = False
@@ -1697,8 +1927,30 @@ async def chat(req: ChatRequest, request: Request):
     )
 
 
+# SSE 事件类型里**唯一**允许原样保留「类哈希长串」的是 ``text``：它是模型正文
+# 增量，本仓库界面天然会显示 40 位 commit / sha256，把裸 hex 当密钥吞掉属于误伤
+# （正文里的 ``sk-*`` / ``Bearer`` / EVOHARNESS_* 赋值仍会被替换）。
+# 其余**全部**事件（error/warn/info/tool_result/tool_call/cost/done/references…）
+# 一律走完整规则——那才是凭据最容易回显的位置，不能为了显示好看放松。
+# 注意：**落盘**（活动链）始终走完整规则，界面显示宽松、磁盘记录严格。
+_SSE_ALLOW_HASH_LIKE = frozenset({"text"})
+
+
+def _redact_sse_event(payload: dict) -> dict:
+    """SSE 推送前的唯一脱敏入口（``_sse`` 内部调用，单点收口无分支可绕过）。
+
+    见 ``evoharness/redaction.py`` 的模块 docstring：所有 ``yield _sse(...)``
+    ——包括 agent ``_emit`` 主事件流、未配置 key 的提示、``chat_task`` 异常、
+    finally 排空队列——都会经过这里，避免"某个分支忘了套 redact"的漏点。
+    """
+    if not isinstance(payload, dict):
+        return payload
+    kind = str(payload.get("type") or "")
+    return redact_data(payload, hash_like=kind not in _SSE_ALLOW_HASH_LIKE)
+
+
 def _sse(payload: dict) -> str:
-    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+    return f"data: {json.dumps(_redact_sse_event(payload), ensure_ascii=False)}\n\n"
 
 
 # ---------------------------------------------------------------------------
@@ -1760,6 +2012,9 @@ _WORK_OPS = {
     "resolve_clarification": ("resolve_clarification",
                               ("task_id", "actor", "answer_message_id")),
     "submit_supplement": ("submit_supplement", ("task_id", "event_id", "note", "actor")),
+    "set_work_timer": ("set_work_timer", ("task_id", "note", "kind", "due_at", "rule", "actor")),
+    "cancel_work_timer": ("cancel_work_timer", ("task_id", "timer_id", "actor")),
+    "list_work_timers": ("list_work_timers", ("task_id", "actor")),
     "run_request_payload": ("run_request_payload", ("task_id", "brief")),
     "start_run": ("start_run", ("task_id", "actor_id", "brief", "mode", "output_root",
                                 "idempotency_key")),
@@ -1782,6 +2037,7 @@ _WORK_OPS = {
     "view_evidence": ("view_evidence", ("task_id",)),
     "view_cost": ("view_cost", ("org_id", "space_id", "principal_id")),
     "view_health": ("view_health", ("org_id",)),
+    "agent_identity": ("agent_identity", ("org_id", "subject")),
 }
 
 
@@ -1835,12 +2091,147 @@ class WorkOpRequest(BaseModel):
     params: dict = {}
 
 
+@app.get("/api/work/capabilities")
+async def work_capabilities(request: Request):
+    from server.capabilities import runtime_capabilities
+
+    principal, denied = (None, None) if PUBLIC_DEMO else _work_gate(request)
+    if denied is not None:
+        return denied
+    return {"ok": True, "data": runtime_capabilities(
+        hosted=_request_is_hosted(request), managed=WORKSPACE_MANAGED or
+        getattr(request.state, "workspace_principal", None) is not None,
+        demo=PUBLIC_DEMO, principal=principal)}
+
+
 @app.get("/api/work/schema")
 async def work_schema(request: Request):
     principal, denied = _work_gate(request)
     if denied is not None:
         return denied
     return work_dispatch("schema", {}, principal=principal)
+
+
+# ── EH-12：凭据引用管理（只收发引用与元数据，永不返回明文） ──
+
+class CredentialSave(BaseModel):
+    provider: str = Field(default="", max_length=64)
+    purpose: str = Field(default="", max_length=200)
+    value: str = Field(min_length=1, max_length=8192)
+    secret_id: str = Field(default="", max_length=64)
+    allowed_actions: list[str] = []
+    allowed_targets: list[str] = []
+    expires_at: str = ""
+
+
+class CredentialRef(BaseModel):
+    secret_id: str = Field(min_length=1, max_length=64)
+
+
+def _credential_store_or_error():
+    from evoharness.credentials import SecretError, SecretStore, default_root
+    try:
+        return SecretStore(default_root()), None
+    except SecretError as exc:
+        return None, {"ok": False, "reason_code": exc.code, "data": None}
+    except Exception:  # noqa: BLE001
+        return None, {"ok": False, "reason_code": "secret_backend_unavailable", "data": None}
+
+
+@app.post("/api/credentials")
+async def credentials_save(request: Request, payload: CredentialSave):
+    """保存/轮换一个凭据。值只进加密存储，响应里只有引用与元数据。"""
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    subject = str((principal or {}).get("subject") or "").strip()
+    if not subject:
+        # local 单用户模式没有 Principal；用部署身份兜底，保证凭据可撤销。
+        subject = "local-owner"
+    store, error = _credential_store_or_error()
+    if error:
+        return error
+    from evoharness.credentials import SecretError
+    try:
+        from datetime import datetime
+        expires = datetime.fromisoformat(payload.expires_at) if payload.expires_at else None
+        ref = store.put(
+            value=payload.value, subject=subject,
+            org_id=str((principal or {}).get("org_ids", [""])[0] if (principal or {}).get("org_ids") else ""),
+            provider=payload.provider, purpose=payload.purpose,
+            allowed_actions=payload.allowed_actions,
+            allowed_targets=payload.allowed_targets,
+            secret_id=payload.secret_id, expires_at=expires)
+    except SecretError as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    return {"ok": True, "data": ref.to_public()}
+
+
+@app.get("/api/credentials")
+async def credentials_list(request: Request):
+    """列出当前主体可管理的凭据元数据。不含任何明文。"""
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    subject = str((principal or {}).get("subject") or "").strip() or "local-owner"
+    store, error = _credential_store_or_error()
+    if error:
+        return error
+    rows = store.list(subject=subject)
+    return {"ok": True, "data": {"items": rows, "total": len(rows)}}
+
+
+@app.post("/api/credentials/revoke")
+async def credentials_revoke(request: Request, payload: CredentialRef):
+    """撤销一个凭据：立即失效并抹掉密文。"""
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    subject = str((principal or {}).get("subject") or "").strip() or "local-owner"
+    store, error = _credential_store_or_error()
+    if error:
+        return error
+    from evoharness.credentials import SecretError
+    try:
+        record = store.revoke(payload.secret_id, subject=subject)
+    except SecretError as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    return {"ok": True, "data": record}
+
+
+@app.get("/api/work/identity")
+async def work_identity(request: Request, org: str = "", subject: str = ""):
+    """EH-11：右栏「Agent 身份」的事实源。
+
+    会话标题只是会话标题；员工名从这里取稳定 Employee/Position 投影。
+    模型是否配置、运行是否在进行、员工是否暂停是三个独立事实，不合并成一个绿点。
+    """
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    result = work_dispatch("agent_identity", {"org_id": org, "subject": subject},
+                           principal=principal)
+    if isinstance(result, dict) and result.get("ok"):
+        data = result.get("data") or {}
+        data["runtime"] = _runtime_facts(request)
+        result["data"] = data
+    return result
+
+
+def _runtime_facts(request: Request) -> dict:
+    """模型配置与运行位置的真实事实（与员工任职状态分开呈现）。"""
+    configured = bool(API_KEY)
+    local = not _is_exposed_bind(
+        (request.scope.get("server") or (None, None))[0]
+        if isinstance(request.scope.get("server"), (tuple, list))
+        else None)
+    return {
+        # 服务端是否自带模型配置；false 表示纯 BYOK，用户须自己填 key
+        "model_configured": configured,
+        "allow_server_key": bool(ALLOW_SERVER_KEY and API_KEY),
+        "location": "local" if local else "remote",
+        "unknown": [] if configured else ["model_credential"],
+    }
 
 
 @app.get("/api/work/view")
@@ -2269,17 +2660,22 @@ def _docs_session():
 
 
 @app.get("/api/docs")
-async def docs_list(org: str = "", space: str = "", limit: int = 50):
+async def docs_list(request: Request, org: str = "", space: str = "", limit: int = 50):
     """资料库：人写文档的读写接口。
 
     与 channel_documents（授权导入的渠道文档）分开：这里是用户在工作台里
     自己新建/编辑的 Markdown，和渠道导入互不影响。
     """
-    from evoharness.work.user_docs import list_documents
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    from evoharness.work.user_docs import list_documents, DocumentError
     try:
         with _docs_session() as session:
             items = list_documents(session, org_id=org.strip(), space_id=space.strip(),
-                                   limit=max(1, min(int(limit or 50), 200)))
+                                   limit=max(1, min(int(limit or 50), 200)), principal=principal)
+    except DocumentError as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
     except _WorkUnavailable as exc:
         return {"ok": False, "reason_code": exc.code, "data": None}
     return {"ok": True, "data": {"items": items, "total": len(items)}}
@@ -2297,29 +2693,37 @@ class DocTreeAction(BaseModel):
 
 
 @app.get("/api/docs/tree")
-async def docs_tree(org: str = "", space: str = "", limit: int = 2000):
+async def docs_tree(request: Request, org: str = "", space: str = "", limit: int = 2000):
     """The whole library as a tree (folders nest, documents are leaves).
 
     A node whose parent is missing is promoted to the root, so deleting a
     folder can never make a document unreachable.
     """
-    from evoharness.work.user_docs import document_tree
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    from evoharness.work.user_docs import document_tree, DocumentError
     try:
         with _docs_session() as session:
             tree = document_tree(session, org_id=org.strip(), space_id=space.strip(),
-                                 limit=max(1, min(int(limit or 2000), 5000)))
+                                 limit=max(1, min(int(limit or 2000), 5000)), principal=principal)
+    except DocumentError as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
     except _WorkUnavailable as exc:
         return {"ok": False, "reason_code": exc.code, "data": None}
     return {"ok": True, "data": tree}
 
 
 @app.post("/api/docs/tree")
-async def docs_tree_action(payload: DocTreeAction):
+async def docs_tree_action(request: Request, payload: DocTreeAction):
     """Create a folder, move a node, or rename one.
 
     Cycles are rejected: moving a folder into its own descendant would detach
     the whole subtree from the library.
     """
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
     from evoharness.work.user_docs import (
         DocumentError, create_folder, move_document, rename_document)
     action = (payload.action or "").strip()
@@ -2329,15 +2733,15 @@ async def docs_tree_action(payload: DocTreeAction):
                 data = create_folder(
                     session, parent_id=payload.parent_id.strip(),
                     title=payload.title, org_id=payload.org_id.strip(),
-                    space_id=payload.space_id.strip(), actor=payload.actor.strip())
+                    space_id=payload.space_id.strip(), actor=payload.actor.strip(), principal=principal)
             elif action == "move":
                 data = move_document(
                     session, doc_id=payload.doc_id.strip(),
-                    parent_id=payload.parent_id.strip(), actor=payload.actor.strip())
+                    parent_id=payload.parent_id.strip(), actor=payload.actor.strip(), principal=principal)
             elif action == "rename":
                 data = rename_document(
                     session, doc_id=payload.doc_id.strip(),
-                    title=payload.title, actor=payload.actor.strip())
+                    title=payload.title, actor=payload.actor.strip(), principal=principal)
             else:
                 return {"ok": False, "reason_code": "unknown_action", "data": None}
     except DocumentError as exc:
@@ -2354,17 +2758,22 @@ class DocWrite(BaseModel):
     org_id: str = ""
     space_id: str = ""
     actor: str = ""
+    expected_revision: int | None = Field(default=None, strict=True, ge=1)
 
 
 @app.post("/api/docs")
-async def docs_save(payload: DocWrite):
+async def docs_save(request: Request, payload: DocWrite):
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
     from evoharness.work.user_docs import save_document, DocumentError
     try:
         with _docs_session() as session:
             saved = save_document(
                 session, doc_id=payload.doc_id.strip(), title=payload.title.strip(),
                 content=payload.content, org_id=payload.org_id.strip(),
-                space_id=payload.space_id.strip(), actor=payload.actor.strip())
+                space_id=payload.space_id.strip(), actor=payload.actor.strip(), principal=principal,
+                expected_revision=payload.expected_revision)
     except DocumentError as exc:
         return {"ok": False, "reason_code": exc.code, "data": None}
     except _WorkUnavailable as exc:
@@ -2373,11 +2782,16 @@ async def docs_save(payload: DocWrite):
 
 
 @app.get("/api/docs/item")
-async def docs_item(doc_id: str = ""):
-    from evoharness.work.user_docs import get_document
+async def docs_item(request: Request, doc_id: str = ""):
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    from evoharness.work.user_docs import get_document, DocumentError
     try:
         with _docs_session() as session:
-            item = get_document(session, doc_id=doc_id.strip())
+            item = get_document(session, doc_id=doc_id.strip(), principal=principal)
+    except DocumentError as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
     except _WorkUnavailable as exc:
         return {"ok": False, "reason_code": exc.code, "data": None}
     if item is None:
@@ -2386,12 +2800,15 @@ async def docs_item(doc_id: str = ""):
 
 
 @app.post("/api/docs/delete")
-async def docs_delete(payload: DocWrite):
+async def docs_delete(request: Request, payload: DocWrite):
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
     from evoharness.work.user_docs import delete_document, DocumentError
     try:
         with _docs_session() as session:
             delete_document(session, doc_id=payload.doc_id.strip(),
-                            actor=payload.actor.strip())
+                            actor=payload.actor.strip(), principal=principal)
     except DocumentError as exc:
         return {"ok": False, "reason_code": exc.code, "data": None}
     except _WorkUnavailable as exc:
@@ -2436,6 +2853,53 @@ def _safe_attachment_name(name: str) -> str:
     return cleaned[:120] or "attachment"
 
 
+def _attachment_meta(attachment_id: str) -> "tuple[dict | None, dict | None]":
+    """读取附件元数据；返回 (meta, None) 或 (None, 可读失败信封)。
+
+    id 形态校验与元数据可读性在这里统一，item/list 两个端点共用同一口径，
+    避免一处拒一处放行。
+    """
+    token = (attachment_id or "").strip()
+    if not _ATTACHMENT_ID_RE.match(token):
+        return None, {"ok": False, "reason_code": "bad_attachment_id", "data": None}
+    meta_path = _ATTACHMENTS_DIR / token / ".meta.json"
+    if not meta_path.is_file():
+        return None, {"ok": False, "reason_code": "attachment_not_found", "data": None}
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None, {"ok": False, "reason_code": "attachment_meta_unreadable", "data": None}
+    return (meta if isinstance(meta, dict) else {}), None
+
+
+def _attachment_denial(request: Request, meta: dict) -> dict | None:
+    """附件主体级校验；返回 None 放行，返回 dict 是拒绝信封（HTTP 403）。
+
+    · 有 owner：只有同一 owner 可读，管理员也不例外（审核 EH-05：管理员之间
+      不得互读附件原始字节）。
+    · owner 为空（local 模式 / 修复前上传的历史附件）：保持既有行为不变，
+      只由共享运行时门决定（local 无主体语义；hosted 下已要求管理员）。
+    · ``org_ids`` 是上传时记录的可信主体组织，作为附加约束：主体存在且附件
+      记录的组织与主体当前组织无交集时同样拒绝（换组织后旧附件不可见）。
+    """
+    owner = str(meta.get("owner") or "").strip()
+    if not owner:
+        return None
+    principal = _hosted_principal(request)
+    if principal is None:
+        # local 单用户模式：没有 Principal 语义，保持原行为。
+        return None
+    subject = str(principal.get("subject") or "").strip()
+    if not subject or subject != owner:
+        return {"ok": False, "reason_code": "attachment_not_authorized", "data": None}
+    org_ids = [str(o).strip() for o in (meta.get("org_ids") or []) if str(o).strip()]
+    principal_orgs = [str(o).strip() for o in (principal.get("org_ids") or []) if str(o).strip()]
+    if org_ids and principal.get("admin") is not True:
+        if principal_orgs and not (set(org_ids) & set(principal_orgs)):
+            return {"ok": False, "reason_code": "attachment_not_authorized", "data": None}
+    return None
+
+
 @app.post("/api/attachments")
 async def attachments_upload(request: Request, name: str = ""):
     """接收一个文件的原始字节（前端用 XHR 上传以便拿到 onprogress）。
@@ -2465,8 +2929,18 @@ async def attachments_upload(request: Request, name: str = ""):
         safe_name = _safe_attachment_name(
             name or request.headers.get("x-attachment-name", ""))
         (folder / safe_name).write_bytes(raw)
+        # EH-10 + EH-05：把上传者的可信主体与其组织写入元数据，下载/元数据读取
+        # 时据此做主体级校验（管理员之间也不得互读）。
+        # hosted 下 /api/attachments 已被共享运行时门限为管理员；principal 为空
+        # （local 模式）时不写 owner/org_ids，表示本机单用户，不做跨主体限制。
+        uploader = _hosted_principal(request)
+        owner = str((uploader or {}).get("subject") or "")
+        org_ids = [str(o).strip() for o in ((uploader or {}).get("org_ids") or [])
+                   if str(o).strip()]
+        digest = hashlib.sha256(raw).hexdigest()
         (folder / ".meta.json").write_text(
-            json.dumps({"name": safe_name, "size": len(raw)}, ensure_ascii=False),
+            json.dumps({"name": safe_name, "size": len(raw), "owner": owner,
+                        "org_ids": org_ids, "sha256": digest}, ensure_ascii=False),
             encoding="utf-8",
         )
     except OSError:
@@ -2478,21 +2952,21 @@ async def attachments_upload(request: Request, name: str = ""):
 
 
 @app.get("/api/attachments/item")
-async def attachments_item(attachment_id: str = ""):
-    """下载/预览一个已上传附件。"""
+async def attachments_item(request: Request, attachment_id: str = ""):
+    """下载/预览一个已上传附件。
+
+    归属校验在读取字节**之前**：拒绝时只返回 reason_code，响应体不含任何文件
+    内容（不能先取字节再判断）。
+    """
     token = (attachment_id or "").strip()
-    if not _ATTACHMENT_ID_RE.match(token):
-        return {"ok": False, "reason_code": "bad_attachment_id", "data": None}
-    folder = _ATTACHMENTS_DIR / token
-    meta_path = folder / ".meta.json"
-    if not meta_path.is_file():
-        return {"ok": False, "reason_code": "attachment_not_found", "data": None}
-    try:
-        meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {"ok": False, "reason_code": "attachment_meta_unreadable", "data": None}
-    name = _safe_attachment_name(str(meta.get("name") or "attachment"))
-    path = folder / name
+    meta, failure = _attachment_meta(token)
+    if failure:
+        return failure
+    denied = _attachment_denial(request, meta)
+    if denied:
+        return JSONResponse(status_code=403, content=denied)
+    name = _safe_attachment_name(str((meta or {}).get("name") or "attachment"))
+    path = _ATTACHMENTS_DIR / token / name
     if not path.is_file():
         return {"ok": False, "reason_code": "attachment_not_found", "data": None}
     return FileResponse(path, filename=name,
@@ -2500,18 +2974,16 @@ async def attachments_item(attachment_id: str = ""):
 
 
 @app.get("/api/attachments/list")
-async def attachments_list(attachment_id: str = ""):
+async def attachments_list(request: Request, attachment_id: str = ""):
     """附件元数据（不含字节），给消息气泡显示文件名与大小。"""
     token = (attachment_id or "").strip()
-    if not _ATTACHMENT_ID_RE.match(token):
-        return {"ok": False, "reason_code": "bad_attachment_id", "data": None}
-    meta_path = _ATTACHMENTS_DIR / token / ".meta.json"
-    if not meta_path.is_file():
-        return {"ok": False, "reason_code": "attachment_not_found", "data": None}
-    try:
-        meta = json.loads(meta_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {"ok": False, "reason_code": "attachment_meta_unreadable", "data": None}
+    meta, failure = _attachment_meta(token)
+    if failure:
+        return failure
+    denied = _attachment_denial(request, meta)
+    if denied:
+        return JSONResponse(status_code=403, content=denied)
+    meta = meta or {}
     return {
         "ok": True,
         "data": {
@@ -2637,13 +3109,76 @@ def secrets_compare(a: str, b: str) -> bool:
 _FEISHU_ENV = Path(__file__).resolve().parents[1] / "feishu-daily-agent" / ".env"
 
 
+def _feishu_credential_state() -> str:
+    """EH-09/EH-12：凭据本身的真实状态，不含任何密值。
+
+    返回：``absent``（没有存过）、``revoked``（存过但被撤销）、
+    ``stored``（存过且未被撤销，仍未对服务端验证过）、
+    ``stored_unreadable``（存过但无法读出，例如密钥损坏）。
+    """
+    try:
+        from evoharness.credentials import SecretError, SecretStore, default_root
+        store = SecretStore(default_root())
+        states = []
+        for secret_id in ("feishu_app_id", "feishu_app_secret"):
+            try:
+                record = store.describe(secret_id)
+            except SecretError as exc:
+                if exc.code == "secret_not_found":
+                    states.append("absent")
+                    continue
+                return "stored_unreadable"
+            states.append("revoked" if record.get("revoked") else "stored")
+        if "revoked" in states:
+            return "revoked"
+        if "stored" in states:
+            return "stored"
+        return "absent"
+    except Exception:  # noqa: BLE001 - a broken vault must not break the page
+        return "absent"
+
+
+def _vault_credential(secret_id: str, *, action: str = "", subject: str = "") -> str:
+    """EH-12: read a credential from the SecretStore, or "" when unavailable.
+
+    The store is the preferred source over a plaintext ``.env``; it is optional
+    (an install without a vault keeps working from environment variables). A
+    failure here is *reported as absence*, never as a silently wrong value: the
+    caller then reports ``*_credentials_missing`` instead of trying to
+    authenticate with garbage.
+    """
+    try:
+        from evoharness.credentials import SecretError, SecretRef, SecretStore, default_root
+        store = SecretStore(default_root())
+        record = store.describe(secret_id)
+        ref = SecretRef(secret_id=secret_id, org_id=record["org_id"],
+                        subject=record["subject"], revision=record["revision"])
+        holder = {}
+        store.use(ref, action=action, subject=subject or record["subject"],
+                  org_id=record["org_id"],
+                  adapter=lambda value, _target: holder.setdefault("value", value))
+        return str(holder.get("value") or "")
+    except SecretError:
+        return ""
+    except Exception:  # noqa: BLE001 - a broken vault must not break the server
+        return ""
+
+
 def _feishu_config():
-    """读飞书机器人凭证：优先环境变量，其次 feishu-daily-agent/.env。"""
+    """读飞书机器人凭证：优先加密存储，其次环境变量，最后 feishu-daily-agent/.env。
+
+    EH-12：加密存储（SecretRef）是首选。``.env`` 明文读取仅为向后兼容保留，
+    新部署应通过 SecretStore 保存凭据。
+    """
     cfg = {
-        "app_id": os.environ.get("FEISHU_APP_ID", "").strip(),
-        "app_secret": os.environ.get("FEISHU_APP_SECRET", "").strip(),
+        "app_id": _vault_credential("feishu_app_id"),
+        "app_secret": _vault_credential("feishu_app_secret"),
         "redirect_uri": os.environ.get("FEISHU_REDIRECT_URI", "").strip(),
     }
+    if not cfg["app_id"]:
+        cfg["app_id"] = os.environ.get("FEISHU_APP_ID", "").strip()
+    if not cfg["app_secret"]:
+        cfg["app_secret"] = os.environ.get("FEISHU_APP_SECRET", "").strip()
     if not cfg["app_id"] and _FEISHU_ENV.is_file():
         for raw in _FEISHU_ENV.read_text(encoding="utf-8").splitlines():
             line = raw.strip()
@@ -2853,13 +3388,21 @@ async def connectors_view(org: str = ""):
             for table, key in (("chats", "chats"), ("sources", "sources"),
                                ("messages", "messages")):
                 try:
-                    row = con.execute(f"select count(*) as n from {table}").fetchone()
+                    # A host-wide history is not an organization projection.
+                    columns = {r[1] for r in con.execute(f"pragma table_info({table})")}
+                    if org_id and "org_id" not in columns:
+                        continue
+                    where = " where org_id=?" if org_id else ""
+                    row = con.execute(f"select count(*) as n from {table}" + where,
+                                      (org_id,) if org_id else ()).fetchone()
                     counts[key] = max(counts[key], int(row["n"] or 0))
                 except sqlite3.Error:
                     pass
             try:
                 row = con.execute(
                     "select count(*) as n from channel_documents where state='active'"
+                    + (" and org_id=?" if org_id else ""),
+                    (org_id,) if org_id else (),
                 ).fetchone()
                 knowledge["documents"] = max(knowledge["documents"], int(row["n"] or 0))
             except sqlite3.Error:
@@ -2868,12 +3411,30 @@ async def connectors_view(org: str = ""):
             con.close()
         if counts["chats"] or counts["messages"]:
             break
-    available = bool(counts["chats"] or counts["messages"])
+    history_available = bool(counts["chats"] or counts["messages"])
+    cfg = _feishu_config()
+    configured = bool(cfg["app_id"] and cfg["app_secret"])
+    # EH-09/EH-12: distinguish "never configured", "stored but revoked", and
+    # "present but never verified against the provider". Stored history and a
+    # present credential still cannot prove the grant is live, so this read never
+    # claims "connected" — it only refuses to call a revoked credential usable.
+    credential_state = _feishu_credential_state()
+    if credential_state == "revoked":
+        connection_state = "revoked"
+    elif configured:
+        connection_state = "configured_unverified"
+    elif credential_state == "stored_unreadable":
+        connection_state = "credential_unreadable"
+    else:
+        connection_state = "not_configured"
     channels = [{
         "id": "feishu",
         "name": "飞书",
         "kind": "channel",
-        "connected": available,
+        "connected": False,
+        "state": connection_state,
+        "historical_data": history_available,
+        "available_actions": [],
         "chats": counts["chats"],
         "sources": counts["sources"],
         "messages": counts["messages"],
@@ -2889,7 +3450,8 @@ async def connectors_view(org: str = ""):
     # 数字员工日常真正用得上的：读写邮件日历、会议纪要、消息、办公协作；
     # 设计/多模态工具与"处理工作"无直接关系，暂不列。
     catalog = [
-        {"id": "feishu", "name": "飞书", "group": "messaging", "connected": True,
+        {"id": "feishu", "name": "飞书", "group": "messaging", "connected": channels[0]["connected"],
+         "state": channels[0]["state"], "available_actions": [],
          "note": "群消息读取、回复审批、日报投递"},
         {"id": "gmail", "name": "Gmail", "group": "mail-calendar", "connected": False, "note": ""},
         {"id": "outlook", "name": "Outlook", "group": "mail-calendar", "connected": False, "note": ""},

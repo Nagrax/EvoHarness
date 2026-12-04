@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "journey_id": "local-doc-reference",
+  "title": "本地单用户：新建文档 → 引用它发问 → 删除文档",
+  "mode": "local-single-user",
+  "description": "无账号体系的本地单用户旅程。文档与引用都落在隔离的临时库/临时 HOME 里；第 2 步的 SSE references 回执与模型实际收到的 prompt 一起证明引用被真正消费，而不是只在请求里带了 ID。",
+  "steps": [
+    {
+      "step": 1,
+      "id": "local-doc-reference/01-create-document",
+      "title": "新建一篇含独特合成事实的文档",
+      "status": "ok",
+      "effects": ["document.create"],
+      "request": {
+        "method": "POST",
+        "path": "/api/docs",
+        "json": {
+          "title": "本地旅程复盘",
+          "content": "本旅程专属合成事实：LOCAL-JOURNEY-FACT-0042。",
+          "org_id": "",
+          "space_id": ""
+        }
+      },
+      "capture": {
+        "doc_id": "data.doc_id"
+      },
+      "expect": {
+        "http_status": 200,
+        "ok": true,
+        "json": {
+          "data.action": "created",
+          "data.revision": 1,
+          "data.content_type": "text/markdown"
+        }
+      }
+    },
+    {
+      "step": 2,
+      "id": "local-doc-reference/02-ask-with-reference",
+      "title": "携带结构化 document_refs 发问，SSE 回执必须证明引用被消费",
+      "status": "ok",
+      "effects": ["reference.read"],
+      "request": {
+        "method": "POST",
+        "path": "/api/chat",
+        "json": {
+          "session_id": "journey-local-doc-reference",
+          "message": "请复述引用文档里的合成事实。",
+          "document_refs": [
+            {
+              "doc_id": "{{doc_id}}",
+              "name": "本地旅程复盘",
+              "ref_id": "ref-local-1"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "http_status": 200,
+        "prompt_session": "journey-local-doc-reference",
+        "sse": {
+          "event": "references",
+          "refs": [
+            {
+              "kind": "document",
+              "ref_id": "ref-local-1",
+              "status": "consumed"
+            }
+          ],
+          "prompt_contains": ["LOCAL-JOURNEY-FACT-0042", "[引用资料 · document"]
+        }
+      }
+    },
+    {
+      "step": 3,
+      "id": "local-doc-reference/03-delete-document",
+      "title": "删除文档，删除返回的 doc_id 必须与新建时一致",
+      "status": "ok",
+      "effects": ["document.delete"],
+      "request": {
+        "method": "POST",
+        "path": "/api/docs/delete",
+        "json": {
+          "doc_id": "{{doc_id}}"
+        }
+      },
+      "expect": {
+        "http_status": 200,
+        "ok": true,
+        "json": {
+          "data.doc_id": "{{doc_id}}"
+        }
+      }
+    }
+  ]
+}

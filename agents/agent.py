@@ -322,6 +322,8 @@ class Agent:
         self.max_cost_usd = max_cost_usd
         self.max_turns = max_turns
         self.confirm_fn = confirm_fn
+        self.run_trigger = "human"
+        self.last_confirmation_reason = ""
         self._custom_system_prompt = custom_system_prompt
         self.effective_window=_get_context_windows(model) -20000
         self.session_id = uuid.uuid4().hex[:8]
@@ -2617,7 +2619,7 @@ class Agent:
                             self._record_tool_outcome(tu.name, False)
                             tool_results.append(
                                 {"type": "tool_result", "tool_use_id": tu.id,
-                                 "content": denied_tool_result("user-denied")})
+                                 "content": denied_tool_result("user-denied", getattr(self, "last_confirmation_reason", ""))})
                             continue
                         self._confirmed_paths.add(perm["message"])
 
@@ -2919,7 +2921,7 @@ class Agent:
                     if not confirmed:
                         self._record_tool_outcome(fn_name, False)
                         oai_checked.append({"tc": tc, "fn": fn_name, "inp": inp, "allowed": False,
-                                            "result": "User denied this action."})
+                                            "result": (getattr(self, "last_confirmation_reason", "") or "User denied this action.")})
                         continue
                     self._confirmed_paths.add(perm["message"])
                 oai_checked.append({"tc": tc, "fn": fn_name, "inp": inp, "allowed": True})
@@ -3153,10 +3155,27 @@ class Agent:
         return await _with_retry(_do)
 
     async def _confirm_dangerous(self, command: str) -> bool:
+        from agents.run_policy import current_trigger, normalize_trigger
+        try:
+            trigger = normalize_trigger(getattr(self, "run_trigger", "human"))
+        except ValueError:
+            trigger = "event"
+        self.last_confirmation_reason = ""
+        if trigger != "human" or current_trigger() != "human":
+            self.last_confirmation_reason = "confirm_unavailable_unattended"
+            print_info(self.last_confirmation_reason)
+            return False
         print_confirmation(command)
         if self.confirm_fn:
             return await self.confirm_fn(command)
-        # Fallback: blocking input
+        # A worker has no terminal; never stall its single active execution slot.
+        import sys
+        if (trigger != "human" or current_trigger() != "human"
+                or sys.stdin is None or not sys.stdin.isatty()):
+            self.last_confirmation_reason = "confirm_unavailable_unattended"
+            print_info(self.last_confirmation_reason)
+            return False
+        self.last_confirmation_reason = ""
         try:
             answer = input("  Allow? (y/n): ")
             return answer.lower().startswith("y")

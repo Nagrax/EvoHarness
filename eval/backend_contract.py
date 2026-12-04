@@ -26,11 +26,18 @@ sys.path.insert(0, str(REPO))
 
 
 def _isolate_env(tmp: Path) -> dict:
-    """把 HOME/USERPROFILE 指到临时目录，避免读写真实 ~/.evoharness。"""
-    env = dict(os.environ)
-    env["HOME"] = str(tmp)
-    env["USERPROFILE"] = str(tmp)
-    env["PYTHONUTF8"] = "1"
+    """Use synthetic credentials and storage, including explicit database URLs."""
+    from eval.digital_employee_gate import isolated_env
+
+    env = isolated_env(REPO, tmp)
+    env.update({
+        "EVOHARNESS_HOST": "127.0.0.1",
+        "EVOHARNESS_WORKSPACE_MANAGED": "0", "EVOHARNESS_PUBLIC_DEMO": "0",
+        "EVOHARNESS_ALLOW_SERVER_KEY": "0", "EVOHARNESS_ALLOW_LOCAL_NO_KEY": "0",
+        "APIKEY": "", "OPENAI_API_KEY": "", "ANTHROPIC_API_KEY": "",
+        "EVOHARNESS_SKILLS_ROOT": str(tmp / "skills"),
+        "EVOHARNESS_EVOLUTION_DIR": str(tmp / "evolution"),
+    })
     return env
 
 
@@ -40,6 +47,70 @@ class Case:
         self.endpoint = endpoint
         self.kind = kind  # happy | negative | security
         self.description = description
+
+
+def daily_fixture(path: Path) -> None:
+    """Create synthetic reports using the product schema, never the live channel DB."""
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+    from evoharness.models import DailyReport
+
+    engine = create_engine("sqlite:///" + path.as_posix())
+    try:
+        DailyReport.__table__.create(engine)
+        with Session(engine) as session:
+            for date in ("2026-01-01", "2026-01-02"):
+                session.add(DailyReport(report_key="contract-" + date,
+                    tenant="contract", owner="synthetic-owner", logical_date=date,
+                    window_start_ms=0, window_end_ms=1, status="delivered",
+                    content_json=json.dumps({"tasks": [{"title": "synthetic-task"}]})))
+            session.commit()
+    finally:
+        engine.dispose()
+
+
+def capability_cases(client, appmod, record):
+    """Capability discovery is authenticated in hosted mode and grants no access."""
+    endpoint = "GET /api/work/capabilities"
+    response = client.get("/api/work/capabilities")
+    body = response.json()
+    data = body.get("data") or {}
+    record("capabilities_local", endpoint, "happy",
+           response.status_code == 200 and body.get("ok") is True
+           and data.get("mode") == "local" and data.get("local_skill_tools") is True
+           and data.get("identity") is None,
+           {"status": response.status_code, "mode": data.get("mode")})
+    original = appmod.DEPLOYMENT_MODE, appmod.HOSTED_TOKEN, appmod.HOSTED_PRINCIPALS
+    try:
+        appmod.DEPLOYMENT_MODE = "hosted"
+        appmod.HOSTED_TOKEN = "fake-cap-admin"
+        appmod.HOSTED_PRINCIPALS = {
+            "fake-cap-member": {"subject": "capability-member",
+                "org_ids": ["synthetic-org"], "admin": False}}
+        response = client.get("/api/work/capabilities")
+        record("capabilities_anonymous_denied", endpoint, "security",
+               response.status_code == 401 and response.json().get("ok") is False,
+               {"status": response.status_code})
+        response = client.get("/api/work/capabilities", headers={
+            "Authorization": "Bearer fake-cap-member"})
+        body = response.json()
+        data = body.get("data") or {}
+        record("capabilities_member_scoped", endpoint, "security",
+               response.status_code == 200 and body.get("ok") is True
+               and data.get("mode") == "hosted-member"
+               and data.get("identity", {}).get("subject") == "capability-member"
+               and all(data.get(key) is False for key in
+                       ("shared_chat", "attachments", "activity", "local_skill_tools", "connectors")),
+               {"status": response.status_code, "mode": data.get("mode")})
+        response = client.get("/api/work/capabilities", headers={
+            "Authorization": "Bearer fake-cap-admin"})
+        data = response.json().get("data") or {}
+        record("capabilities_admin_runtime", endpoint, "happy",
+               response.status_code == 200 and data.get("mode") == "hosted-admin"
+               and data.get("local_skill_tools") is True,
+               {"status": response.status_code, "mode": data.get("mode")})
+    finally:
+        appmod.DEPLOYMENT_MODE, appmod.HOSTED_TOKEN, appmod.HOSTED_PRINCIPALS = original
 
 
 def main() -> int:
@@ -68,8 +139,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="evo-backend-", ignore_cleanup_errors=True) as tmpdir:
         tmp = Path(tmpdir)
         # 隔离：进程内改环境变量（server.app 在 import 时读取，所以先设再导入）
-        os.environ["HOME"] = str(tmp)
-        os.environ["USERPROFILE"] = str(tmp)
+        os.environ.update(_isolate_env(tmp))
         os.chdir(tmp)
 
         try:
@@ -78,6 +148,16 @@ def main() -> int:
             import server.app as appmod
             importlib.reload(appmod)
             from fastapi.testclient import TestClient
+            appmod._ATTACHMENTS_DIR = tmp / "attachments"
+            appmod._FEISHU_DAILY_DB = tmp / "synthetic-channel.db"
+            daily_fixture(appmod._FEISHU_DAILY_DB)
+            appmod._FEISHU_ENV = tmp / "missing-channel.env"
+            appmod.EVOLUTION_DIR = tmp / "evolution"
+            appmod.ONLINE_EVAL_DIR = appmod.EVOLUTION_DIR / "online-eval"
+            appmod.EVAL_RESULTS_PATH = tmp / "eval_results.json"
+            appmod.API_KEY = ""
+            appmod.ALLOW_SERVER_KEY = False
+            appmod.LOCAL_NO_KEY_OK = False
             client = TestClient(appmod.app)
         except Exception as error:  # noqa: BLE001
             print(json.dumps({"ok": False, "fatal": f"{type(error).__name__}: {error}",
@@ -106,6 +186,12 @@ def main() -> int:
             record("health_no_key_leak", "GET /api/health", "security", not leaked, {"leaked": leaked})
         except Exception as error:  # noqa: BLE001
             record("health_contract", "GET /api/health", "happy", False, {}, str(error))
+
+        try:
+            capability_cases(client, appmod, record)
+        except Exception as error:  # noqa: BLE001
+            record("capabilities_contract", "GET /api/work/capabilities", "security",
+                   False, {}, str(error))
 
         # ── ③ GET /api/history ────────────────────────────
         try:
@@ -376,6 +462,8 @@ def main() -> int:
             ("work_knowledge_envelope", "/api/work/knowledge",
              {"space": "space-support", "subject": "登录问题受理口径"}),
             ("work_org_envelope", "/api/work/org", {"org": "org-demo"}),
+            ("work_identity_envelope", "/api/work/identity", {"org": "org-demo"}),
+            ("credentials_list_envelope", "/api/credentials", {}),
         ]
         for name, path, params in work_gets:
             try:
@@ -403,6 +491,37 @@ def main() -> int:
                     "reason": body.get("reason_code")})
         except Exception as error:  # noqa: BLE001
             record("work_op_envelope", "POST /api/work/op", "negative", False, {}, str(error))
+
+        # ── ⑤d-2 EH-12 凭据引用：保存只回引用，绝不回明文 ───────────────
+        try:
+            canary = "sk-CONTRACT-CANARY-" + "0" * 8
+            r = client.post("/api/credentials", json={
+                "provider": "openai", "purpose": "contract", "value": canary,
+                "allowed_actions": ["chat.complete"]})
+            body = r.json() if r.status_code == 200 else {}
+            data = body.get("data") or {}
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and bool(data.get("secret_id"))
+                  and canary not in r.text
+                  and "sealed" not in json.dumps(data))
+            record("credentials_save_returns_reference_only", "POST /api/credentials",
+                   "security", ok,
+                   {"status": r.status_code, "secret_id": data.get("secret_id", ""),
+                    "value_leaked": canary in r.text})
+            secret_id = data.get("secret_id", "")
+            if secret_id:
+                revoked = client.post("/api/credentials/revoke",
+                                      json={"secret_id": secret_id})
+                rbody = revoked.json() if revoked.status_code == 200 else {}
+                record("credentials_revoke_invalidates", "POST /api/credentials/revoke",
+                       "security",
+                       revoked.status_code == 200 and rbody.get("ok") is True
+                       and (rbody.get("data") or {}).get("revoked") is True
+                       and canary not in revoked.text,
+                       {"status": revoked.status_code, "revoked": (rbody.get("data") or {}).get("revoked")})
+        except Exception as error:  # noqa: BLE001
+            record("credentials_save_returns_reference_only", "POST /api/credentials",
+                   "security", False, {}, str(error))
 
         # ── ⑤e /api/skills/search* 搜索命名空间契约 ──────────
         try:
@@ -825,7 +944,7 @@ def main() -> int:
             dates = [str(it.get("date") or "") for it in items] if isinstance(items, list) else []
             ok = (days.status_code == 200 and days_body.get("ok") is True
                   and isinstance(items, list)
-                  and dates == sorted(dates, reverse=True)
+                  and dates == ["2026-01-02", "2026-01-01"]
                   and all("counts" in it for it in items))
             record("daily_days_contract", "GET /api/daily/days", "happy", ok,
                    {"status": days.status_code, "count": len(dates),

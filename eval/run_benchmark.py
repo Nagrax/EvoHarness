@@ -51,7 +51,7 @@ DATA_FILES = {
     "hle": ROOT / "data" / "HLE" / "all_500.json",
 }
 RUNS_DIR = ROOT / "eval" / "runs"
-SCRATCH_DIR = RUNS_DIR / "scratch"
+SCRATCH_DIR = Path(os.environ.get("EVOHARNESS_BENCHMARK_SCRATCH") or RUNS_DIR / "scratch")
 
 FINAL_ANSWER_RE = re.compile(r"[Ff]inal\s*[Aa]nswer\s*[:：]\s*(.+)")
 # gold 含近似/约等标记时才允许数值容差；否则要求精确相等。

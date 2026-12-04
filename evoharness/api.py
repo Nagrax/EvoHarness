@@ -18,7 +18,7 @@ import json
 from datetime import datetime
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 
 from evoharness.clock import utcnow
 from evoharness.governance import authorization, budget
@@ -199,6 +199,12 @@ API_SCHEMA = {
             "params": ["task_id", "event_id", "note", "actor"],
             "returns": ["dedup", "revision", "delivery"],
         },
+        "set_work_timer": {
+            "params": ["task_id", "note", "kind", "due_at", "rule", "actor"],
+            "returns": ["timer_id", "task_id", "status", "due_at"],
+        },
+        "cancel_work_timer": {"params": ["task_id", "timer_id", "actor"]},
+        "list_work_timers": {"params": ["task_id", "actor"]},
         "run_request_payload": {
             "params": ["task_id", "brief"],
             "returns": ["target_type", "target_id", "target_revision", "payload",
@@ -723,7 +729,16 @@ class WorkApi:
         try:
             with self._session() as session:
                 query = select(Task).where(Task.tenant == tenant, Task.org_id == org_id)
-                if not (principal and principal.get("tenant") and org_id):
+                member_scoped = bool(principal) and str(org_id or "") and not principal.get("admin")
+                if member_scoped:
+                    # EH-08: an organization member sees the work they own *and* the
+                    # work delegated to them. Membership alone is not a licence to
+                    # read everything in the tenant — before this, any member with a
+                    # tenant claim could list other people's tasks.
+                    subject = self._principal_subject(principal)
+                    query = query.where(or_(Task.owner == subject,
+                                            Task.assignee_id == subject))
+                elif not (principal and principal.get("tenant") and org_id):
                     query = query.where(Task.owner == owner)
                 rows = [self._view_row(session, t)
                         for t in session.scalars(query.order_by(Task.id))]
@@ -960,6 +975,10 @@ class WorkApi:
                         return denial
                 task = work_service.resolve_clarification(session, task_id, actor=actor,
                                                           answer_message_id=answer_message_id)
+                from evoharness.work import inbox
+                inbox.enqueue(session, tenant=task.tenant, task_id=task.id,
+                    source_key=f'clarification:{task.id}:{answer_message_id}', kind='new_reply',
+                    actor=actor, payload={'message_id': answer_message_id})
                 return self._ok({"id": task.id, "state": task.status,
                                  "display": self._display(session, task)},
                                 [answer_message_id])
@@ -994,6 +1013,11 @@ class WorkApi:
                 event = work_service.append_note(session, task, message_id=event_id,
                                                  note=str(note or ""), actor=actor)
                 dedup = event.event_type == "note_ignored_duplicate"
+                if not dedup:
+                    from evoharness.work import inbox
+                    inbox.enqueue(session, tenant=task.tenant, task_id=task.id,
+                        source_key=f'supplement:{task.id}:{event_id}', kind='new_reply',
+                        actor=actor, payload={'message_id': event_id, 'note': str(note or '')[:2000]})
                 active_run = session.scalar(select(ExecutionRun).where(
                     ExecutionRun.task_id == task_id,
                     ExecutionRun.state.in_(["queued", "claimed", "running",
@@ -1037,11 +1061,103 @@ class WorkApi:
                 grantee_id=str(auth.get("grantee_id", "")),
                 org_id=str(auth.get("org_id", "")),
             )
+            from evoharness.work import scheduling
+            scheduling.validate_event_assignment(session, context)
             if matched is not None:
                 matched["decision_id"] = decision.decision_id
             return True
 
         return validate
+
+    def event_run_context(self, session, task, executor):
+        """Trusted automatic-run context, using the same approved payload as start_run."""
+        from evoharness.organization.models import Membership
+        member = session.get(Membership, executor['membership_id'])
+        if member is None or member.org_id != task.org_id:
+            raise AuthorizationError('event_assignment_inactive')
+        payload = {'task_id': str(task.id), 'revision': task.revision,
+                   'goal': task.goal, 'acceptance': self._parse_acceptance(task.acceptance_json)}
+        validate = self._authorize_adapter()
+        last_error = None
+        # Existing approvals may bind the principal, assignment or membership.
+        # Each candidate still passes the real target/version/payload/action gate.
+        for actor in dict.fromkeys([member.principal_id, executor['assignment_id'], member.membership_id]):
+            context = {'task_id': str(task.id), 'revision': task.revision, 'mode': 'live',
+                       'tenant': task.tenant, 'trigger': 'event', 'brief': payload,
+                       'timer_owner': task.owner, 'execution_assignment': dict(executor),
+                       'authorization': {'target_type': 'work_item', 'target_id': str(task.id),
+                           'target_revision': task.revision, 'payload_hash': sha256_json(payload),
+                           'grantee_id': actor, 'org_id': task.org_id}}
+            try:
+                validate(session, context, 'work.execute')
+                return context, validate
+            except ValueError as exc:
+                last_error = exc
+        raise last_error or AuthorizationError('no_active_decision')
+
+    def set_work_timer(self, task_id, *, note, kind='followup', due_at=None, rule=None,
+                       actor='', principal=None):
+        from evoharness.work import timers
+        try:
+            task_id = int(task_id)
+            with self._session() as session:
+                task = session.get(Task, task_id)
+                if task is None:
+                    return self._fail('task_not_found')
+                if principal is not None:
+                    bound = self._bind_principal_actor(principal, actor)
+                    if isinstance(bound, dict):
+                        return bound
+                    actor = bound
+                    denial = self._principal_task_denial(session, principal, task, write=True)
+                    if denial is not None:
+                        return denial
+                if not actor or actor not in {task.owner, task.assignee_id}:
+                    return self._fail('timer_owner_mismatch')
+                row = timers.set_timer(session, task_id=task.id, owner=actor, note=note,
+                                       kind=kind, due_at=due_at, rule=rule)
+                return self._ok({'timer_id': row.id, 'task_id': task.id,
+                                 'status': row.status, 'due_at': row.due_at.isoformat()})
+        except (ValueError, TypeError) as exc:
+            return self._convert(exc)
+
+    def cancel_work_timer(self, task_id, *, timer_id, actor='', principal=None):
+        return self._work_timer_action(task_id, actor=actor, principal=principal,
+                                       timer_id=timer_id)
+
+    def list_work_timers(self, task_id, *, actor='', principal=None):
+        return self._work_timer_action(task_id, actor=actor, principal=principal)
+
+    def _work_timer_action(self, task_id, *, actor='', principal=None, timer_id=None):
+        from evoharness.models import WorkTimer
+        from evoharness.work import timers
+        try:
+            with self._session() as session:
+                task = session.get(Task, int(task_id))
+                if task is None:
+                    return self._fail('task_not_found')
+                if principal is not None:
+                    bound = self._bind_principal_actor(principal, actor)
+                    if isinstance(bound, dict):
+                        return bound
+                    actor = bound
+                    denial = self._principal_task_denial(session, principal, task,
+                                                         write=timer_id is not None)
+                    if denial is not None:
+                        return denial
+                if not actor or actor not in {task.owner, task.assignee_id}:
+                    return self._fail('timer_owner_mismatch')
+                if timer_id is not None:
+                    changed = timers.cancel_timer(session, timer_id, owner=actor, task_id=task.id)
+                    return self._ok({'timer_id': str(timer_id), 'cancelled': changed})
+                rows = list(session.scalars(select(WorkTimer).where(
+                    WorkTimer.task_id == task.id, WorkTimer.tenant == task.tenant,
+                    WorkTimer.owner == actor).order_by(WorkTimer.due_at)))
+                return self._ok({'timers': [{'timer_id': row.id, 'kind': row.kind,
+                    'note': row.note, 'status': row.status, 'due_at': row.due_at.isoformat()}
+                    for row in rows]})
+        except (ValueError, TypeError) as exc:
+            return self._convert(exc)
 
     def run_request_payload(self, task_id, brief=None, principal=None) -> dict:
         """批准前的稳定载荷：payload_hash 绑定 brief，正文变化旧批准即失效。"""
@@ -1116,7 +1232,8 @@ class WorkApi:
                                                    task.revision, payload_hash, mode)
                 matched: dict = {}
                 context = {"task_id": str(task_id), "revision": task.revision,
-                           "mode": mode, "brief": payload,
+                           "mode": mode, "brief": payload, "trigger": "human",
+                           "timer_owner": task.owner,
                            "authorization": {"target_type": "work_item",
                                              "target_id": str(task_id),
                                              "target_revision": task.revision,
@@ -1576,6 +1693,168 @@ class WorkApi:
                 refs = sorted({src for claim in result["claims"] for src in claim["source_refs"]})
                 return self._ok(data, refs)
         except (ValueError, KnowledgeError) as exc:
+            return self._convert(exc)
+
+    # ── 数字员工身份投影（EH-11） ──
+
+    def _employee_facts(self, session, principal, org_id: str, subject: str = "") -> dict:
+        """Resolve the caller's real employee/position/assignment facts.
+
+        This is the projection the UI needs to stop guessing identity from a
+        conversation title: a subject maps to a Membership, which maps to at
+        most one EmployeeProfile, which owns Assignments to Positions.
+        Nothing here is invented — absent rows stay absent.
+        """
+        from evoharness.organization.models import (
+            Assignment, EmployeeProfile, Membership, Organization, Position,
+        )
+        from evoharness.organization.service import _actions, _live, _time
+
+        now = _time(None)
+        # Trusted principal wins; local mode (principal=None) has no principal
+        # semantics, so the explicit subject is the only identity available.
+        subject = self._principal_subject(principal) or str(subject or "").strip()
+        out = {
+            "org_id": org_id, "subject": subject,
+            "org_title": "", "org_enabled": None,
+            "membership_id": "", "membership_status": "",
+            "employee_id": "", "display_name": "", "employee_status": "",
+            "positions": [], "unknown": [],
+        }
+        if not subject or not org_id:
+            out["unknown"] = ["membership"] if subject else ["principal"]
+            return out
+        org = session.get(Organization, org_id)
+        if org is None:
+            out["unknown"].append("organization")
+            return out
+        out["org_title"] = org.title
+        out["org_enabled"] = bool(org.enabled)
+        # A subject may hold several memberships for different tenants/apps; the
+        # projection reports the live ones rather than picking one arbitrarily.
+        members = [m for m in session.scalars(select(Membership).where(
+            Membership.org_id == org_id, Membership.principal_id == subject))]
+        live = [m for m in members if _live(m, now)]
+        if not members:
+            out["unknown"].append("membership")
+            return out
+        if not live:
+            out["membership_status"] = "inactive"
+            out["unknown"].append("membership")
+            return out
+        member = live[0]
+        out["membership_id"] = member.membership_id
+        out["membership_status"] = member.status
+        employee = session.scalar(select(EmployeeProfile).where(
+            EmployeeProfile.membership_id == member.membership_id))
+        employee_active = False
+        if employee is None:
+            out["unknown"].append("employee")
+        else:
+            out["employee_id"] = employee.employee_id
+            out["display_name"] = employee.display_name
+            out["employee_status"] = employee.status
+            employee_active = employee.status == "active"
+        assignments = [a for a in session.scalars(select(Assignment).where(
+            Assignment.org_id == org_id,
+            Assignment.membership_id == member.membership_id))]
+        # Same rule as organization.service.resolve_context: a paused or retired
+        # employee holds no live position context, so nothing is projected.
+        live_assignments = [a for a in assignments if _live(a, now)] if employee_active else []
+        for assignment in live_assignments:
+            position = session.get(Position, assignment.position_id)
+            if position is None or position.status != "active":
+                continue
+            out["positions"].append({
+                "assignment_id": assignment.assignment_id,
+                "position_id": position.position_id,
+                "title": position.title,
+                "mission": position.mission,
+                "status": position.status,
+                "space_ids": json.loads(assignment.space_ids_json or "[]"),
+                "actions": sorted(_actions(member.grants_json)
+                                  & _actions(position.action_ceiling_json)
+                                  & _actions(assignment.actions_json)),
+            })
+        if not live_assignments:
+            out["unknown"].append("assignment")
+        return out
+
+    def _employee_work(self, session, *, org_id: str, employee_id: str,
+                       position_ids: set[str]) -> dict:
+        """Real Task/Run/Artifact facts attached to this employee's positions."""
+        from evoharness.work.models import Artifact, ExecutionRun
+
+        tasks = [t for t in session.scalars(select(Task).where(Task.org_id == org_id))
+                 if (t.assigned_position or "") in position_ids]
+        buckets: dict[str, int] = {}
+        runs_by_state: dict[str, int] = {}
+        artifact_count = 0
+        items = []
+        for task in tasks:
+            view = self._view_row(session, task)
+            buckets[view["display"]["bucket"]] = buckets.get(view["display"]["bucket"], 0) + 1
+            # Order explicitly by creation: "current run" must mean the newest run,
+            # not whichever row the database happened to return last.
+            runs = list(session.scalars(select(ExecutionRun).where(
+                ExecutionRun.task_id == task.id).order_by(
+                ExecutionRun.created_at.asc(), ExecutionRun.id.asc())))
+            task_artifacts = 0
+            for run in runs:
+                runs_by_state[run.state] = runs_by_state.get(run.state, 0) + 1
+                run_artifacts = session.scalar(
+                    select(func.count(Artifact.id)).where(Artifact.run_id == run.id)) or 0
+                task_artifacts += run_artifacts
+                artifact_count += run_artifacts
+            items.append({
+                "task_id": task.id, "title": task.title,
+                "status": view["display"]["bucket"],
+                "reason_code": view["display"]["reason_code"],
+                "waiting_reason": task.waiting_reason or "",
+                "position_id": task.assigned_position or "",
+                "run_state": runs[-1].state if runs else "",
+                "artifact_count": sum(
+                    1 for run in runs for _ in session.scalars(select(Artifact.id).where(
+                        Artifact.run_id == run.id))),
+            })
+        return {"tasks": {"by_bucket": buckets, "total": len(tasks)},
+                "runs": {"by_state": runs_by_state},
+                "artifacts": {"total": int(artifact_count)},
+                "items": items}
+
+    def agent_identity(self, *, org_id="", subject="", principal=None) -> dict:
+        """EH-11: stable employee identity + real work facts for the right panel.
+
+        The conversation title is a conversation title; it is not the employee's
+        name.  This projection answers "who is this digital employee, in which
+        organization/position, and what real work is attached" from stored rows.
+        """
+        try:
+            with self._session() as session:
+                if principal is not None:
+                    denial = self._principal_org_denial(principal, org_id) \
+                        if str(org_id or "").strip() else None
+                    if denial is not None:
+                        return denial
+                    claimed = str(subject or "").strip()
+                    actual = self._principal_subject(principal)
+                    if claimed and claimed != actual:
+                        return self._fail("principal_actor_mismatch",
+                                          {"claimed": claimed, "subject": actual})
+                facts = self._employee_facts(session, principal, str(org_id or "").strip(),
+                                             subject=str(subject or ""))
+                if facts["positions"]:
+                    work = self._employee_work(
+                        session, org_id=facts["org_id"],
+                        employee_id=facts["employee_id"],
+                        position_ids={p["position_id"] for p in facts["positions"]})
+                else:
+                    work = {"tasks": {"by_bucket": {}, "total": 0},
+                            "runs": {"by_state": {}},
+                            "artifacts": {"total": 0}, "items": []}
+                data = {**facts, **work}
+                return self._ok(data)
+        except (ValueError, AuthorizationError) as exc:
             return self._convert(exc)
 
     # ── 证据 / 成本 / 健康 ──

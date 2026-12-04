@@ -302,7 +302,10 @@ def execute_run(session: Session, run_id: str, *, adapter: ExecutionAdapter,
     try:
         # R06：准备工作区移入异常处理范围——workspace 异常转 Run 失败，不裸抛。
         workdir, frozen = prepare_workspace(run, task, source_tree=source_tree)
-        allowed = CODING_TOOLS if task.workflow_kind != "qa" else READ_ONLY_TOOLS
+        from agents.run_policy import normalize_trigger, run_policy
+        trigger = normalize_trigger(json.loads(run.context_json).get("trigger"))
+        allowed = (CODING_TOOLS if trigger == "human" and task.workflow_kind != "qa"
+                   else READ_ONLY_TOOLS)
         if task.tenant == "workspace":
             allowed = frozenset({"skill", "read_knowledge"})
         write_roots = [str(workdir)] if allowed & {"write_file", "edit_file", "run_shell"} else []
@@ -329,7 +332,8 @@ def execute_run(session: Session, run_id: str, *, adapter: ExecutionAdapter,
         if phase_hook is not None:
             phase_hook("adapter_enter")
         try:
-            result = adapter.execute(workdir, context, frozenset(allowed), _guard)
+            with run_policy(trigger):
+                result = adapter.execute(workdir, context, frozenset(allowed), _guard)
         finally:
             if heartbeat_ is not None:
                 heartbeat_.stop()   # join 后主线程才触碰会话，天然串行
@@ -390,6 +394,10 @@ def execute_run(session: Session, run_id: str, *, adapter: ExecutionAdapter,
         checkpoint["knowledge"] = result.checkpoint["knowledge"]
     if "skills" in result.checkpoint:
         checkpoint["skills"] = result.checkpoint["skills"]
+    if "timers" in result.checkpoint:
+        checkpoint["timers"] = result.checkpoint["timers"]
+    if "unattended" in result.checkpoint:
+        checkpoint["unattended"] = result.checkpoint["unattended"]
     _fresh_task(session, run.task_id)   # 终态转换前重读：执行期取消不被旧事实骗过
     execution.transition(session, run_id, worker=worker, generation=run.generation,
                          state="waiting_acceptance", validate_context=validate_context,

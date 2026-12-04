@@ -30,7 +30,7 @@ import evoharness.channels.documents  # noqa: F401
 import evoharness.channels.meeting_notes  # noqa: F401
 import evoharness.work.user_docs  # noqa: F401  # 资料库：人写文档表
 
-SCHEMA_VERSION = 17
+SCHEMA_VERSION = 18
 logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
@@ -101,6 +101,21 @@ def _unique_single_column(conn, table: str, column: str) -> bool:
         if cols == [column]:
             return True
     return False
+
+
+def _add_document_orphan_index(conn) -> None:
+    """Index the "no trustworthy owner" lookup behind eval/document_ownership.py.
+
+    Purely additive: an index does not change row semantics, and existing
+    databases simply gain it. Failures are not fatal (an old SQLite or a locked
+    schema must not block startup): the scan falls back to a table scan.
+    """
+    try:
+        conn.execute(text(
+            "CREATE INDEX IF NOT EXISTS ix_user_documents_ownership "
+            "ON user_documents (org_id, created_by)"))
+    except Exception as exc:  # noqa: BLE001 — 索引是优化，不是正确性前提
+        logger.warning("user_documents ownership index skipped: %s", exc)
 
 
 def _rebuild_twin_identities(conn) -> str:
@@ -215,6 +230,14 @@ def migrate(engine: Engine, *, backup_dir: str | Path | None = None, context: Mi
         if conn.dialect.name == "sqlite":
             conn.exec_driver_sql("BEGIN IMMEDIATE")
         Base.metadata.create_all(bind=conn)
+        # EH-07 旧文档归属迁移的支撑：迁移本身**不删行、不清库、不重键**，
+        # 也不回填归属——归属由管理员按 eval/document_ownership.py claim 逐条认领
+        # （回填需要业务判断，猜测 org/owner 等于伪造归属）。这里只补一条按
+        # 「无主行」查询的索引，让 scan 在存量库上不必全表扫描。
+        # 刻意**不**涨 SCHEMA_VERSION：没有语义变化、没有数据形状变化，
+        # 而涨版本会让「已当前版本」的库整段跳过，反而拿不到这条索引。
+        if _table_exists(conn, "user_documents"):
+            _add_document_orphan_index(conn)
         version_row = None
         if _table_exists(conn, "system_state"):
             version_row = conn.execute(
@@ -226,6 +249,30 @@ def migrate(engine: Engine, *, backup_dir: str | Path | None = None, context: Mi
             report["changes"].append("already-current")
             report["ok"] = True
             return report
+
+        # v18: persistent task inbox and delivery merge references. Legacy events
+        # with processed_at already set remain done; no old payload is invented.
+        if _table_exists(conn, 'inbox_events'):
+            for column, ddl in {
+                'source_key': "TEXT NOT NULL DEFAULT ''",
+                'task_id': 'INTEGER NOT NULL DEFAULT 0',
+                'payload_json': "TEXT NOT NULL DEFAULT '{}'",
+                'status': "VARCHAR(24) NOT NULL DEFAULT 'pending'",
+                'attempts': 'INTEGER NOT NULL DEFAULT 0',
+                'claim_token': "VARCHAR(64) NOT NULL DEFAULT ''",
+                'lease_until': 'DATETIME',
+                'next_at': 'DATETIME',
+                'done_at': 'DATETIME',
+                'last_error': "TEXT NOT NULL DEFAULT ''",
+            }.items():
+                _add(conn, 'inbox_events', column, ddl)
+            conn.execute(text("UPDATE inbox_events SET next_at=received_at WHERE next_at IS NULL"))
+            conn.execute(text("UPDATE inbox_events SET status='done', done_at=processed_at WHERE processed_at IS NOT NULL AND done_at IS NULL"))
+            # Legacy rows have no reconstructible task payload. Do not invent work.
+            conn.execute(text("UPDATE inbox_events SET status='failed', last_error='legacy_event_payload_unavailable' WHERE task_id=0 AND status='pending'"))
+        if _table_exists(conn, 'outbox'):
+            _add(conn, 'outbox', 'merged_into', 'INTEGER')
+            _add(conn, 'outbox', 'merged_ids_json', "TEXT NOT NULL DEFAULT '[]'")
 
         # Extend the original Task; never create a second WorkItem status store.
         if _table_exists(conn, "tasks"):

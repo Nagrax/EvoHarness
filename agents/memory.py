@@ -299,6 +299,8 @@ def save_memory(name: str, description: str, type: str, content: str,
     未携带归因的个人记忆不写任何 org-* 键——个人私聊/凭据不会被沉淀成
     全组织资产（个人来源与组织来源分别继承，接 DE-38 语义）。
     """
+    from agents.run_policy import require_memory_write
+    require_memory_write()
     d = get_memory_dir()
     # Sanitize type: a value with path separators (e.g. "../") would escape the memory dir.
     safe_type = type if type in VALID_TYPES else "project"
@@ -319,6 +321,8 @@ def save_memory(name: str, description: str, type: str, content: str,
 
 def delete_memory(filename: str) -> bool:
     """按文件名删除 memory，删除成功后刷新索引。"""
+    from agents.run_policy import require_memory_write
+    require_memory_write()
     filepath = get_memory_dir() / filename
     if not filepath.exists():
         return False
@@ -331,6 +335,8 @@ def delete_memory(filename: str) -> bool:
 
 def _update_memory_index() -> None:
     """根据当前 memory 文件重新生成 MEMORY.md。"""
+    from agents.run_policy import require_memory_write
+    require_memory_write()
     memories = list_memories()
     lines = ["# Memory Index", ""]
     for m in memories:

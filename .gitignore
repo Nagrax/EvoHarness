@@ -281,8 +281,17 @@ _scratch/
 *.pem
 *.p12
 *.pfx
-credentials*
+# 只挡凭据“文件”，不挡源码目录：早先的 `credentials*` 前缀命中把整个
+# `evoharness/credentials/`（EH-12 的 SecretRef 存储模块，server/app.py 有 6 处
+# import）一并忽略，导致干净检出后 `import server.app` 直接 ModuleNotFoundError。
+credentials.json
+credentials.yaml
+credentials.yml
+*.credentials
 *credential*.json
+# 例外：凭据模块是源码，必须入库；运行时密钥文件在 ~/.evoharness/vault/（仓库外）。
+!evoharness/credentials/
+!evoharness/credentials/**/*.py
 
 # 抓取的页面快照里可能内嵌第三方 key（实测 rule601.html 含 bitly apiKey）
 rule601.html

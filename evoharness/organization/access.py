@@ -282,7 +282,8 @@ def ensure_delivery_skill(employee, space_id):
         return
     scope = json.dumps({"tenant": NAMESPACE, "space": space_id, "owner": employee,
                         "producer": "workspace-starter", "source_revision": 1})
-    staged = directory / f".delivery-{uuid4().hex}.tmp"
+    # Keep staging short enough for a valid SKILL.md near Windows MAX_PATH.
+    staged = directory / f".d-{uuid4().hex[:12]}"
     stream = staged.open("x", encoding="utf-8")
     try:
         with stream:

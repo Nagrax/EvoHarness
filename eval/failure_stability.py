@@ -13,7 +13,7 @@
   confidence  : repeats >= 3 才是 high——实测 2 遍判出的 stable 约 25% 在后续批次不复现
 
 用法：python eval/failure_stability.py [--limit 5] [--repeats 3] [--out PATH]
-退出码：0 完成；2 无数据。
+退出码：0 完成；1 存在基础设施故障；2 无数据或参数无效。
 """
 from __future__ import annotations
 
@@ -27,9 +27,12 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
+from eval.worker_process import WorkerCleanupError, run_worker_process, valid_worker_record
 MODEL = os.environ.get("EVOHARNESS_EVAL_MODEL", "raccoon/sn-deepseek-v4-1-flash-1017")
 PRED = REPO / "eval" / "runs" / "gaia-w18subset" / "predictions.jsonl"
 PRED_FULL = REPO / "eval" / "runs" / "gaia" / "predictions.jsonl"
+GAIA_TASKS = REPO / "data" / "GAIA" / "all.json"
+GAIA_FILES = REPO / "data" / "GAIA" / "files"
 
 # 判定阈值（2026-10-28 升级，依据实测）：
 # 旧版用"复现率 == 1.0 / == 0.0"的二分类，2 遍重复时把 2/2 判 stable；
@@ -58,6 +61,12 @@ def load_candidates(limit: int, source: str = "full") -> list[dict]:
 
     path = PRED_FULL if source == "full" else PRED
     rows = [json.loads(l) for l in path.read_text(encoding="utf-8").splitlines()]
+    # Prediction records omit attachment metadata; they cannot reconstruct a
+    # benchmark input. Resolve the original task rather than guessing an image.
+    canonical = json.loads(GAIA_TASKS.read_text(encoding="utf-8"))
+    if not isinstance(canonical, list):
+        raise ValueError("gaia_task_metadata_invalid")
+    originals = {str(item.get("task_id")): item for item in canonical}
     picked = []
     for row in rows:
         row["dataset"] = "gaia"
@@ -75,10 +84,16 @@ def load_candidates(limit: int, source: str = "full") -> list[dict]:
     picked.sort(key=lambda pair: 0 if pair[0] == "no-final-marker" else 1)
     out = []
     for kind, row in picked[:limit]:
-        item = dict(row)
-        item["Question"] = row.get("question") or ""
-        item["Final answer"] = row.get("gold") or ""
-        item["Level"] = row.get("level") or ""
+        original = originals.get(str(row.get("task_id")))
+        if original is None:
+            raise ValueError("gaia_task_metadata_missing:" + str(row.get("task_id")))
+        attachment = str(original.get("file_name") or "").strip()
+        if attachment and not (GAIA_FILES / attachment).is_file():
+            raise ValueError("gaia_attachment_missing:" + str(row.get("task_id")))
+        item = {**row, **original}
+        item["Question"] = original.get("Question") or row.get("question") or ""
+        item["Final answer"] = original.get("Final answer") or row.get("gold") or ""
+        item["Level"] = original.get("Level") or row.get("level") or ""
         item["_failureKind"] = kind
         out.append(item)
     return out
@@ -89,30 +104,49 @@ def run_once(item: dict, workdir: Path, tag: str) -> dict:
     cwd = workdir / tag / "cwd"
     home.mkdir(parents=True, exist_ok=True)
     cwd.mkdir(parents=True, exist_ok=True)
+    scratch = cwd / "scratch"
+    scratch.mkdir()
     item_path = workdir / f"item-{tag}.json"
     out_path = workdir / f"out-{tag}.json"
     item_path.write_text(json.dumps(item, ensure_ascii=False), encoding="utf-8")
     env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "PYTHONUTF8": "1",
            "MODEL": MODEL, "EVOHARNESS_MODEL": MODEL,
+           "EVOHARNESS_BENCHMARK_SCRATCH": str(scratch.resolve()),
            "PYTHONPATH": str(REPO) + os.pathsep + os.environ.get("PYTHONPATH", "")}
-    proc = subprocess.run(
-        [sys.executable, "-m", "eval.evolution_experiment", "worker",
-         "--item-json", str(item_path), "--dataset", "gaia",
-         "--max-turns", "18", "--timeout", "420", "--out", str(out_path)],
-        cwd=str(cwd), env=env, capture_output=True, timeout=900, check=False)
-    record = {}
+    try:
+        proc = run_worker_process(
+            [sys.executable, "-m", "eval.evolution_experiment", "worker",
+             "--item-json", str(item_path), "--dataset", "gaia",
+             "--max-turns", "18", "--timeout", "420", "--out", str(out_path)],
+            cwd=str(cwd), env=env, out_path=out_path,
+            task_id=item.get("task_id") or item.get("id"), timeout=900)
+    except subprocess.TimeoutExpired:
+        return {"exitCode": 124, "hasFinalMarker": False, "tokens": 0,
+                "error": "worker_process_timeout", "infra": True, "stderrTail": ""}
+    except (OSError, WorkerCleanupError) as exc:
+        return {"exitCode": 125, "hasFinalMarker": False, "tokens": 0,
+                "error": "worker_cleanup_failed" if isinstance(exc, WorkerCleanupError) else "worker_launch_failed",
+                "infra": True, "stderrTail": ""}
+    record = None
     if out_path.is_file():
         try:
             record = json.loads(out_path.read_text(encoding="utf-8"))
-        except ValueError:
-            record = {}
+        except (ValueError, OSError):
+            pass
+    valid = valid_worker_record(record, item.get("task_id") or item.get("id"))
+    if not valid:
+        record = {"error": "invalid_worker_output"}
     tokens = record.get("tokens") or {}
     token_count = (tokens.get("input", 0) or 0) + (tokens.get("output", 0) or 0)
     error = str(record.get("error") or "")[:160]
     # provider/配额类错误不是“模型没给出最终标记”的能力失败，不能计入 stable。
-    infra = bool(proc.returncode != 0 or (error and token_count == 0))
+    committed_cleanup = bool(getattr(proc, "committed_cleanup", False))
+    infra = bool(not valid or (proc.returncode != 0 and not committed_cleanup)
+                 or record.get("timed_out") or error)
     return {
         "exitCode": proc.returncode,
+        "committedCleanup": committed_cleanup,
+        "cleanupVerified": getattr(proc, "cleanup_verified", None),
         "hasFinalMarker": bool(record.get("has_final_marker")),
         "tokens": token_count,
         "error": error,
@@ -134,6 +168,8 @@ def main() -> int:
     parser.add_argument("--task-id", default="",
                         help="只重跑指定 task_id（用于 provider 故障后的定点刷新）")
     args = parser.parse_args()
+    if args.limit <= 0 or args.repeats <= 0:
+        parser.error("--limit and --repeats must be positive")
 
     if args.probe:
         rows = []
@@ -184,12 +220,18 @@ def main() -> int:
                 "tokens": sum(r["tokens"] for r in valid),
                 "errors": [r["error"] for r in runs if r["error"]],
                 "infraFailures": infra_failures,
+                "runOutcomes": [{key: run.get(key) for key in
+                                 ("exitCode", "committedCleanup", "cleanupVerified",
+                                  "hasFinalMarker", "tokens", "error", "infra")}
+                                for run in runs],
             })
 
     counts = {"stable": 0, "flaky": 0, "disappeared": 0, "infraBlocked": 0}
     for task in per_task:
-        counts[task["status"]] = counts.get(task["status"], 0) + 1
-    rates = sorted(t["failRate"] for t in per_task)
+        status = "infraBlocked" if task["status"] == "infra_blocked" else task["status"]
+        counts[status] = counts.get(status, 0) + 1
+    infrastructure_failures = sum(t["infraFailures"] for t in per_task)
+    rates = sorted(t["failRate"] for t in per_task if t["repeats"])
     report = {
         "kind": "failure-stability",
         "model": MODEL,
@@ -202,9 +244,10 @@ def main() -> int:
             "median": rates[len(rates) // 2] if rates else None,
             "max": rates[-1] if rates else None,
         },
-        "ok": counts.get("infraBlocked", 0) == 0,
+        "ok": infrastructure_failures == 0,
         "infraBlocked": counts.get("infraBlocked", 0),
-        "confidence": ("high" if args.repeats >= MIN_REPEATS_FOR_CONFIDENCE else "low"),
+        "confidence": ("high" if all(t["repeats"] >= MIN_REPEATS_FOR_CONFIDENCE
+                                      for t in per_task) and not infrastructure_failures else "low"),
         "thresholds": {"stableMinFailRate": STABLE_MIN_FAIL_RATE,
                        "minRepeatsForConfidence": MIN_REPEATS_FOR_CONFIDENCE},
         "tokens": sum(t["tokens"] for t in per_task),
@@ -229,7 +272,7 @@ def main() -> int:
                   f"noMarker={task['noMarkerCount']}/{task['repeats']} "
                   f"tokens={task['tokens']} infra={task['infraFailures']}")
         print(f"-> {out}")
-    return 0
+    return 0 if report["ok"] else 1
 
 
 if __name__ == "__main__":

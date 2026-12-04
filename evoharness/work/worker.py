@@ -40,6 +40,7 @@ N02 事务重构（审核 P1）：``process_run`` 不再把认领、费用和外
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 import threading
 import uuid
@@ -79,6 +80,7 @@ class WorkerConfig:
     single_active_key: str = DEFAULT_SINGLE_ACTIVE_KEY
     single_active_lease_seconds: int = 90
     run_category: str = DEFAULT_RUN_CATEGORY
+    event_output_root: str = "out"
     output_root_note: str = ""   # 观测口径：Run 的 output_root 由 start_run 固化
 
 
@@ -86,7 +88,8 @@ class WorkWorker:
     """常驻 Worker：认领 → 预算预留 → 受限执行 → 产物/回执 → 结算/失败回写。"""
 
     def __init__(self, session_factory, adapter, validate_context, *,
-                 config: WorkerConfig | None = None, phase_hook=None):
+                 config: WorkerConfig | None = None, phase_hook=None, event_context_factory=None,
+                 notification_dispatch=None):
         if session_factory is None:
             raise ValueError("session_factory_required")
         if adapter is None:
@@ -95,7 +98,9 @@ class WorkWorker:
             raise ValueError("authorization_adapter_required")
         self._session_factory = session_factory
         self.adapter = adapter
+        self.notification_dispatch = notification_dispatch
         self.validate_context = validate_context
+        self.event_context_factory = event_context_factory
         self.config = config or WorkerConfig()
         self.worker_id = self.config.worker_id or f"worker-{uuid.uuid4().hex[:8]}"
         self._single_holder: dict | None = None
@@ -268,16 +273,183 @@ class WorkWorker:
                            "used_tokens": 0,
                            "call_usage_tokens": call_used}}
 
+    def process_events(self) -> dict:
+        """Persist claims before evaluation; roll back one failed batch only.
+
+        The worker single-active lease serializes timer firing and inbox consumers.
+        No provider/transport runs in this phase or in these short transactions.
+        """
+        from evoharness.clock import utcnow
+        from evoharness.models import InboxEvent
+        from evoharness.work import inbox, timers, wakeups, scheduling, service
+        now = utcnow()
+        report = {'fired': [], 'processed': [], 'failed': [], 'skipped': []}
+        with self._begin() as session:
+            inbox.recover(session, now=now)
+            report['fired'] = timers.fire_due(session, now=now)
+            from evoharness.work.event_sources import scan_deadlines
+            report['deadlines'] = scan_deadlines(session, now=now)
+            rows = inbox.take(session, now=now)
+            groups = {}
+            for row in rows:
+                groups.setdefault(row.task_id, []).append((row.id, row.claim_token))
+        for task_id, claims in groups.items():
+            try:
+                with self._begin() as session:
+                    rows = [session.get(InboxEvent, ident) for ident, _ in claims]
+                    if any(row is None or row.status != 'running' or row.claim_token != token
+                           for row, (_, token) in zip(rows, claims)):
+                        raise inbox.InboxError('inbox_claim_lost')
+                    task = session.get(Task, task_id)
+                    valid = []
+                    for row in rows:
+                        body = json.loads(row.payload_json)
+                        if row.event_type == 'delivery_unknown':
+                            # Reconciliation is an observation, never permission
+                            # to resend an uncertain remote side effect.
+                            report.setdefault('reconciliation_required', []).append(body.get('payload', {}))
+                            inbox.complete(session, row, now=now)
+                            continue
+                        reason = ''
+                        if task is None or task.tenant != row.tenant:
+                            reason = 'inbox_task_scope_mismatch'
+                        elif body.get('revision') != task.revision:
+                            reason = 'inbox_task_revision_changed'
+                        elif task.status in {'done', 'cancelled'}:
+                            reason = 'inbox_task_inactive'
+                        if not reason:
+                            from evoharness.work.event_sources import validate_message_event
+                            reason = validate_message_event(session, task, row.source_key, body.get('payload', {}))
+                        if reason:
+                            inbox.complete(session, row, now=now)
+                            row.last_error = reason
+                            report['skipped'].append({'id': row.id, 'reason': reason})
+                        elif task.status == 'paused':
+                            inbox.defer(session, row, reason='inbox_task_paused', now=now)
+                            report['skipped'].append({'id': row.id, 'reason': 'inbox_task_paused'})
+                        else:
+                            valid.append((row, body))
+                    if not valid:
+                        continue
+                    if self.event_context_factory is None:
+                        raise ValueError('event_context_factory_required')
+                    if task.workflow_kind != 'delegated_delivery':
+                        for row, _ in valid:
+                            inbox.complete(session, row, now=now)
+                        report['skipped'].append({'task_id': task.id, 'reason': 'not_delegated_work'})
+                        continue
+                    if task.status in {'open', 'ready', 'waiting_authorization', 'waiting_budget'}:
+                        assignments = scheduling.qualified_assignments(session, task)
+                        try:
+                            if not assignments:
+                                raise ValueError('no_qualified_position')
+                            self.event_context_factory(session, task, assignments[0])
+                            service.transition_to(session, task.id, to_state='queued',
+                                actor='wakeup-engine', reason='authorized_inbox_event')
+                        except ValueError as exc:
+                            for row, _ in valid:
+                                inbox.defer(session, row, reason=str(exc), now=now)
+                            report['skipped'].append({'task_id': task.id, 'reason': str(exc)})
+                            continue
+                    events = [wakeups.WakeEvent(
+                        kind='new_reply' if row.event_type == 'timer' else row.event_type,
+                        task_key=task.task_key, tenant=task.tenant,
+                        message_id=str(body.get('payload', {}).get('message_id') or ''),
+                        actor=str(body.get('actor') or ''), observed_at=row.received_at)
+                        for row, body in valid]
+                    # Notifications use a real bound chat destination, never Task.id.
+                    def enqueue_notice(session, *, intent, tenant, payload, target_id, chat_id=''):
+                        if not chat_id:
+                            report['skipped'].append({'task_id': task.id,
+                                'reason': 'notification_target_unavailable'})
+                            return None, False
+                        from evoharness.models import Outbox
+                        from evoharness.outbox import enqueue
+                        from evoharness.work.notifications import binding
+                        old = session.scalar(select(Outbox).where(Outbox.intent_key == intent))
+                        if old is not None:
+                            return old, False
+                        return enqueue(session, intent=intent, tenant=tenant, kind='notice',
+                            target_type='chat', target_id=chat_id, chat_id=chat_id,
+                            payload={**payload, 'auto': True, 'trigger': trigger,
+                                     'work_notice': binding(session, task, payload.get('owner', ''))}), True
+                    trigger = 'timer' if any(body.get('trigger') == 'timer' for _, body in valid) else 'event'
+                    wake = wakeups.evaluate(session, events=events, now=now,
+                        validate_context=self.validate_context, enqueue=enqueue_notice,
+                        recipient_ok=lambda _: bool(scheduling.qualified_assignments(session, task)),
+                        start_runs=False)
+                    if task.status == 'waiting_dependency' and any(
+                            event.kind == 'dependency_resolved' for event in events):
+                        service.transition_to(session, task.id, to_state='queued',
+                            actor='wakeup-engine', reason='dependency_resolved:inbox')
+                    trigger = 'timer' if any(body.get('trigger') == 'timer' for _, body in valid) else 'event'
+                    source = hashlib.sha256('|'.join(sorted(row.event_id for row, _ in valid)).encode()).hexdigest()[:24]
+                    def event_context(session, current_task, assignment):
+                        context, validate = self.event_context_factory(session, current_task, assignment)
+                        context = dict(context)
+                        context['inbox_events'] = [{'event_id': row.event_id,
+                            'source_key': row.source_key,
+                            'kind': row.event_type, 'received_at': row.received_at.isoformat(),
+                            'actor': body.get('actor', ''), 'payload': body.get('payload', {})}
+                            for row, body in valid]
+                        return context, validate
+                    scheduled = scheduling.schedule_pending(session, org_id=task.org_id,
+                        context_factory=event_context, now=now,
+                        task_ids={task.id}, trigger=trigger, source_event_key=source,
+                        output_root=str(Path(self.config.event_output_root) / f'task-{task.id}'))
+                    # Waits retain the durable event so a later approval, budget
+                    # refill or freed capacity can wake it without another message.
+                    waiting = scheduled.get('waiting') or []
+                    for row, _ in valid:
+                        if not scheduled.get('scheduled') and not scheduled.get('resumed'):
+                            inbox.defer(session, row, reason=waiting[0].get('reason', 'waiting')
+                                if waiting else 'awaiting_task_state', now=now)
+                        else:
+                            inbox.complete(session, row, now=now)
+                    report['processed'].append({'task_id': task.id,
+                        'event_ids': [row.id for row, _ in valid],
+                        'trigger': trigger, 'wakeups': wake, 'scheduling': scheduled})
+            except Exception as exc:
+                with self._begin() as session:
+                    for ident, token in claims:
+                        row = session.get(InboxEvent, ident)
+                        if row is not None and row.status == 'running' and row.claim_token == token:
+                            inbox.fail(session, row, error=type(exc).__name__ + ':' + str(exc), now=now)
+                report['failed'].append({'task_id': task_id,
+                    'reason': type(exc).__name__ + ':' + str(exc)})
+        return report
+
     def run_once(self, *, single_active: bool = True) -> dict:
         """跑一轮：恢复过期租约（R06）→ 逐个认领执行 queued Run（有界）。"""
         if single_active:
             self.acquire_single_active()
         recovered = self.recover_expired()
+        try:
+            events = self.process_events()
+        except Exception as exc:
+            # A broken event/timer batch cannot starve already approved queued Runs.
+            events = {'failed': [{'reason': type(exc).__name__ + ':' + str(exc)}]}
         processed = []
         for run_id in self.claimable_run_ids():
             processed.append(self.process_run(run_id))
+        from evoharness.work.notifications import health
+        delivery = []
+        delivery_error = ''
+        if self.notification_dispatch is not None:
+            try:
+                delivery = self.notification_dispatch(self._session_factory)
+            except Exception as exc:
+                # Channel outages must not terminate the model/task consumer.
+                # Error text may contain credentials; expose only the class.
+                delivery_error = type(exc).__name__
+        with self._begin() as session:
+            notices = health(session, dispatcher_available=self.notification_dispatch is not None)
+        notices['dispatched'] = delivery
+        if delivery_error:
+            notices.update(state='dispatch_failed', reason_code='notification_dispatch_failed',
+                           error_type=delivery_error)
         return {"worker_id": self.worker_id, "recovered": recovered,
-                "processed": processed}
+                "processed": processed, "inbox": events, "notifications": notices}
 
     def run_forever(self, *, stop_event: threading.Event | None = None) -> str:
         """常驻循环：单实例锁 + 后台续租 + 每轮恢复/消费。

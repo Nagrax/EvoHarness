@@ -15,6 +15,9 @@ from collections import Counter
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+from eval.stability_artifacts import order_artifacts, read_observation
+
 BACKLOG = REPO / "eval" / "loop" / "BACKLOG.json"
 
 # 源 → 底层脚本（与 loop.py 里各 _collect_* 实际调用的命令一致）
@@ -97,8 +100,7 @@ def main() -> int:
          ["eval/failure_stability.py", "--", "--probe"]),
     ):
         producer_runnable, producer_detail = check_script(probe_cmd)
-        files = sorted((REPO / "eval" / "runs").glob(pattern),
-                       key=lambda f: f.stat().st_mtime)
+        files = order_artifacts((REPO / "eval" / "runs").glob(pattern))
         if not files:
             artifact_checks.append({
                 "source": source, "fresh": False, "producerRunnable": producer_runnable,
@@ -107,26 +109,11 @@ def main() -> int:
             })
             continue
         age_days = round((_time.time() - files[-1].stat().st_mtime) / 86400, 1)
-        artifact_valid = True
-        artifact_detail = ""
-        try:
-            artifact = json.loads(files[-1].read_text(encoding="utf-8"))
-            infra_total = int(artifact.get("infraBlocked") or 0) + sum(
-                int(task.get("infraFailures") or 0)
-                for task in (artifact.get("perTask") or [])
-            )
-            if artifact.get("ok") is False or infra_total > 0:
-                artifact_valid = False
-                artifact_detail = (
-                    f"infraFailures={infra_total}"
-                    "（provider/配额失败不能冒充模型能力失败）"
-                )
-        except (ValueError, OSError) as exc:
-            artifact_valid = False
-            artifact_detail = f"产物不可解析: {exc}"
+        _, assessment, _ = read_observation(files[-1])
+        artifact_detail = assessment['reason']
         artifact_checks.append({
-            "source": source, "fresh": age_days <= 7 and artifact_valid,
-            "artifactValid": artifact_valid, "artifactDetail": artifact_detail,
+            "source": source, "fresh": age_days <= 7,
+            **assessment, "artifactDetail": artifact_detail,
             "producerRunnable": producer_runnable, "producerDetail": producer_detail,
             "artifact": files[-1].name, "ageDays": age_days,
             "detail": f"{files[-1].name} 已 {age_days} 天" + (f"；{artifact_detail}" if artifact_detail else ""),
@@ -135,7 +122,7 @@ def main() -> int:
     broken = [r["source"] for r in results if r["state"] == "broken"]
     broken += [
         c["source"] for c in artifact_checks
-        if not c["fresh"] or not c.get("producerRunnable", True)
+        if not c["fresh"] or not c.get("producerRunnable", True) or c.get('releaseBlocking', False)
     ]
     untested = sorted(set(NO_SCRIPT) - {r["source"] for r in results})
 

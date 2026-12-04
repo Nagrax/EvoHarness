@@ -32,6 +32,9 @@ import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+from eval.stability_artifacts import order_artifacts, read_observation
+
 HOME = REPO / "eval" / "loop"
 BACKLOG = HOME / "BACKLOG.json"
 RUNS = REPO / "eval" / "runs"
@@ -322,6 +325,7 @@ def _collect_lifecycle_gate(findings: list[dict], runs: dict) -> None:
 def _latest_stability_artifact():
     """最新的失败稳定性产物（按名字排序取最后一份；旧批次保留供跨批次对照）。"""
     files = sorted(RUNS.glob("failure-stability-*.json"))
+    files = order_artifacts(files)
     return files[-1] if files else RUNS / "failure-stability-1.json"
 
 
@@ -373,38 +377,42 @@ def _collect_stability(findings: list[dict], runs: dict) -> None:
     """collect 第 11 段（自动提取，逻辑未改）。"""
     # 真实教训：W18 报的 no-final-marker 失败里约 2/3 重跑不复现——若直接进 backlog，
     # 就会去"修"一个不存在的缺陷（拟合噪声）。本信号源只放行 stable 类失败。
-    # 读最新的稳定性产物（按名字排序取最后一份；旧批次保留供跨批次对照）
+    # 与来源健康检查共用时间排序；旧批次保留供跨批次对照。
     stability_path = _latest_stability_artifact()
     if stability_path.is_file():
-        stability = json.loads(stability_path.read_text(encoding="utf-8"))
+        stability, assessment, artifact_sha = read_observation(stability_path)
         counts = stability.get("statusCounts") or {}
-        stable = int(counts.get("stable") or 0)
-        flaky = int(counts.get("flaky") or 0)
-        disappeared = int(counts.get("disappeared") or 0)
-        infra_blocked = int(stability.get("infraBlocked") or counts.get("infraBlocked") or 0)
-        infra_failures = sum(
-            int(task.get("infraFailures") or 0) for task in (stability.get("perTask") or [])
-        )
-        if stability.get("ok") is False or infra_blocked or infra_failures:
+        counts = counts if isinstance(counts, dict) else {}
+        infra_blocked = assessment['infraBlocked']
+        infra_failures = assessment['infraFailures']
+        if not assessment['learningEligible']:
             findings.append({
                 "source": "failureStability",
                 "key": "failureStability:infra-failures",
-                "severity": "high",
-                "title": "失败稳定性实验受 provider/配额故障污染，不能据此判定能力失败",
+                "severity": "high" if assessment['releaseBlocking'] else "low",
+                "informational": not assessment['releaseBlocking'],
+                "title": "失败稳定性观测尚不满足学习条件，不能据此判定能力失败",
                 "detail": {
                     "artifact": stability_path.name,
                     "infraBlocked": infra_blocked,
                     "infraFailures": infra_failures,
                     "statusCounts": counts,
+                    **assessment,
                 },
             })
             runs["failureStability"] = {
                 "ok": False, "artifact": stability_path.name,
                 "infraBlocked": infra_blocked, "infraFailures": infra_failures,
+                "artifactSha256": artifact_sha, **assessment,
             }
             return
+        stable = sum(t.get('status') == 'stable' for t in stability['perTask'])
+        flaky = sum(t.get('status') == 'flaky' for t in stability['perTask'])
+        disappeared = sum(t.get('status') == 'disappeared' for t in stability['perTask'])
         runs["failureStabilityDetail"] = {
             "artifact": stability_path.name,
+            "artifactSha256": artifact_sha,
+            "model": stability.get('model'),
             "source": stability.get("source"),
             "tasks": stability.get("tasks"),
             "repeats": stability.get("repeats"),
@@ -443,9 +451,19 @@ def _finalize_round(findings: list[dict], runs: dict,
     # 这是闭环此前缺的一环：失败观测从不自动变成工单，稳定性闸门也就无处生效。
     # 规则：稳定的失败才建 pending 工单；偶发/未复现一律 informational（自动闭合）。
     stability_index = {}
-    stability_path = _latest_stability_artifact()
+    observation_model = None
+    artifact_sha = None
+    collected = runs.get('failureStability') or {}
+    pinned_name = collected.get('artifact')
+    if isinstance(pinned_name, str) and Path(pinned_name).name == pinned_name:
+        stability_path = RUNS / pinned_name
+    else:
+        stability_path = _latest_stability_artifact()
     if stability_path.is_file():
-        for task in (json.loads(stability_path.read_text(encoding="utf-8")).get("perTask") or []):
+        observation, assessment, artifact_sha = read_observation(stability_path)
+        observation_model = observation.get('model')
+        unchanged = not collected.get('artifactSha256') or collected['artifactSha256'] == artifact_sha
+        for task in (observation.get("perTask") or []) if assessment['learningEligible'] and unchanged else []:
             stability_index[str(task.get("taskId"))] = {
                 "status": task.get("status"),
                 "failRate": task.get("failRate"),
@@ -483,6 +501,9 @@ def _finalize_round(findings: list[dict], runs: dict,
                 "unstableCount": len(unstable_ids), "noMarker": no_marker,
                 "wrongAnswer": wrong, "timedOut": timed,
                 "sampleTaskIds": stable_ids[:5],
+                "stabilityModel": observation_model,
+                "stabilityArtifact": stability_path.name,
+                "stabilityArtifactSha256": artifact_sha,
             }
         if unstable_ids:
             failure_pool[f"{tag}:unstable-failures-filtered"] = {

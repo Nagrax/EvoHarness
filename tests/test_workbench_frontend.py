@@ -24,7 +24,7 @@ const records={
 };
 let fail=false;
 let requested=[];
-const context={$,workScope:'personal',document:{createElement(){return {}}},localStorage:{getItem(k){return k==='evo.orgId'?'org':''}},workIdentity(){return {tenant:'t',owner:'o'}},apiFetch:async url=>{requested.push(url);return {json:async()=>fail?{ok:false,reason_code:'denied',next_action:'check'}:{ok:true,data:records[url.split('?')[0]]}}},failText(j){return j.reason_code},esc2(s){return String(s??'')},openWorkDrawer(){},setView(){},openIdentity(){}};
+const context={$,workScope:'personal',document:{createElement(){return {}}},localStorage:{getItem(k){return k==='evo.orgId'?'org':''}},workIdentity(){return {tenant:'t',owner:'o'}},apiFetch:async url=>{requested.push(url);return {json:async()=>fail?{ok:false,reason_code:'denied',next_action:'check'}:{ok:true,data:records[url.split('?')[0]]}}},failText(j){return j.reason_code},esc2(s){return String(s??'')},openWorkDrawer(){},setView(){},openIdentity(){},skList(){},skCards(){}};
 vm.createContext(context);vm.runInContext(source,context);
 assert.equal(context.viewFromHash(''),'home');assert.equal(context.viewFromHash('#/chat'),'chat');assert.equal(context.viewFromHash('#/work'),'work');
 (async()=>{
@@ -108,7 +108,7 @@ const context = {
   document: { body: { dataset: { view: 'knowledge' } }, querySelectorAll: () => [] },
   workIdentity: () => ({ tenant: 'different-tenant', owner: org + '-owner' }),
   invalidateSkills() {},
-  loadHome() {}, loadWork() {}, setView() {}, esc: v => String(v),
+  loadHome() {}, loadWork() {}, setView() {}, skList() {}, skCards() {}, esc: v => String(v),
   async fetchJson(path) {
     requests.push(path);
     if (path.includes('/view?')) return { ok: true, data: { buckets: {} } };

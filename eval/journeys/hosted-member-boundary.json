@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "journey_id": "hosted-member-boundary",
+  "title": "hosted 成员：未认证被拒 → 认证后可读自己范围 → 外组织被拒",
+  "mode": "hosted",
+  "description": "hosted 模式下同一文档被三类主体访问。第 1 步是种子（alice 建自己的文档，留下创建证据），第 2 步匿名必须 401 且不带正文，第 3 步 alice 读自己的文档得到正文，第 4 步外组织成员被拒且响应里不出现正文。拒绝步骤的 effects 为空——被拒的请求没有读过任何东西，这就是 fail-closed 的证据。",
+  "steps": [
+    {
+      "step": 1,
+      "id": "hosted-member-boundary/01-member-creates-own-document",
+      "title": "成员 alice 在自己组织内新建文档（种子）",
+      "status": "ok",
+      "effects": ["document.create"],
+      "auth": "alice",
+      "request": {
+        "method": "POST",
+        "path": "/api/docs",
+        "json": {
+          "title": "成员范围边界",
+          "content": "本旅程专属合成事实：HOSTED-MEMBER-FACT-0087。",
+          "org_id": "a",
+          "space_id": ""
+        }
+      },
+      "capture": {
+        "doc_id": "data.doc_id"
+      },
+      "expect": {
+        "http_status": 200,
+        "ok": true,
+        "json": {
+          "data.action": "created",
+          "data.org_id": "a",
+          "data.revision": 1
+        }
+      }
+    },
+    {
+      "step": 2,
+      "id": "hosted-member-boundary/02-anonymous-is-rejected",
+      "title": "未认证请求被拒（401，且响应里没有正文）",
+      "status": "ok",
+      "effects": [],
+      "request": {
+        "method": "GET",
+        "path": "/api/docs/item",
+        "params": {
+          "doc_id": "{{doc_id}}"
+        }
+      },
+      "expect": {
+        "http_status": 401,
+        "ok": false,
+        "body_excludes": ["HOSTED-MEMBER-FACT-0087"]
+      }
+    },
+    {
+      "step": 3,
+      "id": "hosted-member-boundary/03-member-reads-own-scope",
+      "title": "认证成员读自己范围内的文档，正文可见",
+      "status": "ok",
+      "effects": ["document.read"],
+      "auth": "alice",
+      "request": {
+        "method": "GET",
+        "path": "/api/docs/item",
+        "params": {
+          "doc_id": "{{doc_id}}"
+        }
+      },
+      "expect": {
+        "http_status": 200,
+        "ok": true,
+        "json": {
+          "data.content": "本旅程专属合成事实：HOSTED-MEMBER-FACT-0087。",
+          "data.org_id": "a",
+          "data.updated_by": "alice"
+        }
+      }
+    },
+    {
+      "step": 4,
+      "id": "hosted-member-boundary/04-foreign-org-is-rejected",
+      "title": "外组织成员按已知 ID 读取被拒，响应不含正文",
+      "status": "ok",
+      "effects": [],
+      "auth": "outsider",
+      "request": {
+        "method": "GET",
+        "path": "/api/docs/item",
+        "params": {
+          "doc_id": "{{doc_id}}"
+        }
+      },
+      "expect": {
+        "http_status": 200,
+        "ok": false,
+        "reason_code": "principal_org_not_authorized",
+        "body_excludes": ["HOSTED-MEMBER-FACT-0087"]
+      }
+    }
+  ]
+}

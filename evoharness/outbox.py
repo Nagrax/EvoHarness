@@ -88,7 +88,7 @@ def enqueue(
         policy_version=policy_version,
         experience_id=experience_id,
         source_id=source_id,
-        auto=bool(payload.get("auto")),
+        auto=bool(payload.get("auto") or payload.get("trigger") in {"event", "timer"}),
         idempotency_key=idempotency_key or f"outbox-{sha256_text(intent)[:40]}",
         delivery_mode=delivery_mode,
         next_at=next_at or utcnow(),
@@ -150,14 +150,20 @@ def _precheck(session: Session, row: Outbox, *, policy=None) -> tuple[bool, str]
             return False, "auto_reply_paused"
     if not settings.writes_enabled and row.kind != "daily":
         return False, "writes_disabled"
+    if row.kind == 'notice':
+        from evoharness.work.notifications import validate
+        return validate(session, row, json.loads(row.payload_json))
     return True, ""
 
 
-def claim_next(session: Session, *, now: datetime | None = None, outbox_id: int | None = None) -> Outbox | None:
+def claim_next(session: Session, *, now: datetime | None = None, outbox_id: int | None = None,
+               admission_checks=()) -> Outbox | None:
     now = now or utcnow()
     query = select(Outbox)
     if outbox_id is not None:
         query = query.where(Outbox.id == outbox_id)
+    else:
+        query = query.where(Outbox.merged_into.is_(None))
     candidate = session.scalar(
         query
         .where(
@@ -181,6 +187,7 @@ def claim_next(session: Session, *, now: datetime | None = None, outbox_id: int 
                 [OutboxStatus.QUEUED, OutboxStatus.RETRY_WAIT, OutboxStatus.WAITING_AUTHORIZATION]
             ),
             Outbox.attempts == candidate.attempts,
+            *admission_checks,
         )
         .values(
             status=OutboxStatus.SENDING,
@@ -213,7 +220,7 @@ def _complete(
     return result.rowcount == 1
 
 
-def mark_sent(
+def _mark_sent_one(
     session: Session, row: Outbox, *, token: str, receipt_id: str,
     now: datetime | None = None, identity: str = "",
 ) -> bool:
@@ -254,7 +261,7 @@ def mark_sent(
     return ok
 
 
-def mark_waiting_authorization(
+def _mark_waiting_authorization_one(
     session: Session, row: Outbox, *, token: str, reason: str,
     now: datetime | None = None,
 ) -> bool:
@@ -280,7 +287,7 @@ def mark_waiting_authorization(
     )
 
 
-def mark_failure(
+def _mark_failure_one(
     session: Session,
     row: Outbox,
     *,
@@ -291,7 +298,7 @@ def mark_failure(
 ) -> bool:
     now = now or utcnow()
     if result.outcome == "unknown":
-        return _complete(
+        completed = _complete(
             session,
             row,
             token,
@@ -303,6 +310,10 @@ def mark_failure(
                 "updated_at": now,
             },
         )
+        if completed:
+            from evoharness.work.event_sources import delivery_unknown
+            delivery_unknown(session, row, now=now)
+        return completed
     if result.outcome == "retryable" and row.attempts < MAX_ATTEMPTS:
         rand = jitter or (lambda: random.uniform(0, 1))
         base = result.retry_after or min(60.0, 2.0 ** max(0, row.attempts))
@@ -373,9 +384,202 @@ def recover_expired_leases(
         row.claim_token = ""
         row.lease_until = None
         row.updated_at = now
+        if new_status == OutboxStatus.DELIVERY_UNKNOWN:
+            from evoharness.work.event_sources import delivery_unknown
+            delivery_unknown(session, row, now=now)
         recovered.append(row.id)
     session.flush()
     return recovered
+
+
+def _batch_rows(session: Session, row: Outbox) -> list[Outbox]:
+    try:
+        ids = json.loads(row.merged_ids_json or "[]")
+    except (ValueError, TypeError):
+        ids = []
+    members = [row]
+    for item_id in ids:
+        item = session.get(Outbox, int(item_id))
+        if item is None or item.merged_into != row.id:
+            raise ValueError("outbox_merge_member_missing")
+        members.append(item)
+    return members
+
+
+def _merge_key(row: Outbox) -> tuple | None:
+    payload = json.loads(row.payload_json)
+    if row.kind not in {"notice", "reply", "correction", "daily"}:
+        return None
+    if payload.get("card"):
+        card = payload["card"]
+        if not isinstance(card, dict) or not isinstance(card.get("elements"), list):
+            return None
+        shape = {key: value for key, value in card.items() if key != "elements"}
+    elif isinstance(payload.get("text"), str):
+        shape = None
+    else:
+        return None
+    # Wakeup metadata describes independent facts, not sending authority. Keep
+    # it unchanged on each intent while comparing actual identity fields; unknown
+    # fields remain conservative until their contract is classified.
+    business_fields = {"text", "card", "task_key", "taskKey", "task_id", "run_id",
+                       "reason", "due", "entry", "revision", "notifySeq", "trigger", "work_notice"}
+    authority = {key: value for key, value in payload.items() if key not in business_fields}
+    return (row.tenant, row.target_type, row.target_id, row.chat_id, row.kind,
+            row.delivery_mode, row.policy_version, row.source_id, row.experience_id,
+            sha256_json(authority), sha256_json(shape))
+
+
+def _pacing_claim(session: Session, *, now, outbox_id, policy, pacing, results, precheck):
+    from evoharness.outbox_pacing import decision, resolve_policy, claim_checks
+    query = select(Outbox).where(
+        Outbox.status.in_([OutboxStatus.QUEUED, OutboxStatus.RETRY_WAIT,
+                          OutboxStatus.WAITING_AUTHORIZATION]),
+        Outbox.next_at <= now, Outbox.merged_into.is_(None))
+    if outbox_id is not None:
+        query = query.where(Outbox.id == outbox_id)
+    candidates = list(session.scalars(query.order_by(Outbox.next_at, Outbox.id)))
+    for candidate in candidates:
+        ok, reason = _precheck_batch(session, candidate, precheck)
+        if not ok:
+            claimed = claim_next(session, now=now, outbox_id=candidate.id)
+            if claimed is not None:
+                # Reclaimed batches retain one token for cancellation/receipts.
+                if json.loads(claimed.merged_ids_json or '[]'):
+                    _claim_batch(session, claimed, now=now, precheck=precheck,
+                                 policy=policy, pacing=pacing)
+                _cancel_batch(session, claimed, f"precheck:{reason}")
+                results.append(DispatchResult(claimed.id, OutboxStatus.CANCELLED, error=reason))
+            continue
+        configured = resolve_policy(policy, tenant=candidate.tenant, explicit=pacing, intent=candidate)
+        reason = decision(session, candidate, now=now, policy=configured)
+        if reason:
+            if not any(item.outbox_id == candidate.id and item.status == "hold" for item in results):
+                results.append(DispatchResult(candidate.id, "hold", error=reason))
+            continue
+        claimed = claim_next(session, now=now, outbox_id=candidate.id,
+            admission_checks=claim_checks(candidate, now=now, policy=configured))
+        if claimed is not None:
+            return claimed
+    return None
+
+
+def _claim_batch(session: Session, row: Outbox, *, now, precheck, policy, pacing) -> None:
+    from evoharness.outbox_pacing import is_unattended, resolve_policy
+    existing = _batch_rows(session, row)
+    if len(existing) > 1:
+        # The delivery body is frozen once a batch has made its first attempt.
+        # Retries retain exactly the same members and idempotency key.
+        for member in existing[1:]:
+            claimed = claim_next(session, now=now, outbox_id=member.id)
+            if claimed is None:
+                raise ValueError("outbox_merge_claim_lost")
+            claimed.claim_token = row.claim_token
+            claimed.lease_until = row.lease_until
+        session.flush()
+        return
+    configured = resolve_policy(policy, tenant=row.tenant, explicit=pacing, intent=row)
+    if (not configured.enabled or row.attempts != 1
+            or (configured.scope == "unattended" and not is_unattended(row))):
+        return
+    key = _merge_key(row)
+    if key is None:
+        return
+    candidates = list(session.scalars(select(Outbox).where(
+        Outbox.tenant == row.tenant, Outbox.target_type == row.target_type,
+        Outbox.target_id == row.target_id, Outbox.chat_id == row.chat_id,
+        Outbox.kind == row.kind, Outbox.status == OutboxStatus.QUEUED,
+        Outbox.merged_into.is_(None), Outbox.attempts == 0,
+        Outbox.next_at <= now).order_by(Outbox.id).limit(100)))
+    ids = []
+    for candidate in candidates:
+        if candidate.id == row.id or _merge_key(candidate) != key:
+            continue
+        if configured.scope == "unattended" and not is_unattended(candidate):
+            continue
+        ok, _reason = precheck(session, candidate)
+        if not ok:
+            continue
+        claimed = claim_next(session, now=now, outbox_id=candidate.id)
+        if claimed is None:
+            continue
+        claimed.merged_into = row.id
+        claimed.claim_token = row.claim_token
+        claimed.lease_until = row.lease_until
+        ids.append(claimed.id)
+    row.merged_ids_json = json.dumps(ids)
+    session.flush()
+
+
+def _precheck_batch(session: Session, row: Outbox, precheck) -> tuple[bool, str]:
+    for member in _batch_rows(session, row):
+        ok, reason = precheck(session, member)
+        if not ok:
+            return False, reason
+    return True, ""
+
+
+def _cancel_batch(session: Session, row: Outbox, reason: str) -> None:
+    token = row.claim_token
+    for member in _batch_rows(session, row):
+        if member.claim_token != token or member.status != OutboxStatus.SENDING:
+            continue
+        member.status = OutboxStatus.CANCELLED
+        member.last_error = reason
+        member.claim_token = ""
+        member.lease_until = None
+
+
+def _delivery_payload(session: Session, row: Outbox) -> dict:
+    members = _batch_rows(session, row)
+    payload = json.loads(row.payload_json)
+    if len(members) == 1:
+        return payload
+    if payload.get("card"):
+        card = dict(payload["card"])
+        elements = []
+        for member in members:
+            if elements:
+                elements.append({"tag": "hr"})
+            elements.extend(json.loads(member.payload_json)["card"]["elements"])
+        card["elements"] = elements
+        payload["card"] = card
+    else:
+        payload["text"] = "\n\n".join(json.loads(member.payload_json).get("text", "")
+                                        for member in members)
+    return payload
+
+
+def mark_sent(session: Session, row: Outbox, *, token: str, receipt_id: str,
+              now=None, identity="") -> bool:
+    members = _batch_rows(session, row)
+    ok = _mark_sent_one(session, row, token=token, receipt_id=receipt_id, now=now, identity=identity)
+    if ok:
+        for member in members[1:]:
+            _mark_sent_one(session, member, token=token, receipt_id=receipt_id, now=now, identity=identity)
+    return ok
+
+
+def mark_failure(session: Session, row: Outbox, *, token: str, result: TransportResult,
+                 now=None, jitter=None) -> bool:
+    members = _batch_rows(session, row)
+    ok = _mark_failure_one(session, row, token=token, result=result, now=now, jitter=jitter)
+    if ok:
+        for member in members[1:]:
+            _mark_failure_one(session, member, token=token, result=result, now=now, jitter=jitter)
+            # A batch has one retry deadline, not independent random deadlines.
+            member.next_at = row.next_at
+    return ok
+
+
+def mark_waiting_authorization(session: Session, row: Outbox, *, token: str,
+                               reason: str, now=None) -> bool:
+    members = _batch_rows(session, row)
+    ok = _mark_waiting_authorization_one(session, row, token=token, reason=reason, now=now)
+    if ok:
+        for member in members[1:]:
+            _mark_waiting_authorization_one(session, member, token=token, reason=reason, now=now)
+    return ok
 
 
 def dispatch_outbox(
@@ -385,39 +589,37 @@ def dispatch_outbox(
     limit: int = 20,
     now: datetime | None = None,
     outbox_id: int | None = None,
-    policy=None, precheck=None, user_token_resolver=None,
+    policy=None, precheck=None, user_token_resolver=None, pacing=None,
 ) -> list[DispatchResult]:
     """领取→发送→落回执。每个阶段独立事务，网络调用期间不持有写事务。"""
     if transport is None:
         raise ValueError("transport_adapter_required")
     precheck = precheck or (lambda session, row: _precheck(session, row, policy=policy))
     results: list[DispatchResult] = []
+    explicit_now = now
     for _ in range(limit):
+        now = explicit_now or utcnow()
         session = session_factory()
         try:
-            recovered = recover_expired_leases(session, policy=policy)
+            recovered = recover_expired_leases(session, now=now, policy=policy)
             session.commit()
-            row = claim_next(session, now=now, outbox_id=outbox_id)
+            row = _pacing_claim(session, now=now, outbox_id=outbox_id,
+                                policy=policy, pacing=pacing, results=results, precheck=precheck)
             if row is None:
                 session.commit()
                 break
             token = row.claim_token
-            ok, reason = precheck(session, row)
+            _claim_batch(session, row, now=now, precheck=precheck, policy=policy, pacing=pacing)
+            ok, reason = _precheck_batch(session, row, precheck)
             if not ok:
-                row.status = OutboxStatus.CANCELLED
-                row.last_error = f"precheck:{reason}"
-                row.claim_token = ""
-                row.lease_until = None
+                _cancel_batch(session, row, f"precheck:{reason}")
                 session.commit()
                 results.append(DispatchResult(row.id, OutboxStatus.CANCELLED, error=reason))
                 continue
             # BP-02 dryrun 边界：传输层拒绝 dryrun 意图——不调 transport、
             # 不产生真实远端副作用；意图留痕取消 + 具体原因。
             if (row.delivery_mode or "live") == "dryrun":
-                row.status = OutboxStatus.CANCELLED
-                row.last_error = "dryrun_intent_blocked"
-                row.claim_token = ""
-                row.lease_until = None
+                _cancel_batch(session, row, "dryrun_intent_blocked")
                 session.commit()
                 results.append(DispatchResult(
                     row.id, OutboxStatus.CANCELLED, error="dryrun_intent_blocked"))
@@ -454,17 +656,25 @@ def dispatch_outbox(
                         session.rollback()
                         results.append(DispatchResult(claimed_id, "claim_lost", error="claim_lost"))
                         continue
-                    ok, reason = precheck(session, row)
+                    ok, reason = _precheck_batch(session, row, precheck)
                     if not ok:
-                        row.status = OutboxStatus.CANCELLED
-                        row.last_error = f"precheck:{reason}"
-                        row.claim_token = ""
-                        row.lease_until = None
+                        _cancel_batch(session, row, f"precheck:{reason}")
                         session.commit()
                         results.append(DispatchResult(row.id, OutboxStatus.CANCELLED, error=reason))
                         continue
                 disposition, identity, gate_reason = _governance.resolve_send_identity(
-                    session, row, payload=payload, user_token_valid=bool(token_for_user))
+                    session, row, payload=payload, user_token_valid=bool(token_for_user),
+                    now=explicit_now or utcnow())
+                if disposition == _governance.SEND_IDENTITY_SEND:
+                    for member in _batch_rows(session, row)[1:]:
+                        member_disposition, member_identity, member_reason = _governance.resolve_send_identity(
+                            session, member, payload=json.loads(member.payload_json),
+                            user_token_valid=bool(token_for_user), now=explicit_now or utcnow())
+                        if member_disposition != disposition or member_identity != identity:
+                            disposition = (member_disposition if member_disposition != _governance.SEND_IDENTITY_SEND
+                                           else _governance.SEND_IDENTITY_WAITING)
+                            gate_reason = member_reason or "merged_identity_mismatch"
+                            break
                 if disposition == _governance.SEND_IDENTITY_WAITING:
                     mark_waiting_authorization(session, row, token=token,
                                                reason=gate_reason, now=now)
@@ -474,15 +684,13 @@ def dispatch_outbox(
                         error=f"waiting_authorization:{gate_reason}"))
                     continue
                 if disposition == _governance.SEND_IDENTITY_CANCEL:
-                    row.status = OutboxStatus.CANCELLED
-                    row.last_error = f"identity_gate:{gate_reason}"
-                    row.claim_token = ""
-                    row.lease_until = None
+                    _cancel_batch(session, row, f"identity_gate:{gate_reason}")
                     session.commit()
                     results.append(DispatchResult(row.id, OutboxStatus.CANCELLED,
                                                   error=gate_reason))
                     continue
                 send_identity = identity
+            payload = _delivery_payload(session, row)
             session.commit()
         finally:
             session.close()
@@ -522,12 +730,13 @@ def dispatch_outbox(
                 continue
             if result.outcome == "sent" and not result.receipt_id:
                 result = TransportResult("unknown", error="sent_without_receipt")
+            completed_at = explicit_now or utcnow()
             if result.outcome == "sent" and result.receipt_id:
-                mark_sent(session, row, token=token, receipt_id=result.receipt_id, now=now,
+                mark_sent(session, row, token=token, receipt_id=result.receipt_id, now=completed_at,
                           identity=send_identity if kind in {"reply", "correction"} else "")
                 status = OutboxStatus.SENT
             else:
-                mark_failure(session, row, token=token, result=result, now=now)
+                mark_failure(session, row, token=token, result=result, now=completed_at)
                 status = row.status
             session.commit()
             results.append(
@@ -559,9 +768,16 @@ def reconcile_unknown(
         return None
     if not receipt_id:
         return None
-    row.status = OutboxStatus.SENT
-    row.receipt_message_id = receipt_id
-    row.sent_at = utcnow()
-    row.last_error = f"reconciled by {actor}"
+    root = session.get(Outbox, row.merged_into) if row.merged_into is not None else row
+    if root is None or root.status != OutboxStatus.DELIVERY_UNKNOWN:
+        return None
+    members = _batch_rows(session, root)
+    if any(member.status != OutboxStatus.DELIVERY_UNKNOWN for member in members):
+        return None
+    for member in members:
+        member.status = OutboxStatus.SENT
+        member.receipt_message_id = receipt_id
+        member.sent_at = utcnow()
+        member.last_error = f"reconciled by {actor}"
     session.flush()
     return row

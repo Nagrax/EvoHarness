@@ -337,14 +337,25 @@ class Supervisor:
         done, lost = threading.Event(), threading.Event()
         interval = max(0.05, float(self.guard.lease_seconds) / 3.0)
 
+        def renew_once():
+            try:
+                valid = self.guard.renew()
+            except Exception:
+                valid = False
+            if not valid:
+                lost.set()
+            return valid
+
+        # Validate before any polling or callback, including an immediate stop.
+        # The renewal thread also starts with work rather than an initial sleep,
+        # so thread startup cannot add a full interval to the heartbeat gap.
+        if not renew_once():
+            self.stop(reason="single_active_lost")
+            return {"ok": False, "reason_code": "single_active_lost", "restarts": 0}
+
         def renew():
-            while not done.wait(interval):
-                try:
-                    valid = self.guard.renew()
-                except Exception:
-                    valid = False
-                if not valid:
-                    lost.set()
+            while not done.is_set():
+                if not renew_once() or done.wait(interval):
                     return
 
         renewer = threading.Thread(target=renew, name="supervisor-lease", daemon=True)
@@ -360,11 +371,19 @@ class Supervisor:
     def _supervise_loop(self, *, poll_interval, max_restarts,
                         restart_backoff_seconds, should_continue, lost):
         restarts = 0
-        while should_continue is None or should_continue():
+        while True:
             if lost.is_set():
                 self.stop(reason="single_active_lost")
                 return {"ok": False, "reason_code": "single_active_lost", "restarts": restarts}
+            if should_continue is not None and not should_continue():
+                if lost.is_set():
+                    continue
+                break
+            if lost.is_set():
+                continue
             if self.stop_requested():
+                if lost.is_set():
+                    continue
                 return self.stop(reason="stop_request")
             if self.child is not None and getattr(self.child, "poll", lambda: None)() is not None:
                 # 子进程意外退出：先对账接管（可注入），再有界重启

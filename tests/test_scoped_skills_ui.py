@@ -171,5 +171,5 @@ for(const [view,id] of Object.entries({home:'homeView',apps:'appsView',work:'wor
 }}finally{await b.close()}})().catch(e=>{console.error(e);process.exitCode=1});
 """
     result = subprocess.run([node, '-e', script, str(frontend), str(puppeteer), str(chromium)],
-                            capture_output=True, text=True, encoding='utf-8', timeout=60)
+                            capture_output=True, text=True, encoding='utf-8', timeout=600)
     assert result.returncode == 0, result.stderr

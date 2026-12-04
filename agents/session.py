@@ -39,6 +39,18 @@ def _fsync_dir(path: Path) -> None:
         os.close(fd)
 
 
+def _replace_snapshot(source: Path, target: Path) -> None:
+    """Keep the complete temp file while transient readers release the target."""
+    for attempt in range(5):
+        try:
+            os.replace(str(source), str(target))
+            return
+        except PermissionError:
+            if attempt == 4:
+                raise
+            time.sleep(0.02 * (2 ** attempt))
+
+
 def atomic_write_text(path: Path, text: str) -> None:
     """唯一临时文件 → flush → fsync → os.replace 的原子写。
 
@@ -56,7 +68,7 @@ def atomic_write_text(path: Path, text: str) -> None:
             handle.write(text)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(str(tmp), str(path))
+        _replace_snapshot(tmp, path)
         _fsync_dir(path.parent)
     finally:
         if descriptor is not None:
@@ -92,7 +104,7 @@ def atomic_write_bytes(path: Path, data: bytes) -> None:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(str(tmp), str(path))
+        _replace_snapshot(tmp, path)
         _fsync_dir(path.parent)
     finally:
         if descriptor is not None:

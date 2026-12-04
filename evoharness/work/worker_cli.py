@@ -84,13 +84,16 @@ def _python_executable() -> str:
 
 def build_worker(application, api, *, profile: str, worker_id: str = "",
                  poll_interval_seconds: float = 2.0,
-                 check_argv: list[str] | None = None) -> WorkWorker:
+                  check_argv: list[str] | None = None, notification_dispatch=None) -> WorkWorker:
     config = WorkerConfig(
         worker_id=worker_id or f"root-worker-{utcnow().strftime('%H%M%S')}",
-        poll_interval_seconds=max(0.05, float(poll_interval_seconds)))
+        poll_interval_seconds=max(0.05, float(poll_interval_seconds)),
+        event_output_root=str((api.artifacts_dir or Path.cwd()) / 'runs'))
     adapter = build_adapter(application, profile=profile, check_argv=check_argv)
     return WorkWorker(application.session_factory, adapter,
-                      api._authorize_adapter(), config=config)
+                      api._authorize_adapter(), config=config,
+                      event_context_factory=api.event_run_context,
+                      notification_dispatch=notification_dispatch)
 
 
 # ── --once ───────────────────────────────────────────────────────────────────
@@ -102,13 +105,15 @@ def worker_once(application, api, *, profile: str, worker_id: str = "",
                           check_argv=check_argv)
     worker.acquire_single_active()
     try:
+        events = worker.process_events()
         queued = worker.claimable_run_ids(limit=1)
         if not queued:
             return {"ok": True, "mode": "once", "reason": "queue_empty",
-                    "processed": []}
+                    "processed": [], "inbox": events}
         result = worker.process_run(queued[0])
         result["mode"] = "once"
         result["processed"] = [queued[0]]
+        result["inbox"] = events
         return result
     finally:
         worker.release_single_active()
@@ -163,7 +168,10 @@ def worker_health(application) -> dict:
         oldest_age = None
         if queued:
             oldest_age = max(0.0, (now - queued[0].created_at).total_seconds())
-        return {"ok": True, "mode": "health",
+        from evoharness.work import inbox
+        from evoharness.work.notifications import health
+        return {"ok": True, "mode": "health", "inbox": inbox.health(session, now=now),
+                "notifications": health(session),
                 "queue": {"depth": len(queued),
                           "oldest_queued_age_seconds": oldest_age,
                           "oldest_queued_run_id": queued[0].id if queued else ""},

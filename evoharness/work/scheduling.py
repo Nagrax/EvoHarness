@@ -318,6 +318,28 @@ def qualified_assignments(session: Session, task: Task) -> list[dict]:
     return rows
 
 
+def validate_event_assignment(session: Session, context: dict) -> bool:
+    """One live assignment gate for automatic Run claim and action boundaries."""
+    if context.get('trigger') not in {'event', 'timer'}:
+        return True
+    from evoharness.governance.authorization import AuthorizationError
+    auth = context.get('authorization') or {}
+    task = session.get(Task, int(auth.get('target_id') or 0))
+    binding = context.get('execution_assignment') or {}
+    if task is None or task.tenant != context.get('tenant'):
+        raise AuthorizationError('event_task_scope_mismatch')
+    from evoharness.work.event_sources import validate_message_event
+    for event in context.get('inbox_events', []):
+        reason = validate_message_event(session, task, event.get('source_key', ''), event.get('payload', {}))
+        if reason:
+            raise AuthorizationError(reason)
+    if not any(item['assignment_id'] == binding.get('assignment_id')
+               and item['membership_id'] == binding.get('membership_id')
+               for item in qualified_assignments(session, task)):
+        raise AuthorizationError('event_assignment_inactive')
+    return True
+
+
 def _crew(session: Session, task_id: int) -> dict:
     """读取 DE-38 临时组队（如有）：执行人取组队 executor，审阅者随 Run 传递。"""
     members = [row for row in session.scalars(select(TaskCrewMember).where(
@@ -438,7 +460,8 @@ def schedule_pending(session: Session, *, org_id: str, context_factory,
                      worker: str = "scheduler", output_root: str = "out",
                      estimated_tokens: int = DEFAULT_ESTIMATED_TOKENS,
                      lease_ttl_seconds: int = DEFAULT_LEASE_TTL_SECONDS,
-                     max_candidates: int = 50) -> dict:
+                     max_candidates: int = 50, task_ids: set[int] | None = None,
+                     trigger: str = 'human', source_event_key: str = '') -> dict:
     """对单组织做一轮确定性调度，返回可审计报告（不新增调度状态）。
 
     - context_factory(session, task, assignment) -> (context, validate_context)：
@@ -451,26 +474,33 @@ def schedule_pending(session: Session, *, org_id: str, context_factory,
       绝不创建 Agent、不复制任务。
     """
     now = now or utcnow()
+    if trigger not in {'human', 'event', 'timer'}:
+        raise ValueError('invalid_run_trigger')
     expire_leases(session, now=now)
     report: dict = {"org_id": org_id, "capacity": max_concurrency,
                     "resumed": [], "scheduled": [], "waiting": [],
                     "active_runs": 0}
     paused_runs = list(session.scalars(select(ExecutionRun).where(
-        ExecutionRun.state == "paused").order_by(ExecutionRun.created_at)))
+        ExecutionRun.state == "paused").order_by(ExecutionRun.created_at))) if trigger == 'human' else []
     for run in paused_runs:
         if len(report["resumed"]) + _active_count(session) >= max_concurrency:
             break
         task = session.get(Task, run.task_id)
-        if task is None or task.org_id != org_id:
+        if task is None or task.org_id != org_id or (task_ids is not None and task.id not in task_ids):
             continue
         resume_paused_run(session, run.id)
         report["resumed"].append({"run_id": run.id, "task_key": task.task_key})
 
-    candidates = list(session.scalars(select(Task).where(
+    candidates_query = select(Task).where(
         Task.org_id == org_id, Task.workflow_kind == "delegated_delivery",
-        Task.status == "queued").order_by(
+        Task.status.in_({'queued', 'waiting_acceptance'} if trigger != 'human' else {'queued'}))
+    if task_ids is not None:
+        candidates_query = candidates_query.where(Task.id.in_(task_ids))
+    candidates = list(session.scalars(candidates_query.order_by(
         Task.due_at.is_(None), Task.due_at, Task.id).limit(max_candidates)))
     for task in candidates:
+        if task_ids is not None and task.id not in task_ids:
+            continue
         if _active_count(session) >= max_concurrency:
             report["waiting"].append({"task_key": task.task_key,
                                       "reason": "no_capacity"})
@@ -488,7 +518,7 @@ def schedule_pending(session: Session, *, org_id: str, context_factory,
         executor = assignments[0]
         acquired: list[ResourceLease] = []
         blocked: dict | None = None
-        for spec in required_resources(task):
+        for spec in (required_resources(task) if trigger == 'human' else []):
             lease = acquire_lease(session, org_id=org_id,
                                   resource_kind=spec["kind"],
                                   resource_key=spec["key"],
@@ -508,6 +538,9 @@ def schedule_pending(session: Session, *, org_id: str, context_factory,
             continue
         try:
             context, validate_context = context_factory(session, task, executor)
+            context = dict(context)
+            if trigger != 'human':
+                context['trigger'] = trigger
             run = _open_run(session, task)
             reservation_id = _ensure_reservation(
                 session, task, run, org_id=org_id, space_id=task.space_id,
@@ -518,7 +551,7 @@ def schedule_pending(session: Session, *, org_id: str, context_factory,
                     run = execution.request_run(
                         session, task_id=task.id, context=context,
                         actor_id=executor["assignment_id"], output_root=output_root,
-                        idempotency_key=f"sched|{task.task_key}|{task.revision}",
+                        idempotency_key=f"sched|{task.task_key}|{task.revision}" + (f"|{source_event_key}" if source_event_key else ""),
                         validate_context=validate_context)
                 except Exception:
                     # 派工失败不泄漏预留（等待/失败同样归集，没有免费副作用）

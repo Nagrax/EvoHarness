@@ -1,6 +1,9 @@
 """Legacy channel adapter over the single product outbox implementation."""
 import logging
+import json
+from dataclasses import replace
 from evoharness import outbox as _core
+from evoharness.outbox_pacing import resolve_policy
 from evoharness.outbox import *
 from evoharness.governance import decisions as _governance
 from app.core.config import get_settings
@@ -50,7 +53,23 @@ def _resolve_user_token(session_factory, payload: dict) -> str:
 
 
 
+def _reply_pacing(row):
+    settings = get_settings()
+    configured = resolve_policy(settings, tenant=row.tenant)
+    payload = json.loads(row.payload_json)
+    if (row.kind == "reply" and row.target_type == "message"
+            and payload.get("delivery_cause") == "incoming_reply"
+            and configured.scope == "unattended"):
+        # Direct replies retain the channel's approved response window. The
+        # common recipient gap/cap and all authority/identity checks still apply.
+        configured = replace(configured,
+            timezone=settings.daily_report_timezone,
+            quiet_start=f"{settings.auto_reply_end_hour % 24:02d}:00",
+            quiet_end=f"{settings.auto_reply_start_hour:02d}:00")
+    return configured
+
+
 def dispatch_outbox(session_factory, *, transport=None, limit=20, now=None, outbox_id=None):
     return _core.dispatch_outbox(session_factory, transport=transport or get_transport(),
         limit=limit, now=now, outbox_id=outbox_id, policy=get_settings(),
-        precheck=_precheck, user_token_resolver=_resolve_user_token)
+        precheck=_precheck, user_token_resolver=_resolve_user_token, pacing=_reply_pacing)

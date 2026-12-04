@@ -126,7 +126,7 @@ CONCURRENCY_SAFE_TOOLS = {"read_file", "list_files", "grep_search"}
 tool_definitions: list[ToolDef] = [
     {
         "name": "read_file",
-        "description": "Read the contents of a file. Returns the file content with line numbers.",
+        "description": "Read a text file with line numbers. Use a suitable image/OCR tool for binary images.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -546,6 +546,15 @@ def _is_protected_config_edit(raw_path: str) -> bool:
 def _read_file(inp:dict) -> "ToolResult":
     try:
         path = _resolve_tool_path(inp["file_path"])
+        with path.open("rb") as stream:
+            signature = stream.read(8)
+        media_type = ("image/png" if signature.startswith(b"\x89PNG\r\n\x1a\n")
+                      else "image/jpeg" if signature.startswith(b"\xff\xd8\xff") else "")
+        if media_type:
+            return ToolResult(
+                f"Error: read_file reads text; this file is {media_type}. Use a suitable image/OCR tool.",
+                status=TOOL_FAILED, error_code="binary-file",
+                metadata={"path": str(path), "media_type": media_type})
         content = read_text_migrating(path)
         lines = content.split("\n")
         numbered = "\n".join(f"{i + 1:4d} | {line}" for i, line in enumerate(lines))
@@ -1102,6 +1111,8 @@ async def _run_shell_async(inp: dict) -> "ToolResult":
     /api/health 等协同工作无法响应（实测 4 秒内只有 3 次采样机会）。这里改成真正
     异步的子进程，并在超时或取消时 `taskkill /T`（POSIX killpg）回收子孙进程。
     """
+    from agents.process_env import child_environment
+
     timeout_ms = _coerce_timeout_ms(inp.get("timeout"))
     timeout_s = timeout_ms / 1000
     started = time.time()
@@ -1118,12 +1129,14 @@ async def _run_shell_async(inp: dict) -> "ToolResult":
                 command,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
+                env=child_environment(),
             )
         else:
             proc = await asyncio.create_subprocess_exec(
                 "/bin/sh", "-c", command,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
+                env=child_environment(),
                 start_new_session=True,
             )
         try:

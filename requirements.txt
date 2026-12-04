@@ -8,3 +8,8 @@ uvicorn>=0.29.0
 pywebview==6.2.1
 watchfiles==1.2.0
 -r requirements-organization.txt
+
+# EH-12 凭据存储（可选）：Windows 优先走系统 DPAPI，不需要本包；其它平台用
+# 本地密钥文件 + AES-GCM，需要 cryptography。缺失时 SecretStore 会显式报
+# secret_backend_unavailable，不会静默降级成明文。
+cryptography>=42.0.0

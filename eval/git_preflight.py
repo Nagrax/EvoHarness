@@ -30,7 +30,14 @@ SENSITIVE_PATH = [
     r"(^|/)\.envrc$",
     r"\.key$", r"\.pem$", r"\.p12$", r"\.pfx$",
     r"LIVE_BUDGET\.json$",
-    r"credentials",
+    # 凭据「文件」仍是高危，但不能再按裸子串 `credentials` 判——那样会把源码目录
+    # `evoharness/credentials/`（EH-12 的 SecretRef 存储模块）也算成敏感路径，
+    # 使 legit 的源码文件永远无法通过 preflight（复核 B1）。这里只匹配
+    # 文件名/后缀形态，不匹配目录段：`credentials/`、`credentials/store.py` 不命中，
+    # `credentials.json`、`deploy.credentials`、`*credential*.json` 仍命中。
+    r"(^|/)credentials($|\.(json|ya?ml|toml|ini|cfg|conf|txt|env)$)",
+    r"\.credentials$",
+    r"(?i)(^|/)[^/]*credential[^/]*\.(json|ya?ml|toml|ini|cfg|conf|txt|env)$",
     r"browser-profile",
     r"(^|/)\.ssh/",
     r"id_rsa",

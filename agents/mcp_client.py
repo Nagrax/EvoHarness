@@ -108,7 +108,7 @@ class McpConnection:
         self.command = command
         # 启动命令附带的参数。
         self.args = args or []
-        # 额外环境变量。连接时会和当前进程环境变量合并。
+        # 显式部署环境变量。仅与精简后的非凭据宿主环境合并。
         self.env = env or {}
         # MCP Server 子进程对象。连接成功前为空。
         self._process: asyncio.subprocess.Process | None = None
@@ -125,8 +125,9 @@ class McpConnection:
 
     async def connect(self) -> None:
         """启动 MCP Server 子进程，并开始后台读取它的 stdout。"""
-        # 子进程环境变量 = 当前进程环境变量 + 配置里声明的额外变量。
-        merged_env = {**os.environ, **self.env}
+        # 子进程仅继承运行所需环境；额外变量必须由部署配置显式授权。
+        from agents.process_env import child_environment
+        merged_env = child_environment(self.env)
         # Windows 上 npx/node 等命令实际是 .cmd 批处理，create_subprocess_exec
         # 不走 shell 时无法按裸名找到它们；用 shutil.which 解析真实可执行路径。
         resolved = shutil.which(self.command) or self.command

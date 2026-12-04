@@ -216,6 +216,33 @@ class InboxEvent(Base):
     payload_hash: Mapped[str] = mapped_column(String(64), default="")
     received_at: Mapped[datetime] = mapped_column(default=utcnow)
     processed_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
+    source_key: Mapped[str] = mapped_column(Text, default='')
+    task_id: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    payload_json: Mapped[str] = mapped_column(Text, default='{}')
+    status: Mapped[str] = mapped_column(String(24), default='pending', index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    claim_token: Mapped[str] = mapped_column(String(64), default='')
+    lease_until: Mapped[Optional[datetime]] = mapped_column(nullable=True)
+    next_at: Mapped[datetime] = mapped_column(default=utcnow)
+    done_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
+    last_error: Mapped[str] = mapped_column(Text, default='')
+
+
+class WorkTimer(Base):
+    __tablename__ = 'work_timers'
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    tenant: Mapped[str] = mapped_column(String(64), index=True)
+    task_id: Mapped[int] = mapped_column(Integer, index=True)
+    owner: Mapped[str] = mapped_column(String(128), index=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    due_at: Mapped[datetime] = mapped_column(index=True)
+    rule_json: Mapped[str] = mapped_column(Text, default='{}')
+    note: Mapped[str] = mapped_column(Text, default='')
+    status: Mapped[str] = mapped_column(String(16), default='active', index=True)
+    set_by: Mapped[str] = mapped_column(String(16), default='user')
+    fired_at: Mapped[Optional[datetime]] = mapped_column(nullable=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
 
 
 class Message(Base):
@@ -543,6 +570,8 @@ class Outbox(Base):
     # R09 回执对账：记录真实发送身份（""=非身份通道 / "user" / "bot"），
     # fallback 以 bot 发出时不得伪装成本人发送。
     sent_identity: Mapped[str] = mapped_column(String(16), default="")
+    merged_into: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    merged_ids_json: Mapped[str] = mapped_column(Text, default='[]')
     last_error: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
@@ -617,6 +646,7 @@ __all__ = [
     "ExperienceHead",
     "ExperienceStatus",
     "InboxEvent",
+    "WorkTimer",
     "Message",
     "ModelLedger",
     "Outbox",

@@ -37,6 +37,11 @@ KNOWN_UNWIRED = {
     # (the popup navigating itself), so no frontend JS fetches it. Counting it
     # as unwired is accurate, not a gap.
     "/api/auth/feishu/callback",
+    # EH-11 员工身份投影：后端已实现并有契约断言，但右栏改用它需要界面变化；
+    # 用户 2026-12-01 明确答复「先别改这块」，故前端仍不引用。
+    "/api/work/identity",
+    # EH-12 凭据管理：用户 2026-12-01 批准后前端已接线（openSettings 保存/撤销），
+    # 不再属于未接线集合。
 }
 
 

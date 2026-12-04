@@ -19,12 +19,14 @@ from __future__ import annotations
 import argparse
 import ast
 import json
+import os
 import re
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 SCAN_DIRS = ("agents", "server", "eval")
 SKIP_PARTS = {"__pycache__", ".pytest_cache", "runs", "node_modules"}
+IMPORT_SKIP_DIRS = SKIP_PARTS | {".git", ".venv", "venv", "scratch", "data", ".evoharness"}
 TEST_PREFIX = "test_"
 
 
@@ -90,9 +92,13 @@ def _imported_modules(root: Path) -> set[str]:
     import ast as _ast
 
     referenced: set[str] = set()
-    for path in root.rglob("*.py"):
-        if ".venv" in path.parts or "node_modules" in path.parts:
-            continue
+    # Runtime snapshots and environment dependencies are not source consumers.
+    # Prune before descent: filtering after rglob still walks every artifact.
+    paths = []
+    for directory, children, names in os.walk(root):
+        children[:] = sorted(name for name in children if name not in IMPORT_SKIP_DIRS)
+        paths.extend(Path(directory) / name for name in sorted(names) if name.endswith(".py"))
+    for path in paths:
         try:
             tree = _ast.parse(path.read_text(encoding="utf-8", errors="replace"))
         except SyntaxError:

@@ -373,6 +373,7 @@ def process_incoming(
                 "draft_id": draft.id,
                 "reply_in_thread": bool(message.thread_id),
                 "auto": True,
+                "delivery_cause": "incoming_reply",
                 **_mention_hint(session, message),
             },
             policy_version=settings.policy_version,

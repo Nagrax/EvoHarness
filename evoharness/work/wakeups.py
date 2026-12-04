@@ -184,6 +184,7 @@ def evaluate(
     recipient_ok: Callable[[str], bool] | None = None,
     enqueue: EnqueuePort | None = None,
     output_root: str = "out",
+    start_runs: bool = True,
 ) -> dict:
     """评估一批唤醒事件；返回可审计报告，不自动调模型。
 
@@ -205,7 +206,7 @@ def evaluate(
                       cooldown_seconds=cooldown_seconds,
                       validate_context=validate_context,
                       recipient_ok=recipient_ok,
-                      enqueue_port=enqueue_port, output_root=output_root)
+                      enqueue_port=enqueue_port, output_root=output_root, start_runs=start_runs)
     report["idleChecks"] = len(report["skipped"])
     session.flush()
     return report
@@ -214,7 +215,7 @@ def evaluate(
 def _evaluate_one(session: Session, event: WakeEvent, report: dict, *, now: datetime,
                   cooldown_seconds: int, validate_context: Callable | None,
                   recipient_ok: Callable[[str], bool] | None,
-                  enqueue_port: EnqueuePort, output_root: str) -> None:
+                  enqueue_port: EnqueuePort, output_root: str, start_runs: bool = True) -> None:
     def skip(reason: str) -> None:
         report["skipped"].append({"kind": event.kind, "taskKey": event.task_key,
                                   "reason": reason})
@@ -263,13 +264,15 @@ def _evaluate_one(session: Session, event: WakeEvent, report: dict, *, now: date
         seq = last_seq + 1 if progressed else last_seq
     # 依赖恢复：先经唯一状态机入口放行，再经同一 Run 服务幂等起 Run。
     run_info = None
-    if event.kind == "dependency_resolved" and state.is_delegated(task):
+    if start_runs and event.kind == "dependency_resolved" and state.is_delegated(task):
         run_info = _maybe_start_run(session, task, event, report,
                                     validate_context=validate_context,
                                     output_root=output_root)
     # 发信意图：task+reason+revision+recipient+notifySeq，outbox 层幂等。
     intent = f"wakeup|{task.task_key}|{event.kind}|{task.revision}|{recipient}|{seq}"
     payload = {
+        "auto": True,
+        "trigger": "event",
         "text": (f"【{task.task_key}】负责人 {recipient}：{REASON_TEXT[event.kind]}。"
                  f"截止：{_due_text(task)}。处理入口：{_entry(task)}"),
         "owner": recipient,
