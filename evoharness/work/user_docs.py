@@ -44,6 +44,12 @@ class UserDocument(Base):
     updated_by: Mapped[str] = mapped_column(String(64), default="")
     state: Mapped[str] = mapped_column(String(16), default="active", index=True)
     deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    # 上传文件才有值；人写文档保持 text/markdown（_view 的历史口径）。
+    # server_default 必须给：迁移测试用当前模型 create_all 造"存量库"再以
+    # 不含新列的裸 SQL 播种，只有 DDL 默认值能让这种 INSERT 不撞 NOT NULL。
+    content_type: Mapped[str] = mapped_column(String(128), default="text/markdown",
+                                              server_default="text/markdown")
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
 
@@ -61,8 +67,10 @@ def _view(row: UserDocument, *, with_content: bool = False) -> dict:
         "updated_by": row.updated_by,
         "updated_at": row.updated_at.isoformat() if row.updated_at else "",
         "created_at": row.created_at.isoformat() if row.created_at else "",
-        "content_type": "text/markdown",
-        "size": len(row.content_text or ""),
+        # 上传文件按真实 MIME（类型筛选下拉靠它）；人写文档保持原口径
+        "content_type": row.content_type or "text/markdown",
+        "size": int(row.size_bytes or 0) if (row.kind or "document") == "file"
+                else len(row.content_text or ""),
     }
     if with_content:
         item["content"] = row.content_text or ""
@@ -380,6 +388,52 @@ def create_folder(session: Session, *, parent_id: str = "", title: str,
     session.add(row)
     session.flush()
     return {**_view(row, with_content=True), "action": "created"}
+
+
+def upload_file(session: Session, *, title: str, org_id: str = "", space_id: str = "",
+                parent_id: str = "", content_hash: str = "", size: int = 0,
+                content_type: str = "", actor: str = "", principal=None) -> dict:
+    """登记一个上传文件（字节由 server/app.py 落盘，这里只管行）。
+
+    doc_id 从 (org, space, owner, parent, 标题, 内容哈希) 派生：同一文件重复
+    上传命中同一行（action=unchanged），不堆重复行——与 save_document 的
+    幂等语义一致。软删过的行重新上传时复活（restored），同 save_document。
+    """
+    actor = _actor(principal, actor)
+    _scope(session, principal, org_id, space_id)
+    _parent(session, parent_id, org_id, space_id, principal)
+    title = (title or "").strip() or "未命名文件"
+    content_hash = content_hash or ""
+    content_type = (content_type or "").strip() or "application/octet-stream"
+    owner = str(principal.get("subject") or "") if principal is not None else ""
+    doc_id = "file_" + sha256_json([org_id, space_id, owner, parent_id, title, content_hash])[:32]
+    row = session.get(UserDocument, doc_id)
+    if row is not None:
+        _access(session, principal, row)
+        if (row.org_id, row.space_id, (row.parent_id or "")) != (org_id, space_id, parent_id):
+            raise DocumentError("document_scope_mismatch")
+        if not row.deleted and row.state == "active":
+            return {**_view(row), "action": "unchanged"}
+        # 软删后重新上传：复活，同 save_document 的 restored 分支
+        row.deleted = False
+        row.state = "active"
+        row.title = title
+        row.content_hash = content_hash
+        row.content_type = content_type
+        row.size_bytes = int(size or 0)
+        row.revision = int(row.revision or 1) + 1
+        row.updated_by = actor
+        row.updated_at = utcnow()
+        session.flush()
+        return {**_view(row), "action": "restored"}
+    row = UserDocument(
+        doc_id=doc_id, org_id=org_id, space_id=space_id, parent_id=parent_id,
+        kind="file", title=title, revision=1, content_hash=content_hash,
+        content_text="", content_type=content_type, size_bytes=int(size or 0),
+        created_by=actor, updated_by=actor)
+    session.add(row)
+    session.flush()
+    return {**_view(row), "action": "created"}
 
 
 def move_document(session: Session, *, doc_id: str, parent_id: str = "",

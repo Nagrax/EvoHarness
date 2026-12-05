@@ -8,7 +8,9 @@ from server.capabilities import runtime_capabilities
     ('local', False, False, False, None, True, True, True),
     ('hosted-admin', True, False, False, {'subject': 'root', 'admin': True}, True, True, True),
     ('hosted-member', True, False, False, {'subject': 'alice', 'org_ids': ['a']}, False, True, True),
-    ('managed', True, True, False, {'subject': 'alice', 'org_ids': ['a']}, False, False, True),
+    # managed：资料库按部署方决定开放（LIBRARY_API 白名单）→ documents=True；
+    # 共享宿主运行时仍不宣传 → shared=False
+    ('managed', True, True, False, {'subject': 'alice', 'org_ids': ['a']}, False, True, True),
     ('public-demo', True, False, True, {'subject': 'root', 'admin': True}, False, False, False),
 ])
 def test_five_assemblies(mode, hosted, managed, demo, principal, shared, documents, write):

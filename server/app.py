@@ -20,6 +20,7 @@ import sqlite3
 import time
 from pathlib import Path
 import hashlib
+import mimetypes
 
 from dotenv import find_dotenv, load_dotenv
 
@@ -2814,6 +2815,115 @@ async def docs_delete(request: Request, payload: DocWrite):
     except _WorkUnavailable as exc:
         return {"ok": False, "reason_code": exc.code, "data": None}
     return {"ok": True, "data": {"doc_id": payload.doc_id.strip()}}
+
+# ---------------------------------------------------------------------------
+# 资料库上传本地文件：与 /api/attachments 同款 raw-bytes 通道（XHR 拿 onprogress），
+# 但字节落 data/library_files/<doc_id>/，并登记 user_documents 行（kind="file"）。
+# 下载走 get_document 的 _access（owner-only，管理员也不例外，同 EH-05 口径）。
+# ---------------------------------------------------------------------------
+
+# 邀请制工作区的 systemd 单元用 ProtectSystem=strict：代码目录只读，只有
+# StateDirectory（/var/lib/evoharness-*）可写。默认仍落在代码目录的 data/ 下
+# （本地/docker 挂载 ./data 时直接可用），常驻部署用 env 指到可写目录。
+_LIBRARY_FILES_DIR = Path(os.environ.get("EVOHARNESS_LIBRARY_FILES_DIR", "").strip()
+                          or ROOT / "data" / "library_files")
+
+
+@app.post("/api/docs/upload")
+async def docs_upload(request: Request, name: str = "", org: str = "",
+                      space: str = "", parent_id: str = "", actor: str = ""):
+    """接收一个文件的原始字节，登记成资料库行（前端 XHR 逐文件调用）。
+
+    幂等：同名同内容重复上传返回同一 doc_id（action=unchanged）；
+    超限返回 413 与 reason_code=file_too_large（对齐附件的 PAYLOAD_TOO_LARGE）。
+    """
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    raw = await request.body()
+    if not raw:
+        return {"ok": False, "reason_code": "empty_body", "data": None}
+    if len(raw) > _ATTACHMENT_MAX_BYTES:
+        return JSONResponse(
+            status_code=413,
+            content={
+                "ok": False,
+                "reason_code": "file_too_large",
+                "limit_bytes": _ATTACHMENT_MAX_BYTES,
+                "size_bytes": len(raw),
+                "data": None,
+            },
+        )
+    # 用户文件名绝不拼进磁盘路径：先清洗（防穿越），MIME 按扩展名猜测
+    safe_name = _safe_attachment_name(name or request.headers.get("x-attachment-name", ""))
+    content_type = mimetypes.guess_type(safe_name)[0] or "application/octet-stream"
+    digest = hashlib.sha256(raw).hexdigest()
+    from evoharness.work.user_docs import upload_file, DocumentError
+    try:
+        with _docs_session() as session:
+            saved = upload_file(session, title=safe_name, org_id=org.strip(),
+                                 space_id=space.strip(), parent_id=parent_id.strip(),
+                                 content_hash=digest, size=len(raw),
+                                 content_type=content_type, actor=actor.strip(),
+                                 principal=principal)
+    except DocumentError as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    # 行先建、字节后写：写盘失败时行还在，重传同一文件会命中同一 doc_id 自愈
+    try:
+        folder = _LIBRARY_FILES_DIR / str(saved["doc_id"])
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / safe_name).write_bytes(raw)
+        (folder / ".meta.json").write_text(
+            json.dumps({"name": safe_name, "size": len(raw), "sha256": digest,
+                        "content_type": content_type}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    except OSError:
+        return {"ok": False, "reason_code": "file_write_failed", "data": None}
+    return {"ok": True, "data": saved}
+
+
+@app.get("/api/docs/file")
+async def docs_file(request: Request, doc_id: str = ""):
+    """下载资料库里的一个上传文件（kind='file'）。
+
+    归属校验在取字节**之前**：拒绝时只返回 reason_code，响应体不含任何
+    文件内容（同 /api/attachments/item 的口径，不能先取字节再判断）。
+    """
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    from evoharness.work.user_docs import get_document, DocumentError
+    try:
+        with _docs_session() as session:
+            item = get_document(session, doc_id=doc_id.strip(), principal=principal)
+    except DocumentError as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    if item is None:
+        return {"ok": False, "reason_code": "doc_not_found", "data": None}
+    if item.get("kind") != "file":
+        return {"ok": False, "reason_code": "not_a_file", "data": None}
+    folder = _LIBRARY_FILES_DIR / item["doc_id"]
+    meta_path = folder / ".meta.json"
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.is_file() else {}
+    except (OSError, ValueError):
+        meta = {}
+    if not isinstance(meta, dict):
+        meta = {}
+    # 下载名以 .meta.json 为准（改名后行标题可能已不是合法文件名），再清洗一次
+    safe_name = _safe_attachment_name(
+        str(meta.get("name") or item.get("title") or "file"))
+    path = folder / safe_name
+    if not path.is_file():
+        return {"ok": False, "reason_code": "file_not_found", "data": None}
+    return FileResponse(path, filename=safe_name,
+                        media_type=str(meta.get("content_type") or
+                                       "application/octet-stream"))
 
 # ---------------------------------------------------------------------------
 # 消息附件（multipart 真实上传）
