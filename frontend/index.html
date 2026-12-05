@@ -2660,6 +2660,8 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 body[data-view="settings"] #settingsView{display:flex;flex-direction:row}
 body[data-view="settings"] #app{grid-template-columns:var(--app-rail-width) minmax(0,1fr)}
 body[data-view="settings"] #boardPanel,body[data-view="settings"] .wiki-side{display:none}
+/* 设置页是整页视图：Linger settings-page.tsx 没有任务侧栏，进设置时右栏不参与布局。 */
+body[data-view="settings"] #rpanel{display:none}
 .set-nav{flex:none;width:228px;border-right:1px solid var(--app-border);padding:16px 12px;display:flex;flex-direction:column;gap:4px}
 .set-nav h1{font-size:18px;font-weight:580;line-height:24px;margin:2px 8px 14px;color:var(--app-ink)}
 .set-nav button{display:block;padding:7px 10px;border-radius:8px;font-size:14px;color:var(--app-muted);cursor:pointer;text-align:left;background:none;border:0;font-family:inherit}

@@ -59,6 +59,8 @@ def test_settings_is_a_full_page_view_with_linger_layout():
     assert 'body[data-view="settings"] #settingsView{display:flex;flex-direction:row}' in t
     assert ".set-nav{flex:none;width:228px;" in t
     assert "@media (max-width:760px){" in t and 'body[data-view="settings"] #settingsView{flex-direction:column}' in t
+    # 设置页是整页视图：右栏（Agent 侧栏）不参与布局，否则会把设置内容挤到右边
+    assert 'body[data-view="settings"] #rpanel{display:none}' in t
     for section in ("profile", "org"):
         assert f'data-set-sec="{section}"' in t
 
