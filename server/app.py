@@ -20,6 +20,7 @@ import sqlite3
 import time
 from pathlib import Path
 import hashlib
+from uuid import uuid4
 
 from dotenv import find_dotenv, load_dotenv
 
@@ -1163,13 +1164,76 @@ async def voice_transcribe(req: VoiceRequest):
     if len(raw) > 25 * 1024 * 1024:
         return {"ok": False, "error": "audio_too_large",
                 "message": "单段录音上限 25MB（约 10 分钟）。"}
+    return await transcribe_audio(raw, req.format, req.language, req.provider or "local")
 
-    if (req.provider or "local") == "feishu":
-        return await _voice_feishu(raw, req.format)
+
+# ── 语音转写后端（Linger 的语音要配 Soniox / xAI 密钥才可用；这里对应两种来源）──
+#   EVOHARNESS_ASR_URL          OpenAI 兼容转写接口的完整地址（…/audio/transcriptions）
+#   EVOHARNESS_ASR_MODEL        模型名，默认 whisper-1
+#   EVOHARNESS_ASR_API_KEY      密钥，缺省复用 API_KEY
+# 都没配时回落本机 Whisper（需要 whisper + ffmpeg）。
+_ASR_URL = _clean(os.environ.get("EVOHARNESS_ASR_URL"))
+_ASR_MODEL = _clean(os.environ.get("EVOHARNESS_ASR_MODEL")) or "whisper-1"
+_ASR_KEY = _clean(os.environ.get("EVOHARNESS_ASR_API_KEY")) or API_KEY
+
+
+def _local_asr_available() -> bool:
+    import importlib.util
+    import shutil
+
+    try:
+        return importlib.util.find_spec("whisper") is not None and shutil.which("ffmpeg") is not None
+    except (ImportError, ValueError):
+        return False
+
+
+_ASR_BACKEND = "remote" if _ASR_URL else ("local" if _local_asr_available() else "")
+
+
+def _transcribe_remote(raw: bytes, fmt: str, language: str) -> dict:
+    """把录音以 multipart 交给 OpenAI 兼容的转写接口，取回 {"text": ...}。"""
+    import mimetypes
+    import urllib.error
+    import urllib.request
+
+    ext = fmt if fmt in {"wav", "m4a", "ogg", "mp3", "webm"} else "webm"
+    boundary = "----evoharness" + os.urandom(8).hex()
+    head = (f'--{boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\n{_ASR_MODEL}\r\n').encode()
+    if language:
+        head += (f'--{boundary}\r\nContent-Disposition: form-data; name="language"\r\n\r\n{language}\r\n').encode()
+    head += (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="audio.{ext}"\r\n'
+             f"Content-Type: {mimetypes.guess_type('audio.' + ext)[0] or 'application/octet-stream'}\r\n\r\n").encode()
+    body = head + raw + f"\r\n--{boundary}--\r\n".encode()
+    request = urllib.request.Request(_ASR_URL, data=body, method="POST", headers={
+        "Authorization": "Bearer " + _ASR_KEY,
+        "Content-Type": "multipart/form-data; boundary=" + boundary})
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            payload = json.loads(response.read(1 << 20).decode("utf-8", "replace"))
+    except urllib.error.HTTPError as error:
+        # 服务商的错误正文可能回显请求内容，这里只报状态码
+        error.read(1)
+        return {"ok": False, "error": "transcribe_provider_rejected",
+                "message": f"转写服务返回 {error.code}", "data": None}
+    except (urllib.error.URLError, OSError, ValueError) as error:
+        return {"ok": False, "error": "transcribe_provider_unreachable",
+                "message": f"转写服务不可达：{error}", "data": None}
+    text = str((payload.get("text") if isinstance(payload, dict) else "") or "").strip()
+    return {"ok": True, "data": {"text": text, "provider": "openai-compatible",
+                                 "language": language, "segments": []}}
+
+
+async def transcribe_audio(raw: bytes, fmt: str = "", language: str = "", provider: str = "local") -> dict:
+    """录音字节 → 文字：配置了转写服务就转发给服务商，否则走本机 Whisper。"""
+    if _ASR_BACKEND == "remote":
+        return await asyncio.get_running_loop().run_in_executor(
+            None, _transcribe_remote, raw, (fmt or "").strip().lower(), (language or "").strip())
+    if provider == "feishu":
+        return await _voice_feishu(raw, fmt)
 
     wav = None
     try:
-        wav = _voice_decode_audio(raw, req.format)
+        wav = _voice_decode_audio(raw, fmt)
     except RuntimeError as error:
         reason = str(error)
         message = ("服务端找不到 ffmpeg，无法解码浏览器录音。"
@@ -1178,12 +1242,12 @@ async def voice_transcribe(req: VoiceRequest):
         return {"ok": False, "error": reason.split(":")[0], "message": message}
 
     try:
-        result = await _voice_whisper(wav, req.language)
+        result = await _voice_whisper(wav, language)
         text = str(result.get("text") or "").strip()
         return {"ok": True, "data": {
             "text": text,
             "provider": "whisper-base",
-            "language": result.get("language") or req.language,
+            "language": result.get("language") or language,
             # Linger 的语音草稿保留分段，用户可逐段改
             "segments": [
                 {"start": round(float(seg.get("start") or 0), 2),
@@ -1446,6 +1510,55 @@ async def skills_overview():
         "champion_count": len(champions) if isinstance(champions, dict) else 0,
         "has_report": bool(report),
     }
+
+
+# ---------------------------------------------------------------------------
+# 本机技能导入：把用户粘贴/选择的 SKILL.md 正文写成用户级技能
+# （~/.evoharness/skills/<name>/SKILL.md）。工作区账号走
+# /api/access/skills/import，按组织 / 空间 / 本人范围生成文件头。
+# ---------------------------------------------------------------------------
+
+class SkillImportRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    description: str = Field(default="", max_length=500)
+    content: str = Field(min_length=1, max_length=60000)
+
+
+@app.post("/api/skills/import")
+async def skills_import(body: SkillImportRequest):
+    from agents.skill_evolution import _skill_io_path
+    from agents.skills import reset_skill_cache
+
+    name = body.name.strip().lower()
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,47}", name):
+        return JSONResponse(status_code=400, content={"ok": False, "reason_code": "skill_name_invalid"})
+    content = body.content.replace("\r\n", "\n").lstrip("\ufeff")
+    # 粘贴整份 SKILL.md 时只取正文；文件头由服务端生成，避免用户自带 name/scope 越权。
+    if content.startswith("---"):
+        _head, sep, rest = content.partition("\n---")
+        if sep:
+            content = rest.lstrip("-").lstrip("\n")
+    if not content.strip():
+        return JSONResponse(status_code=400, content={"ok": False, "reason_code": "skill_content_required"})
+    description = re.sub(r"\s+", " ", re.sub(r"[:#\"'{}[\]&*!|>%@`]", " ", body.description)).strip()[:500]
+    configured = os.getenv("EVOHARNESS_SKILLS_ROOT", "").strip()
+    root = Path(configured) if configured else Path.home() / ".evoharness" / "skills"
+    directory = _skill_io_path(root / name)
+    target = directory / "SKILL.md"
+    if target.is_file():
+        return JSONResponse(status_code=409, content={"ok": False, "reason_code": "skill_already_exists"})
+    directory.mkdir(parents=True, exist_ok=True)
+    staged = directory / f".i-{uuid4().hex[:12]}"
+    try:
+        staged.write_text(
+            f"---\nname: {name}\ndescription: {description}\nversion: 1.0.0\n---\n{content.strip()}\n",
+            encoding="utf-8",
+        )
+        os.replace(staged, target)
+    finally:
+        staged.unlink(missing_ok=True)
+    reset_skill_cache()
+    return {"ok": True, "data": {"skill": name}}
 
 
 # ---------------------------------------------------------------------------
@@ -1725,6 +1838,8 @@ async def health():
         "server_key_default": bool(ALLOW_SERVER_KEY and API_KEY),
         # 当前服务端推理强度档位；无配置项时为空串（键必须存在，前端在读）。
         "reasoning_effort": _server_reasoning_effort(),
+        # 语音转写后端：remote（配置了转写服务）/ local（本机 Whisper）/ 空串 = 这台服务器语音关闭
+        "voice_transcription": _ASR_BACKEND,
     }
 
 
@@ -2357,7 +2472,36 @@ async def work_org_view(request: Request, org: str = ""):
             "evidence_refs": [],
         }
     from evoharness.__main__ import org_view
-    return org_view(api, org_id=org, principal=principal)
+    result = org_view(api, org_id=org, principal=principal)
+    if getattr(getattr(request, "state", None), "workspace_principal", None) \
+            and isinstance(result, dict) and result.get("ok"):
+        _name_workspace_members(api, (result.get("data") or {}).get("memberships"))
+    return result
+
+
+def _name_workspace_members(api, memberships) -> None:
+    """工作区的人类成员在成员表里只有内部 subject；补上账号用户名，界面才不必把 ID 当名字显示。"""
+    from sqlalchemy import select
+    from evoharness.organization.access import Account
+
+    if not isinstance(memberships, list):
+        return
+    pending = [row for row in memberships
+               if isinstance(row, dict) and row.get("principal_kind") == "human"
+               and not row.get("display_name")]
+    if not pending:
+        return
+    subjects = [str(row.get("principal_id") or "") for row in pending]
+    try:
+        with api._session() as db:
+            names = {str(row.subject): str(row.username) for row in db.scalars(
+                select(Account).where(Account.subject.in_(subjects)))}
+    except Exception:  # noqa: BLE001
+        return
+    for row in pending:
+        name = names.get(str(row.get("principal_id") or ""))
+        if name:
+            row["display_name"] = name
 
 
 @app.get("/")
@@ -3350,7 +3494,7 @@ def _feishu_callback_page(ok: bool, message: str, open_id: str = "", name: str =
 
 
 @app.get("/api/connectors")
-async def connectors_view(org: str = ""):
+async def connectors_view(request: Request, org: str = ""):
     """连接器目录：只报真实接入状态，不伪造未接入的应用。
 
     Linger 的连接器页是 Composio 的应用清单（gmail/notion/slack…）。
@@ -3361,6 +3505,10 @@ async def connectors_view(org: str = ""):
       - catalog   Linger 式的应用清单，标注 not_connected，不做可点击伪装
     """
     org_id = (org or "").strip()
+    # 宿主的飞书历史是整机数据：工作区账号只有在组织范围内才读得到统计，
+    # 没有组织的账号只拿目录，不碰宿主库。
+    managed = getattr(getattr(request, "state", None), "workspace_principal", None)
+    host_history = managed is None or bool(org_id)
     # 飞书渠道的真实数据在 feishu-daily-agent 的独立 SQLite 里（只读打开），
     # 不是主库 data/org.db；两侧都探一次，取有数据的那一侧。
     channels = []
@@ -3375,7 +3523,7 @@ async def connectors_view(org: str = ""):
             probe_paths.append(Path(url.replace("sqlite:///", "")))
     except Exception:  # noqa: BLE001
         pass
-    for db_path in probe_paths:
+    for db_path in (probe_paths if host_history else []):
         if not db_path.exists():
             continue
         try:

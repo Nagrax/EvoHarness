@@ -246,8 +246,8 @@ color:var(--app-muted);white-space:nowrap;transition:color var(--dur) var(--ease
 content:'';position:absolute;left:12px;right:12px;bottom:2px;height:2px;border-radius:9999px;
 background:hsl(var(--town-foreground))}
 /* 页头行（Linger .wiki-home-header：flex / gap 12 / margin-bottom 28）。
-   右侧工具位放 EvoHarness 的「刷新」（zh-CN activityPanel.refresh 同词；
-   Linger 此处只在个人资料页签放「编辑个人资料」，无刷新钮）。 */
+   两个页签的右侧工具位都留空：Linger 0.2.0 的 Wiki 页签不放按钮，
+   个人资料页签的「编辑个人资料」只在已生成资料时才出现。 */
 .wiki-home-header{display:flex;align-items:center;gap:12px;margin:0 0 28px}
 .wiki-home-header .tools{margin-left:auto;display:flex;align-items:center;gap:8px}
 .landing-notice{display:flex;align-items:center;gap:8px;min-height:36px;margin:0 0 20px;
@@ -1335,9 +1335,9 @@ box-shadow:0 0 0 2px var(--app-surface);
 font-size:14px;font-weight:600;line-height:18px;letter-spacing:inherit;color:var(--app-ink);
 white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;
 }
+/* ☰「导航」只在单栏布局（≤700px）出现：那里列表栏是抽屉，靠它打开 */
 .ch-nav{display:none}
 @media (max-width:900px){
-.ch-nav{display:flex}
 .ch-left{flex:0 0 auto}
 }
 .app-group-label{font-size:11.5px;color:var(--app-placeholder);margin:12px 0 8px 2px}
@@ -1350,6 +1350,8 @@ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;
 .og-table td{padding:10px 14px;border-bottom:1px solid var(--app-border);vertical-align:middle}
 .og-table tr:last-child td{border-bottom:0}
 .og-grants{color:var(--app-muted);font-size:12px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.og-table-wrap{overflow-x:auto}
+@media (max-width:700px){.og-table{min-width:520px}.og-table td{white-space:nowrap}}
 /* 资料库文档编辑器 */
 .doc-editor{display:flex;flex-direction:column;gap:10px;max-width:860px}
 .doc-title{height:38px;font-size:16px;font-weight:580}
@@ -1445,7 +1447,9 @@ transition:opacity var(--dur),transform var(--dur-layout) var(--ease-town);
 .tst{background:hsl(var(--town-foreground));color:hsl(var(--town-primary-foreground));font-size:12.5px;padding:8px 14px;border-radius:var(--radius-pill);box-shadow:var(--town-shadow-lg);animation:toast-in .18s var(--ease-town)}
 @keyframes toast-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 dialog{border:none;border-radius:var(--radius-2xl);padding:0;width:min(480px,calc(100vw - 32px));background:var(--app-surface);box-shadow:var(--town-shadow-xl)}
-dialog::backdrop{background:hsl(var(--town-foreground)/.18)}
+/* 全局 margin 清零会把原生 <dialog> 推到左上角：这里恢复水平垂直居中，并加背景模糊 */
+dialog[open]{margin:auto;position:fixed;inset:0;height:fit-content;max-height:calc(100vh - 32px);overflow:auto}
+dialog::backdrop{background:hsl(var(--town-foreground)/.14);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 dialog form{padding:20px;display:flex;flex-direction:column;gap:12px}
 dialog h2{font-size:16px;font-weight:580}
 dialog label{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--app-muted)}
@@ -1487,13 +1491,19 @@ font-size:10.5px;color:var(--app-muted);transition:color var(--dur)}
 .app,.app[data-board="chat"],.app:not([data-board="chat"]){
   display:grid;grid-template-columns:minmax(0,1fr);
 }
-.rail{display:none}
+/* Linger 0.2.0 手机实测（☰「Room 导航」抽屉 320px = 图标轨 + 会话列表，账号菜单在图标轨底部）：
+   图标轨随抽屉一起滑出。此前整条 display:none，窄屏就没有任何入口能打开设置 / 退出登录。 */
+.rail{position:fixed;top:0;bottom:56px;left:0;width:var(--app-rail-width);background:var(--app-surface);z-index:52;
+transform:translateX(-102%);transition:transform var(--dur-layout) var(--ease-town)}
+.app.panel-open .rail{transform:none}
+.ch-nav{display:flex}
 .panel{
-position:fixed;top:0;bottom:56px;left:0;width:100%;z-index:50;border-right:0;
-transform:translateX(-102%);transition:transform var(--dur-layout) var(--ease-town);
+position:fixed;top:0;bottom:56px;left:var(--app-rail-width);width:calc(320px - var(--app-rail-width));z-index:50;border-right:0;
+transform:translateX(calc(-100% - var(--app-rail-width)));transition:transform var(--dur-layout) var(--ease-town);
 box-shadow:var(--town-shadow-xl);
 }
 .app.panel-open .panel{transform:none}
+.app.side-closed .panel{display:flex}
 .app.panel-open .panel-mask{display:block}
 .main,.app:not([data-board="chat"]) .main{
   padding-bottom:56px;border-radius:0;box-shadow:none;margin:0;
@@ -1625,7 +1635,7 @@ padding:0;background:transparent;
 }
 .rpanel[hidden]{display:none}
 .rpanel-tabs{
-display:flex;align-items:center;gap:4px;flex:none;height:36px;padding:0 1px;
+display:flex;align-items:center;gap:4px;flex:none;height:36px;padding:4px 0;
 border-bottom:1px solid var(--app-border);overflow-x:auto;scrollbar-width:none;
 }
 .rpanel-tabs::-webkit-scrollbar{display:none}
@@ -1800,8 +1810,8 @@ transition:background var(--dur) var(--ease-town)} /* Linger L292-299：rounded-
 .conn-card.on{background:var(--app-surface)} /* FE-11：Linger 已连接卡无特殊底色（L291-299 仅 selected 有 muted 底）；EvoHarness 连接状态由 meta 绿点表达 */
 .conn-card-main{display:flex;align-items:center;gap:12px;min-width:0;flex:1;text-align:left;border-radius:6px;min-height:41px} /* Linger 实测 appCardMain0 h=41（卡 67=41+24+border 2） */ /* Linger L303：gap-3 rounded-md */
 /* 40px logo 块：与 Linger 的 size-10 圆角块一致 */
-.conn-logo{width:40px;height:40px;border-radius:8px;flex:none;display:grid;place-items:center;
-background:var(--app-surface);box-shadow:var(--town-shadow-outline);overflow:hidden} /* Linger L307：size-10 rounded-lg bg-card shadow-outline；实测 40×40 圆角 8 */
+.conn-logo{width:40px;height:40px;border-radius:8px;flex:none;display:flex;align-items:center;justify-content:center;
+background:var(--app-surface);box-shadow:var(--town-shadow-outline);overflow:hidden} /* Linger L307：size-10 rounded-lg bg-card shadow-outline；实测 40×40 圆角 8、flex 居中 */
 .conn-logo svg{width:20px;height:20px;display:block}
 .conn-logo-fb{font-size:11.5px;font-weight:600;color:var(--app-muted);
 background:hsl(var(--town-muted));width:100%;height:100%;display:grid;place-items:center;
@@ -1814,20 +1824,30 @@ color:var(--app-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap} 
 background:hsl(98 48% 35%)} /* Linger L318：size-1.5 bg-[var(--app-status-success-text)]，状态绿实测 hsl(98 48% 35%) */
 .conn-meta{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:var(--app-muted);
 overflow:hidden;white-space:nowrap} /* Linger L314：mt-0.5 flex text-xs gap-1.5；绿点在行首（JS 已移） */
-.conn-connect{flex:none;border-radius:999px;border:1px solid var(--app-border);letter-spacing:.24px; /* 实测 0.24px=0.02em@12px */
-background:transparent;box-shadow:none;font-weight:470;line-height:18px} /* Linger L334-346：Button compact px-2.5 tone secondary；实测 br999 fs12 fw470 lh18 */
-.conn-websearch{margin-top:28px} /* Linger L219-222：showApps 时 mt-7 */
+/* Linger 0.2.0 实测 appCardConnect0：46.5×28、圆角 999、字号 12/行高 18、字距 .24px、
+   透明底 + 1px 边框 rgb(236,236,233)、内边距 0 10、flex 居中。来源 Button size="compact"
+   tone="secondary"：globals.css L1471-1474 height 1.75rem/radius 999px + button.tsx
+   compact "gap-1.5 px-2.5 text-xs"、secondary "border border-border bg-transparent
+   text-foreground hover:border-foreground/15 hover:bg-accent"。 */
+.conn-connect{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+height:28px;padding:0 10px;border-radius:999px;background:transparent;border:1px solid var(--app-border);
+font-size:12px;line-height:18px;font-weight:470;letter-spacing:.02em;color:var(--app-ink);
+cursor:pointer;font-family:inherit;box-shadow:none;
+transition:background-color .15s,border-color .15s,transform .15s}
+.conn-connect:hover{background:var(--app-hover);border-color:hsl(var(--town-foreground)/.15)}
+.conn-connect:active{transform:scale(.97)}
 /* Composio 引导条 */
 /* FE-11：Composio 引导条样式随横幅删除（Linger connected-apps-page.tsx 无此块；
    配置引导保留在应用管理对话框 openConnManage 内）。 */
-/* 应用管理对话框（Linger app-manage-dialog.tsx） */
+/* 应用管理对话框（Linger 0.2.0 实测：400px、水平垂直居中、背景模糊；头部 = logo + 标题 + ×） */
 .conn-dialog-mask{position:fixed;inset:0;z-index:80;display:grid;place-items:center;
-background:hsl(var(--town-foreground)/.28);padding:20px}
-.conn-dialog{width:min(440px,94vw);max-height:84vh;overflow:auto;border-radius:14px;
-background:var(--app-surface);box-shadow:var(--town-shadow-md);padding:16px 18px}
-.conn-dialog-head{display:flex;align-items:center;gap:10px;padding-bottom:12px;
-margin-bottom:14px;border-bottom:1px solid var(--app-border);font-size:14px;
-font-weight:600;color:var(--app-ink)}
+background:hsl(var(--town-foreground)/.14);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:20px}
+.conn-dialog{width:min(400px,calc(100vw - 40px));max-height:84vh;overflow:auto;border-radius:14px;
+background:var(--app-surface);box-shadow:var(--town-shadow-xl);padding:18px 20px}
+.conn-dialog-head{display:flex;align-items:center;gap:10px;font-size:15px;
+font-weight:500;color:var(--app-ink)}
+.conn-dialog-head .spacer{flex:1}
+.conn-dialog-head b{font-weight:500;font-size:15px}
 .conn-dialog-body{display:flex;flex-direction:column;gap:2px}
 /* 账号区：本地登录/注册 + 飞书登录 */
 .acc-form{display:flex;flex-direction:column;gap:6px}
@@ -1841,11 +1861,9 @@ color:var(--app-placeholder)}
 border:1px solid var(--app-border);border-radius:9px;background:hsl(var(--town-sidebar));
 font-size:12px;line-height:1.65;color:var(--app-muted)}
 .rp-callout b{font-size:12.5px;font-weight:570;color:var(--app-ink)}
-/* 文字按钮与标签栏的恢复按钮 */
+/* 文字按钮 */
 .rp-link{padding:0;font-size:12.5px;color:hsl(var(--town-primary));text-align:left}
 .rp-link:hover{text-decoration:underline}
-.rpanel-restore{width:24px;padding:0;justify-content:center;font-size:14px;opacity:.6}
-.rpanel-restore:hover{opacity:1}
 /* 标签栏可拖宽（Linger PanelResizeHandle：272 ~ max(540, 60vw)） */
 .rpanel{position:relative}
 .rpanel::before{content:'';position:absolute;left:-3px;top:0;bottom:0;width:6px;
@@ -1862,6 +1880,12 @@ box-shadow:var(--town-shadow-md)}
 @media (max-width:860px){
 .rpanel{position:absolute;inset:0 0 0 auto;z-index:20;width:min(320px,88vw);
 box-shadow:var(--town-shadow-md)}
+}
+/* 手机上右栏是盖住聊天区的抽屉：必须带一层可点的遮罩（与左侧抽屉 #panelMask 同一语义），
+   否则面板一开，顶栏胶囊与输入框就被盖住，而面板外面又没有任何地方能把它收起来。 */
+.rp-mask{display:none;position:fixed;inset:0;z-index:19;background:hsl(var(--town-foreground)/.14);border:0}
+@media (max-width:860px){
+.app[data-board="chat"]:has(#rpanel:not([hidden])) .rp-mask{display:block}
 }
 /* ── 会话列表拖宽（Linger components/ui/use-sidebar-width.ts L24-36/L108-110）──
    新增一根 6px 竖向拖拽条，贴住列表栏右边缘；默认 380、范围 260~460，
@@ -1971,11 +1995,14 @@ box-shadow:var(--town-shadow-md)}
    最大化时面板占满内容区，会话正文被让位（不是盖在上面）。 */
 .rpanel.maximized{width:100%!important;max-width:none}
 .rpanel.maximized .rpanel-body{padding:18px 24px;max-width:none}
-.rpanel-bar{display:flex;align-items:center;flex:none;height:44px;justify-content:space-between;padding:0 4px;margin-right:6px;
+.rpanel-bar{display:flex;align-items:center;flex:none;height:44px;padding:0;margin-right:6px;
   border-bottom:0;border-left:1px solid rgba(0,0,0,0.08)}
-.rpanel-bar .rpanel-tabs{border-bottom:0;flex:1;min-width:0}
+.rpanel-bar .rpanel-tabs{border-bottom:0;flex:1;min-width:0;margin-left:4px}
+/* 栏尾按钮组（Linger panel-tab-strip.tsx L292：flex shrink-0 items-center
+   justify-center gap-0.5 px-1 → gap 2px + 左右 4px 内边距） */
+.rpanel-bar-actions{display:flex;align-items:center;justify-content:center;gap:2px;padding:0 4px;flex:none}
 .rpanel-max{width:28px;height:28px;flex:none;border-radius:8px;display:grid;
-  place-items:center;color:var(--app-muted);margin-right:2px}
+  place-items:center;color:var(--app-muted)}
 .rpanel-max:hover{background:var(--app-hover);color:var(--app-ink)}
 .rpanel-max[aria-pressed="true"]{background:var(--app-hover);color:var(--app-ink)}
 /* FE-08 栏尾「隐藏侧边栏」按钮（Linger panel-tab-strip.tsx L114-123：size-7、
@@ -1998,28 +2025,38 @@ box-shadow:var(--town-shadow-md)}
 
 /* ── Agent 设置面板（Linger members/agent-info-content.tsx L46-52）──────
    Details / Routines / Connectors 三个页签；Details = 指令 + 运行时 + Skills。 */
-.agent-tabs{display:flex;align-items:center;gap:6px;width:fit-content;margin:0 auto 12px}
+/* 子页签外层（Linger agent-info-content.tsx L132：shrink-0 px-4 pb-4） */
+.agent-tabs-wrap{padding:0 16px 16px}
+.agent-tabs{display:flex;align-items:normal;gap:6px;width:fit-content;margin:0 auto}
 .agent-tab{height:28px;width:92px;min-width:0;padding:0 12px;border-radius:999px;font-size:12px;font-weight:470;color:var(--app-muted);
 overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 transition:background var(--dur) var(--ease-town),color var(--dur) var(--ease-town)}
 .agent-tab:hover{background:var(--app-hover);color:var(--app-ink)}
 .agent-tab.on{background:hsl(var(--town-sidebar-muted));color:var(--app-ink);font-weight:470}
 .agent-pane{display:flex;flex-direction:column;gap:4px}
-/* 身份头照 Linger AgentInfoIdentity：居中列（头像 48px 圆角 20% + 名字 15/600/20 + 状态），
-   分隔线保留（identity 块与子页签之间的视觉分段）。 */
-.agent-hero{display:flex;flex-direction:column;align-items:center;gap:10px;padding:6px 0 14px;margin-bottom:4px;
-border-bottom:1px solid var(--app-border);text-align:center}
+/* 身份头照 Linger AgentInfoIdentity（agent-info-content.tsx L334-416）：居中列
+   px-5 pb-4 pt-5 → 头像 48px 圆角 20% + 名字 mt-2.5/15/600/20（内含 py-0.5 按钮）
+   + 状态 mt-1 text-xs。无分隔线，页签区自带 pb-4。 */
+.agent-hero{display:flex;flex-direction:column;align-items:center;gap:0;padding:20px 20px 16px;
+text-align:center}
 .agent-hero-av{width:48px;height:48px;border-radius:9.6px;flex:none;display:grid;
 place-items:center;background:hsl(var(--town-muted));
 color:hsl(var(--town-foreground)/.75);font-size:16px;font-weight:600;overflow:hidden}
 .agent-hero-av img,.agent-hero-av svg{width:100%;height:100%;object-fit:cover}
-.agent-hero-t{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}
-.agent-hero-t b{font-size:15px;font-weight:580;line-height:20px;color:var(--app-ink)}
-.agent-sec{margin:0 0 16px}
+.agent-hero-t{display:flex;flex-direction:column;align-items:center;gap:0;min-width:0}
+.agent-hero-t b{display:block;margin-top:10px;padding:2px 8px;font-size:15px;font-weight:580;line-height:20px;color:var(--app-ink)}
+/* 状态行只在本块内对齐 Linger AgentStatus（text-xs + 8px 圆点 + gap-1.5），
+   不动全局 .rp-badge（资料库/连接器三处复用）。 */
+.agent-hero .rp-badge{margin-top:4px;gap:6px;font-size:12px;line-height:18px}
+.agent-hero .rp-badge i{width:8px;height:8px}
+.agent-sec{margin:0 0 16px;padding:0 6px}
 .agent-sec h4{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:470;
 color:var(--app-muted);margin:0 0 8px;letter-spacing:.02em}
 .agent-sec h4 .count{font-size:12px;font-weight:400;font-variant-numeric:tabular-nums;
 color:hsl(var(--town-muted-foreground)/.8)}
+/* Skill 标题行自带 6px 内缩（Linger agent-info-content.tsx Skill 区块：
+   section px-1.5 之内，标题行 div 另有 px-1.5 pb-1 min-h-7） */
+.agent-sec[aria-label="Skill"] h4{padding:0 6px}
 .agent-instr{padding:10px 11px;border-radius:10px;background:hsl(var(--town-sidebar));
 margin-bottom:8px}
 /* Skills = 一张白卡（rounded-xl bg-card shadow-outline）内若干行，行间 border-t；
@@ -2406,7 +2443,7 @@ font-size:13px;line-height:1.65;color:var(--app-ink);font-family:inherit;
    头部按钮 L701 size-8 = 32x32 rounded-full
    麦克风 L457 absolute bottom-3 right-3；L472 size-9 = 36x36 rounded-full
    图标 L480 Mic01Icon 16 / L478 StopIcon 12 */
-.note-panel-head{display:flex;align-items:center;gap:6px;padding:12px 12px 8px;flex:none}
+.note-panel-head{display:flex;align-items:center;gap:10px;padding:12px 12px 4px 20px;flex:none}
 .note-hbtn{display:grid;place-items:center;width:32px;height:32px;flex:none;
   border-radius:999px;color:var(--app-muted);transition:background var(--dur) var(--ease-town),
   color var(--dur) var(--ease-town)}
@@ -2418,7 +2455,7 @@ font-size:13px;line-height:1.65;color:var(--app-ink);font-family:inherit;
 .note-sub{font-size:12px;line-height:16px;color:var(--app-muted);margin:0;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 正文区留出右下角麦克风的位置（Linger pb-16） */
-.note-panel-body{position:relative;flex:1;min-height:0;overflow-y:auto;padding:0 0 64px}
+.note-panel-body{position:relative;flex:1;min-height:0;overflow-y:auto;padding:6px 20px 64px}
 /* 麦克风：右下角 12px，36x36 圆形 */
 .note-mic{position:absolute;bottom:12px;right:12px;z-index:2;
   display:grid;place-items:center;width:36px;height:36px;border-radius:999px;
@@ -2434,7 +2471,7 @@ font-size:13px;line-height:1.65;color:var(--app-ink);font-family:inherit;
 .note-mic.rec{background:hsl(var(--town-primary));color:hsl(var(--town-primary-foreground))}
 .note-mic.rec .note-mic-mic{display:none}
 .note-mic.rec .note-mic-stop{display:block}
-.note-area{width:100%;min-height:180px;resize:vertical;border:0;background:transparent;
+.note-area{flex:1;width:100%;min-height:180px;resize:none;border:0;background:transparent;padding:10px 0 0;
 font-size:13.5px;line-height:1.7;color:var(--app-ink);outline:none;font-family:inherit}
 .note-area::placeholder{color:var(--app-placeholder)}
 .note-meta{font-size:11.5px;color:var(--app-placeholder);margin-top:6px}
@@ -2549,13 +2586,15 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #skillsView .vhead>.v-back{margin-bottom:0;align-self:center}
 /* Linger file rows: globals.css:5023-5068, single 28px action column. */
 .lib-list{background:transparent;border-radius:0;overflow:visible;box-shadow:none;container-type:inline-size}
-.lib-node{display:grid;grid-template-columns:minmax(0,1fr) auto 28px;align-items:center;gap:16px;border:0;min-height:56px;padding:8px 12px;border-radius:8px}
-.lib-node.folder{grid-template-columns:minmax(0,1fr) 28px}
+.lib-node{display:grid;grid-template-columns:minmax(0,1fr) auto 28px;align-items:center;gap:8px;border:0;min-height:56px;padding:8px 12px;border-radius:8px}
 .lib-node:hover,.lib-node:focus-within{background:hsl(var(--town-accent)/.5)}
-.lib-node .lib-row{display:flex;align-items:center;gap:16px;min-height:40px;padding:0;border:0;border-radius:8px}
+.lib-node .lib-row{display:flex;align-items:center;gap:16px;padding:0;border:0;border-radius:0}
 .lib-node .lib-row:hover{background:transparent}
 .lib-row .lib-card-icon,.lib-row .lib-folder-ic{width:32px;height:32px;border-radius:6px;flex:none;display:grid;place-items:center}
 .lib-row .lib-card-icon{background:hsl(var(--town-muted))}
+.lib-row .lib-card-icon svg{width:16px;height:16px;display:block}
+.lib-row .lib-folder-ic{background:hsl(var(--town-muted));color:var(--app-muted)}
+.lib-row .lib-folder-ic svg{width:18px;height:18px;display:block}
 .lib-row .lib-card-icon[data-file-kind="pdf"]{background:rgb(217 91 49/.15);color:#912b00}
 .lib-row .lib-card-icon[data-file-kind="word"]{background:rgb(105 140 199/.15);color:#2e518d}
 .lib-row .lib-card-icon[data-file-kind="markdown"],.lib-row .lib-card-icon[data-file-kind="html"],.lib-row .lib-card-icon[data-file-kind="code"]{background:rgb(161 124 185/.15);color:#65417b}
@@ -2568,10 +2607,14 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lib-row-title{font-size:14px;font-weight:470;line-height:18px;letter-spacing:.02em}
 .lib-row-date{font-size:12px;color:var(--app-muted);white-space:nowrap}
 .lib-row-metadata{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--app-muted)}
-.lib-row-owner{padding:2px 6px 2px 4px;line-height:18px;border-radius:999px;background:var(--app-hover);max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-row-owner{display:inline-flex;align-items:center;gap:4px;padding:2px 6px 2px 4px;line-height:18px;border-radius:999px;background:var(--app-hover);max-width:180px}
+.lib-row-owner>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-row-owner .avo{font-size:7px}
+.lib-row-context{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:400;line-height:16px;color:var(--app-muted)}
 @container(min-width:621px){.lib-row-metadata:has(.lib-row-owner){display:grid;grid-template-columns:180px 96px;justify-items:start}}
 .lib-node-acts{opacity:1;padding:0}
-.lib-actions-toggle{display:grid;place-items:center;width:28px;height:28px;padding:0;border-radius:6px;font-size:18px}
+.lib-actions-toggle{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border-radius:6px;font-size:14px;line-height:21px;color:var(--app-muted);background:transparent}
+.lib-actions-toggle:hover{background:hsl(var(--town-accent));color:var(--app-ink)}
 .lib-side-node{display:flex;align-items:center;gap:8px;height:33px;width:100%;padding:0 8px;border-radius:8px;font-size:14px;line-height:18px;text-align:left;color:var(--app-muted);min-width:0}
 .app[data-libdoc="1"] #panelBody{padding-top:0;scrollbar-gutter:auto}
 .lib-side-head{padding-top:6px}
@@ -2591,7 +2634,7 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rp-add-view:hover{background:var(--app-hover);color:var(--app-ink)}
 .rpanel-body[data-kind="agentInfo"]{display:flex;flex-direction:column;overflow:hidden;padding:0}
 .rpanel-body[data-kind="agentInfo"] .agent-fixed-head{flex:none}
-.rpanel-body[data-kind="agentInfo"] .agent-pane{flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable both-edges;padding:0 6px 24px;display:flex;flex-direction:column}
+.rpanel-body[data-kind="agentInfo"] .agent-pane{flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable both-edges;padding:0 0 24px;display:flex;flex-direction:column}
 .alignment-menu{position:fixed;z-index:1000;min-width:148px;padding:4px;border:1px solid var(--app-border);border-radius:10px;background:var(--app-surface);box-shadow:var(--town-shadow-lg)}
 .alignment-menu button{display:block;width:100%;padding:8px 10px;border-radius:6px;text-align:left;font-size:13px}
 .alignment-menu button:hover,.alignment-menu button:focus-visible{background:var(--app-hover)}
@@ -2613,6 +2656,104 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lib-doc-layout .doc-body{display:block;width:100%;min-height:420px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;outline:none;font-family:var(--app-font-sans);font-size:16px;line-height:1.5;resize:none;overflow:hidden}
 @media(max-width:480px){.lib-doc-layout{padding:24px 20px}}
 
+/* ── 设置页（Linger settings-page.tsx L23-63：左侧 228px 导航列 + 右侧内容列）── */
+body[data-view="settings"] #settingsView{display:flex;flex-direction:row}
+body[data-view="settings"] #app{grid-template-columns:var(--app-rail-width) minmax(0,1fr)}
+body[data-view="settings"] #boardPanel,body[data-view="settings"] .wiki-side{display:none}
+.set-nav{flex:none;width:228px;border-right:1px solid var(--app-border);padding:16px 12px;display:flex;flex-direction:column;gap:4px}
+.set-nav h1{font-size:18px;font-weight:580;line-height:24px;margin:2px 8px 14px;color:var(--app-ink)}
+.set-nav button{display:block;padding:7px 10px;border-radius:8px;font-size:14px;color:var(--app-muted);cursor:pointer;text-align:left;background:none;border:0;font-family:inherit}
+.set-nav button.on{background:var(--app-hover);color:var(--app-ink)}
+.set-body{flex:1;min-width:0;overflow-y:auto;padding:24px}
+.set-sec{max-width:640px;display:flex;flex-direction:column;gap:16px}
+.set-sec h2{font-size:16px;font-weight:580;color:var(--app-ink);margin:0}
+.set-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--app-border);font-size:13.5px;color:var(--app-ink)}
+.set-row .k{flex:none;width:96px;color:var(--app-muted);font-size:13px}
+.set-row .v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.set-avatar{width:64px;height:64px;border-radius:12px;overflow:hidden;display:grid;place-items:center;background:var(--app-hover);font-size:20px;font-weight:580;color:var(--app-ink);padding:0;border:0;cursor:pointer;flex:none}
+.set-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.set-idline{display:flex;align-items:center;gap:10px}
+.set-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--app-muted)}
+.set-form .input{flex:1;min-width:180px;height:34px}
+.set-note{font-size:12.5px;color:var(--app-muted);line-height:1.6;margin:0}
+@media (max-width:760px){
+  .set-nav{width:100%;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--app-border);padding:12px}
+  .set-nav h1{width:100%}
+  body[data-view="settings"] #settingsView{flex-direction:column}
+}
+/* ── 账号菜单（Linger 账号菜单 = app-popover-card：232px / p-1 / 圆角 12 / 阴影 lg，贴左下、在头像上方）── */
+.account-menu{position:fixed;z-index:100;width:232px;padding:4px;border-radius:12px;background:var(--app-surface);
+  border:1px solid var(--app-border);box-shadow:var(--town-shadow-lg);display:flex;flex-direction:column;
+  font-size:14px;color:var(--app-ink);animation:menuIn .14s var(--ease-town)}
+@keyframes menuIn{from{opacity:0;transform:translateY(4px) scale(.98)}to{opacity:1;transform:none}}
+.am-head{display:flex;align-items:center;gap:10px;padding:6px 8px}
+.am-avatar{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--app-hover);
+  font-size:12px;font-weight:580;flex:none;overflow:hidden}
+.am-who{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}
+.am-who b{font-size:14px;font-weight:500;line-height:20px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.am-sub{font-size:12px;line-height:16px;color:var(--app-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.am-sep{height:1px;background:var(--app-border);margin:4px 0}
+.am-item{display:block;width:100%;text-align:left;padding:6px 8px;border-radius:8px;border:0;background:none;
+  font-family:inherit;font-size:14px;line-height:20px;color:var(--app-ink);cursor:pointer}
+.am-item:hover{background:var(--app-hover)}
+.am-ver{padding:6px 8px;font-size:12px;line-height:16px;color:var(--app-muted)}
+/* ── Wiki 个人资料页（Linger wiki-profile-page.css：资料卡 320px 在右、正文在左）── */
+.wp-grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:32px;align-items:start;max-width:1000px;margin:0 auto}
+.wp-infobox{border:1px solid var(--app-border);border-radius:12px;padding:16px;background:var(--app-surface)}
+.wp-infobox-title{text-align:center;font-size:16px;font-weight:500;line-height:22px;margin:0 0 8px;color:var(--app-ink)}
+.wp-avatar-wrap{display:flex;justify-content:center;padding:8px 16px 16px}
+.wp-avatar{width:96px;height:96px;border-radius:8px;background:var(--app-hover);display:grid;place-items:center;
+  font-size:30px;font-weight:580;color:var(--app-ink);overflow:hidden}
+.wp-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.wp-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;font-size:13px}
+.wp-row dt{color:var(--app-muted)}
+.wp-row dd{margin:0;color:var(--app-ink);text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wp-add{width:28px;height:28px;border-radius:50%;border:1px solid var(--app-border);background:var(--app-surface);
+  color:var(--app-muted);font-size:16px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.wp-add:hover{background:var(--app-hover);color:var(--app-ink)}
+.wp-body .btn-pri{margin-top:12px}
+@media (max-width:1280px){.wp-grid{grid-template-columns:minmax(0,1fr)}}
+/* Linger 0.2.0 实测：页签上方有 24px 的「Wiki」标题 */
+.wiki-page-title{font-size:24px;line-height:32px;font-weight:580;margin:0 0 24px;color:var(--app-ink)}
+/* ── Wiki 集合页（Linger wiki-collection-page.tsx L93-144：返回 / 24px 标题 / 计数 / 搜索 / 两列卡片）── */
+.wiki-back{display:flex;align-items:center;gap:6px;margin:0 0 16px;padding:0;border:0;background:none;
+  color:var(--app-muted);font-size:14px;font-weight:500;font-family:inherit;cursor:pointer}
+.wiki-back:hover{color:var(--app-ink)}
+.wiki-col-title{font-size:24px;line-height:32px;font-weight:580;margin:0 0 8px;color:var(--app-ink)}
+.wiki-col-count{font-size:14px;color:var(--app-muted);margin:0 0 24px}
+.wiki-search{position:relative;display:block;margin:0 0 24px}
+.wiki-search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:16px;height:16px;color:var(--app-muted);pointer-events:none}
+.wiki-search input{height:36px;width:100%;border-radius:8px;border:1px solid var(--app-border);background:var(--app-surface);
+  padding:0 12px 0 36px;font-size:14px;color:var(--app-ink);font-family:inherit;outline:none}
+.wiki-search input:focus{box-shadow:0 0 0 3px var(--app-ring)}
+.wiki-col-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:860px){.wiki-col-grid{grid-template-columns:1fr}}
+.person-card.static-card,.company-card.static-card{cursor:default}
+.person-card.static-card:hover,.company-card.static-card:hover{box-shadow:var(--town-shadow-sm);transform:none}
+.conn-dialog .x{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;border:0;background:none;
+  color:var(--app-muted);font-size:18px;line-height:1;cursor:pointer;font-family:inherit}
+.conn-dialog .x:hover{background:var(--app-hover);color:var(--app-ink)}
+.conn-dialog-note{font-size:14px;line-height:1.6;color:var(--app-ink);margin:16px 0 0}
+.conn-dialog-foot{display:flex;justify-content:flex-end;gap:8px;padding-top:16px}
+.conn-dialog-foot .btn{height:30px;padding:0 14px;border-radius:8px;border:0;font-size:13px;
+  background:var(--app-hover);color:var(--app-ink);cursor:pointer;font-family:inherit;box-shadow:none}
+.conn-dialog-foot .btn:hover{background:hsl(var(--town-muted)/.9)}
+.conn-dialog-foot .btn-pri{background:var(--app-ink);color:hsl(var(--town-primary-foreground));box-shadow:var(--town-shadow-button)}
+.conn-dialog-foot .btn-pri:hover{background:hsl(var(--town-foreground)/.9)}
+.conn-dialog-form{display:flex;flex-direction:column;gap:12px;margin-top:14px}
+.conn-dialog-form label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--app-ink)}
+.conn-dialog-form .input,.conn-dialog-form textarea{height:36px;border-radius:8px;background:var(--app-surface);
+  box-shadow:var(--town-shadow-outline);border:0;outline:none;padding:0 10px;font-size:13.5px;color:var(--app-ink);font-family:inherit}
+.conn-dialog-form textarea{height:auto;padding:8px 10px;resize:vertical;line-height:1.6}
+.conn-dialog-form .input:focus,.conn-dialog-form textarea:focus{box-shadow:0 0 0 4px var(--app-ring)}
+.conn-dialog-form .ski-file{flex-direction:row;align-items:center;gap:10px}
+.ski-err{font-size:12.5px;color:var(--app-danger);margin:0;min-height:1em}
+/* ── 技能清单（工作区账号）：一行一个技能 ── */
+.sk-list{display:flex;flex-direction:column;gap:8px}
+.sk-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:12px;background:var(--app-surface);box-shadow:var(--town-shadow-sm)}
+.sk-item-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.sk-item-main b{font-size:14px;font-weight:600;color:var(--app-ink)}
+.sk-item-main span{font-size:13px;color:var(--app-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body data-view="chat">
@@ -2777,7 +2918,7 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         <div class="tools">
           <button class="btn btn-sm" id="taskNew" hidden>新建任务</button>
           <a id="publicDemoEntry" class="btn btn-sm" href="/workspace/" hidden>登录</a>
-          <a id="workspaceAccount" class="btn btn-sm" href="/workspace/access" hidden>账号</a>
+          <button id="workspaceAccount" class="btn btn-sm" type="button" hidden>账号</button>
           <select class="select btn-sm" id="homeScope" aria-label="工作范围"><option value="personal">个人</option><option value="org">组织</option></select>
           <input class="input btn-sm" id="homeScopeOrg" aria-label="组织 ID" placeholder="组织 ID" hidden style="width:120px">
           <button class="btn btn-sm" id="homeRefresh" aria-label="刷新">
@@ -2919,10 +3060,10 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
                 </div>
               </div>
               <div class="composer-right">
-                  <button id="chatMic" aria-label="语音输入" title="语音输入（会占用麦克风）" aria-pressed="false">
+                  <button id="chatMic" aria-label="开启语音模式" title="开启语音模式（会占用麦克风）" aria-pressed="false">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3V21"/><path d="M6 7V17"/><path d="M12 6V18"/><path d="M15 9L15 15"/><path d="M18 7L18 17"/><path d="M21 11L21 13"/><path d="M3 11L3 13"/></svg>
                 </button>
-                  <button class="send" id="send" aria-label="发送">
+                  <button class="send" id="send" aria-label="发送消息">
                   <svg id="sendIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
                 </button>
               </div>
@@ -3046,6 +3187,7 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
           <select class="select btn-sm" id="skSpace" aria-label="空间" hidden></select>
           <button class="btn btn-sm" id="skLegacy" hidden>本机工具</button>
           <button class="btn btn-sm" id="skScoped" hidden>组织</button>
+          <button class="btn btn-pri btn-sm" id="skImport" type="button" hidden>导入技能</button>
           <button class="btn btn-sm" id="skRefresh" aria-label="刷新">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
           </button>
@@ -3071,7 +3213,7 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     <section class="view" id="dailyView" aria-label="Wiki">
       <div class="scroll">
         <div class="page wiki-page">
-          <h1 class="sr-only">Wiki</h1>
+          <h1 class="wiki-page-title" id="wikiPageTitle">Wiki</h1>
           <header class="wiki-home-header">
             <nav class="wiki-file-tabs" id="wikiHomeTabs" role="tablist" aria-label="Wiki 视图">
               <button class="wiki-view-tab" role="tab" data-wiki-tab="profile" aria-selected="true">个人资料</button>
@@ -3089,9 +3231,12 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
          .app-room-surface 是 .app-room-layout 的 flex 兄弟（task-sidebar.tsx L310-343；
          globals.css L1849-1858 桌面壳面板透明、首个子元素 1px 左缝线）。栏尾「隐藏侧边栏」
          按钮照 panel-tab-strip.tsx L114-123（size-7 + bg-card + shadow-outline）。 -->
+    <!-- 手机（≤860px）上右栏浮在聊天区之上：遮罩点一下即收起，见 .rp-mask 规则。 -->
+    <button class="rp-mask" id="rpMask" type="button" aria-label="收起侧栏"></button>
     <aside class="rpanel" id="rpanel" aria-label="侧栏" hidden>
       <div class="rpanel-bar">
         <div class="rpanel-tabs" id="rpanelTabs" role="tablist"></div>
+        <div class="rpanel-bar-actions">
         <button class="rp-add-view" id="rpAddView" type="button" aria-label="添加面板视图" aria-haspopup="menu" aria-expanded="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 5v14M5 12h14"/></svg></button>
         <button class="rpanel-max" id="rpMaximize" aria-pressed="false"
           aria-label="最大化侧栏" title="最大化侧栏">
@@ -3100,6 +3245,7 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         <button class="rpanel-hide" id="rpHide" aria-label="隐藏侧边栏" title="隐藏侧边栏">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M15 4v16"/><rect x="15.5" y="4.5" width="5" height="15" rx="1.2" fill="currentColor" stroke="none"/></svg>
         </button>
+        </div>
       </div>
       <div class="rpanel-body" id="rpanelBody"></div>
     </aside>
@@ -3243,6 +3389,12 @@ function fmtRel(ts){
   if(diff<86400e3)return Math.round(diff/3600e3)+' 小时前';
   if(diff<30*86400e3)return Math.round(diff/86400e3)+' 天前';
   return new Date(ts).toISOString().slice(0,10);
+}
+/* 文件夹行的时间列与 Linger 一致用绝对日期（library-folder-browser.tsx 的 folderDateOptions） */
+function fmtDate(ts){
+  if(!ts||Number.isNaN(ts))return '\u2014';
+  try{return new Date(ts).toLocaleDateString('zh-CN',{year:'numeric',month:'short',day:'numeric'})}
+  catch(e){return new Date(ts).toISOString().slice(0,10)}
 }
 /* 侧栏小计数：日报异常数 / 技能待修数；元素不存在时安静跳过 */
 function updateNavBadges(){
@@ -3507,14 +3659,15 @@ document.addEventListener('click',e=>{
 });
 
 /* ═══════════ 视图路由（4 板块 / 10 视图） ═══════════ */
-const VIEWS=['home','apps','chat','approvals','work','org','goals','knowledge','skills','daily'];
+const VIEWS=['home','apps','chat','approvals','work','org','goals','knowledge','skills','daily','settings'];
 const HASH=viewHashes();
 const BOARD_OF={chat:'chat',knowledge:'library',skills:'library',daily:'wiki',org:'wiki',goals:'wiki',apps:'app',
-  home:'app',work:'app',approvals:'app',eval:'app'};
+  home:'app',work:'app',approvals:'app',eval:'app',settings:'chat'};
 /* Wiki 两个页签（Linger wiki-home-page.tsx）：点页签切 Profile / Wiki 总览。
    左栏的 Profile / Wiki 两个入口也指向这里，避免出现两套导航。 */
 function setWikiTab(tab){
   wikiHomeTab=(tab==='wiki')?'wiki':'profile';
+  wikiCollection=null;
   document.querySelectorAll('#wikiHomeTabs [data-wiki-tab]').forEach(t=>{
     const on=t.dataset.wikiTab===wikiHomeTab;
     t.setAttribute('aria-selected',String(on));
@@ -3567,7 +3720,7 @@ function navigateFromMenu(event){
   const board=event.target.closest('.rail-item[data-board],.dock-item[data-board]');
   if(board){
     setView(BOARD_HOME[board.dataset.board]||'home');
-    if(compactNav.matches&&board.classList.contains('dock-item'))setPanel(false);
+    if(compactNav.matches)setPanel(false);
     return;
   }
   const entry=event.target.closest('button[data-view]');
@@ -3658,6 +3811,7 @@ $('#sessList').addEventListener('click',e=>{
   if(more){e.stopPropagation();sessionActions(more.dataset.more);return}
   const it=e.target.closest('.room-row');
   if(it&&it.dataset.id&&it.dataset.id!==state.sid)openSession(it.dataset.id);
+  else if(it&&compactNav.matches)setPanel(false);
 });
 /* 会话操作：重命名 / 删除（都只改本地 evo.sessions，不碰后端会话） */
 /* 置顶（Linger RoomPinButton L82-105）：置顶会话排到列表最前，只改本地 evo.sessions */
@@ -4118,6 +4272,7 @@ function voicePickMime(){
   return '';
 }
 async function voiceStart(){
+  if(managedWorkspace&&!window._voiceEnabled){openVoiceDialog();return}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     toast('这个浏览器不支持录音，换 Chrome 或 Edge 试试。');return;
   }
@@ -4163,23 +4318,17 @@ async function voiceTranscribe(fmt){
   if(!voice.chunks.length){voiceSetState('没有录到声音。','err');return}
   const blob=new Blob(voice.chunks,{type:(voice.rec&&voice.rec.mimeType)||'audio/webm'});
   voice.chunks=[];
-  const buf=await blob.arrayBuffer();
-  let b64='';
-  try{
-    const bytes=new Uint8Array(buf);
-    let bin='';const CH=0x8000;
-    for(let i=0;i<bytes.length;i+=CH)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));
-    b64=btoa(bin);
-  }catch(e){voiceSetState('音频编码失败：'+e.message,'err');return}
-  const ext=/mp4/.test(fmt)?'m4a':(/ogg/.test(fmt)?'ogg':'webm');
   voiceSetState('正在转写…','wait');
+  let req;
+  try{req=await voiceRequest(blob,fmt)}
+  catch(e){voiceSetState('音频编码失败：'+((e&&e.message)||e),'err');return}
   try{
-    const r=await fetchJson('/api/voice/transcribe',{
+    const r=await fetchJson(req.url,{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({audio_base64:b64,format:ext,language:'zh',provider:'local'}),
+      body:JSON.stringify(req.body),
     });
     if(!r||!r.ok){
-      voiceSetState((r&&r.message)||'转写失败','err');
+      voiceSetState((r&&(r.message||WS_MESSAGES[r.reason_code]))||'转写失败，请重试。','err');
       return;
     }
     const text=(r.data&&r.data.text)||'';
@@ -4225,6 +4374,7 @@ window.addEventListener('beforeunload',()=>voiceRelease());
 let rpNoteShowAll=false;
 let noteRec=null,noteStream=null,noteChunks=[];
 
+function panelRectOf(el){const b=el.getBoundingClientRect();return b.width>0&&b.height>0?b:null}
 function openPocketNote(anchorEl){
   const old=$('#notePop');if(old)old.remove();
   rpNoteShowAll=false;
@@ -4236,9 +4386,11 @@ function openPocketNote(anchorEl){
   const r=anchorEl?anchorEl.getBoundingClientRect():null;
   /* Linger usePanelPosition：贴在按钮下方，不超出视口右侧 */
   const w=360;
-  let left=r?Math.min(r.left-60,window.innerWidth-w-16):(window.innerWidth-w-24);
-  left=Math.max(12,left);
-  const top=r?Math.min(r.bottom+8,window.innerHeight-440-16):80;
+  /* Linger 0.2.0 实测：浮层贴列表栏左缘、紧接 44px 栏头之下（[62,44,360,440]）；窄屏才贴按钮下方 */
+  const panelEl=$('#boardPanel'),panelRect=panelEl&&panelRectOf(panelEl);
+  let left=panelRect&&!compactNav.matches?panelRect.left:(r?r.left-8:(window.innerWidth-w-24));
+  left=Math.max(12,Math.min(left,window.innerWidth-w-12));
+  const top=r&&!compactNav.matches?44:Math.min(r?r.bottom+8:80,window.innerHeight-440-16);
   pop.style.width=w+'px';
   pop.style.height='440px';
   pop.style.left=left+'px';
@@ -4281,12 +4433,12 @@ function paintPocketNote(pop){
      flex items-center gap-1.5 px-3 pb-2 pt-3
      布局 = [可选 leading 32x32 圆按钮] [标题+副标题 flex-1] [关闭 32x32 圆按钮] */
   box.innerHTML='<div class="note-panel-head">'
-    +'<button class="note-hbtn" id="rpNoteAll" aria-label="全部随手记" title="全部随手记">'
+    +'<button class="note-hbtn" id="rpNoteAll" aria-label="全部笔记" title="全部笔记">'
     +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>'
-    +'<div class="note-head-txt"><p class="note-title">今天的随手记</p>'
+    +'<div class="note-head-txt"><p class="note-title">今天 · '+noteDateText()+'</p>'
     +'<p class="note-sub" id="rpNoteMeta">已保存</p></div>'
     /* Linger L701 HeaderButton：size-8 (32x32) rounded-full */
-    +'<button class="note-hbtn" id="rpNoteClose" aria-label="关闭随手记" title="关闭">'
+    +'<button class="note-hbtn" id="rpNoteClose" aria-label="关闭笔记" title="关闭笔记">'
     +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>'
     +'</div>'
     +'<div class="note-panel-body">'+rpRenderNotes()
@@ -4363,12 +4515,10 @@ async function finishNoteDictation(){
   const blob=new Blob(noteChunks,{type:'audio/webm'});
   noteChunks=[];
   try{
-    const buf=new Uint8Array(await blob.arrayBuffer());
-    let bin='';const CH=0x8000;
-    for(let i=0;i<buf.length;i+=CH)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+CH));
-    const r=await fetchJson('/api/voice/transcribe',{
+    const req=await voiceRequest(blob,'webm');
+    const r=await fetchJson(req.url,{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({audio_base64:btoa(bin),format:'webm',language:'zh',provider:'local'}),
+      body:JSON.stringify(req.body),
     });
     const text=(r&&r.ok&&r.data&&r.data.text)||'';
     const ta=$('#rpNote');
@@ -4705,6 +4855,7 @@ function setView(v,keepHash){
     }
   }
   if(!VIEWS.includes(v))v='home';
+  const prev=document.body.dataset.view;
   document.body.dataset.view=v;
   const board=BOARD_OF[v]||'app';
   const app=$('#app');
@@ -4721,6 +4872,7 @@ function setView(v,keepHash){
     if(selected)tab.setAttribute('aria-current','page');
     else tab.removeAttribute('aria-current');
   });
+  if(v==='settings')document.querySelectorAll('.rail-item.on').forEach(t=>{t.classList.remove('on');t.removeAttribute('aria-current')});
   /* 板块内的下划线页签跟随当前视图 */
   /* 页签高亮：先全部取消，再只点亮当前这一组里对应当前视图的那一个。
      资料库的「文档/检索」用 data-doc，必须一起处理，否则会残留两个亮着的。 */
@@ -4758,6 +4910,7 @@ function setView(v,keepHash){
        Profile）。左栏「日报」入口自己强制落 Wiki 页签（pnDailyRow 处理器里
        已先置 wikiHomeTab='wiki'），不会复现「点了没反应」。 */
     if(!wikiTabInited){wikiHomeTab='profile';wikiTabInited=true}
+    if(prev!=='daily')wikiCollection=null;
     loadWikiHome();
   }
   if(v==='org')loadOrg();
@@ -4767,6 +4920,7 @@ function setView(v,keepHash){
   if(v==='apps')loadApps();
   if(v==='work')loadWork();
   if(v==='approvals')initApprovalView();
+  if(v==='settings')renderAccountSettings();
 }
 async function loadSkills(){
   clearSkills();const sequence=skRequestSequence,btn=$('#skRefresh');btn.classList.add('spin');
@@ -4838,7 +4992,7 @@ function renderScopedSkills(data){
   const space=$('#skSpace'),selected=data.scope?.space_id||'';
   const spaces=Array.isArray(data.spaces)?data.spaces:[];
   space.innerHTML='<option value="">选择空间</option>'+spaces.map(s=>'<option value="'+esc2(s.space_id)+'">'+esc2(s.title||s.space_id)+'</option>').join('');
-  space.value=selected;space.hidden=!spaces.length;
+  space.value=selected;space.hidden=managedWorkspace?spaces.length<2:!spaces.length;
   const box=$('#skScopedView');box.hidden=false;box.style.display='block';
   if(!data.scope){
     /* 进页默认选中第一个空间：不让用户面对一张「请选择空间」的空页。
@@ -4852,6 +5006,7 @@ function renderScopedSkills(data){
     box.textContent=spaces.length?'请选择空间。':'暂无可用空间。';
     return;
   }
+  if(managedWorkspace)return renderManagedSkills(data,box);
   const skills=Array.isArray(data.skills)?data.skills:[];
   box.innerHTML=(!data.has_report?'<p class="empty">尚无该范围评测'
       +'：当前空间还没有技能评测数据。'
@@ -5056,7 +5211,7 @@ function viewFromHash(hash,fallback='home'){
   return hash?(legacy[hash]||views[hash]||fallback):fallback;
 }
 function viewHashes(){
-  return {home:'#/home',chat:'',apps:'#/apps',approvals:'#/approvals',work:'#/work',org:'#/org',goals:'#/goals',knowledge:'#/knowledge',skills:'#/skills',eval:'#/eval',daily:'#/daily'};
+  return {home:'#/home',chat:'',apps:'#/apps',approvals:'#/approvals',work:'#/work',org:'#/org',goals:'#/goals',knowledge:'#/knowledge',skills:'#/skills',eval:'#/eval',daily:'#/daily',settings:'#/settings'};
 }
 const TINTS=[['#EFE0BF','#E2C1E2'],['#CFE4F0','#D9E8CB'],['#F2CFD8','#EFE0BF'],['#E6DCC8','#CFE4F0']];
 /* 内置 Agent（EvoHarness）的头像外观是产品固定形象，不参与哈希取色。Linger 的内置 Agent
@@ -5891,7 +6046,7 @@ function openAccountMenu(){
   const existing=$('#accountMenu');
   if(existing){existing.remove();return}
   const id=workIdentity()||{};
-  const who=id.owner||managedWorkspace?.username||'未设置';
+  const who=accountDisplayName();
   const menu=document.createElement('div');
   menu.id='accountMenu';
   menu.className='account-menu';
@@ -5903,19 +6058,19 @@ function openAccountMenu(){
     +'aria-label="更换头像" title="点击上传头像">'+_avHtml+'</button>'
     +'<input type="file" id="amAvatarInput" accept="image/*" class="sr-only" aria-label="选择头像图片">'
     +'<span class="am-who"><b>'+esc(who)+'</b>'
-    +'<span class="am-sub">'+(id.tenant?esc(id.tenant+' · '+(orgId()||'未')):'未设置工作台身份')+'</span></span></div>'
+    +'<span class="am-sub">'+(managedWorkspace?esc(orgDisplayName(orgId())):(id.tenant?esc(id.tenant+' · '+(orgId()||'未')):'未设置工作台身份'))+'</span></span></div>'
     +'<div class="am-sep"></div>'
-    +(_up?'<button class="am-item" data-am="clearAvatar">移除头像</button>':'')
+    +'<div class="am-ver">EvoHarness '+(window._online?'在线':'离线')+'</div>'
     +'<button class="am-item" data-am="settings">设置</button>'
-    +'<button class="am-item" data-am="logout">退出登录</button>'
-    +'<div class="am-sep"></div>'
-    +'<div class="am-ver">EvoHarness '+(window._online?'在线':'离线')+'</div>';
+    +(_up?'<button class="am-item" data-am="clearAvatar">移除头像</button>':'')
+    +'<button class="am-item" data-am="logout">退出登录</button>';
   document.body.appendChild(menu);
   const anchor=$('#railAccount');
   if(anchor){
     const rect=anchor.getBoundingClientRect();
-    menu.style.left=Math.round(rect.right+10)+'px';
-    menu.style.bottom=Math.max(10,Math.round(window.innerHeight-rect.bottom))+'px';
+    /* Linger 0.2.0 实测：菜单左缘与头像左缘对齐、底边贴在头像上方 */
+    menu.style.left=Math.round(rect.left)+'px';
+    menu.style.bottom=Math.max(10,Math.round(window.innerHeight-rect.top+4))+'px';
   }
   const avBtn=$('#amAvatarBtn'),avInput=$('#amAvatarInput');
   if(avBtn&&avInput){
@@ -5935,7 +6090,7 @@ function openAccountMenu(){
   menu.querySelectorAll('[data-am]').forEach(btn=>btn.onclick=async()=>{
     const key=btn.dataset.am;
     menu.remove();
-    if(key==='settings'){if(managedWorkspace)location.assign('/workspace/access');else openWorkbenchSettings()}
+    if(key==='settings'){openAccountSettings()}
     if(key==='logout'){
       if(managedWorkspace){
         try{const r=await apiFetch('/api/access/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw new Error('退出失败');localStore.clearCurrent();sessionStore.clearCurrent();location.replace('/workspace/access')}
@@ -6044,7 +6199,6 @@ const RC_KINDS={
   collaboration:'协作方式',
   url:'链接预览',
   notes:'随手记',
-  meeting:'会议',
 };
 let rpTabs=[];        /* [{key,kind,ref,at}] —— 每个标签带自己的上下文引用 */
 let rpPanelOpen=false; /* FE-08：面板开合与标签解耦（Linger data-open；无标签时显示 launcher） */
@@ -6168,6 +6322,13 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('#rpAddMenu'))rpAddViewClose();
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#rpAddMenu')){rpAddViewClose();$('#rpAddView')?.focus()}});
+/* Linger：页签条上没有「恢复」按钮，恢复关闭的页签只有快捷键
+   （task-sidebar.tsx L486-490：meta+shift+T → onRestoreClosed） */
+document.addEventListener('keydown',e=>{
+  if((e.metaKey||e.ctrlKey)&&e.shiftKey&&e.key.toLowerCase()==='t'){
+    e.preventDefault();rpRestoreClosed();
+  }
+});
 function rpPaintTabs(){
   const bar=$('#rpanelTabs');
   if(!bar)return;
@@ -6185,8 +6346,7 @@ function rpPaintTabs(){
       +(isAgent?'<span class="rpanel-tab-av" aria-hidden="true">'+avHtml+'</span>':'')
       +'<span class="rpanel-tab-t">'+esc(nm)+'</span>'
       +'<span class="x" data-rpx="'+esc(tab.key)+'" role="button" aria-label="关闭">×</span></button>';
-  }).join('')
-  +(rpClosedStack.length?'<button class="rpanel-tab rpanel-restore" id="rpRestore" title="恢复关闭的标签">&#8635;</button>':'');
+  }).join('');
   bar.querySelectorAll('[data-rp]').forEach(btn=>{
     btn.onclick=e=>{
       if(e.target.dataset.rpx)return;
@@ -6198,8 +6358,6 @@ function rpPaintTabs(){
   bar.querySelectorAll('[data-rpx]').forEach(btn=>{
     btn.onclick=e=>{e.stopPropagation();rpCloseTab(btn.dataset.rpx)};
   });
-  const restore=$('#rpRestore');
-  if(restore)restore.onclick=()=>rpRestoreClosed();
 }
 
 /* FE-08 launcher 空态：Linger panel-empty-state.tsx L30-141（44px 图标块 +
@@ -6274,10 +6432,10 @@ function rpRenderInfo(tab){
   /* 子页签词 = zh-CN agentInfo 段（tabDetails「详情」/tabRoutines「Routine」/
      tabConnectors「连接器」；agent-info-content.tsx L49-53 AGENT_INFO_TABS）。 */
   const tabs=[['details','详情'],['routines','Routine'],['connectors','连接器']];
-  const head='<div class="agent-tabs" role="tablist" aria-label="Agent 设置">'
+  const head='<div class="agent-tabs-wrap"><div class="agent-tabs" role="tablist" aria-label="Agent 设置">'
     +tabs.map(([k,l])=>'<button class="agent-tab'+(rpAgentTab===k?' on':'')+'" role="tab" '
       +'aria-selected="'+(rpAgentTab===k)+'" data-rpagent="'+k+'">'+l+'</button>').join('')
-    +'</div>';
+    +'</div></div>';
   const body=rpAgentTab==='details'?rpAgentDetails()
     :rpAgentTab==='routines'?rpAgentRoutines():rpAgentConnectors();
   if(rpAgentTab==='details')setTimeout(()=>{void rpFillAgentSkills()},0);
@@ -6300,11 +6458,9 @@ async function rpFillAgentSkills(){
   if(rpAgentSkillsScope!==scope){rpAgentSkillsData=null;rpAgentSkillsScope=scope}
   if(rpAgentSkillsData==null){
     try{
-      const r=await apiFetch('/api/skills');
-      const j=await r.json();
-      if(r.ok===false||j?.ok===false||!Array.isArray(j?.skills))throw new Error(j?.reason_code||'请求失败');
+      const skills=await fetchSkillsList();
       if(scope!==libraryScopeKey()||box!==$('#rpAgentSkills'))return;
-      rpAgentSkillsData=j.skills;
+      rpAgentSkillsData=skills;
     }catch{
       if(scope!==libraryScopeKey()||box!==$('#rpAgentSkills'))return;
       const cnt=$('#rpAgentSkillCount');if(cnt){cnt.textContent='—';cnt.setAttribute('aria-label','Skill 加载失败')}
@@ -6758,7 +6914,7 @@ function rpRenderNotes(){
   }
   /* 只返回正文：头部与麦克风由 paintPocketNote 统一生成
      （避免两套结构都输出 #rpNoteMic，后写入的覆盖前一个）。 */
-  return '<textarea class="note-area" id="rpNote" placeholder="随手记点什么。">'+esc(saved)+'</textarea>';
+  return '<textarea class="note-area" id="rpNote" placeholder="想到什么就记下来。明天会换一页新的。">'+esc(saved)+'</textarea>';
 }
 
 /* 会议：Linger 是「右上角固定浮动录音窗口」(recording-window.tsx L57/L264:
@@ -6789,7 +6945,7 @@ function openMeetingWindow(){
     +'<button class="btn btn-pri btn-sm" id="meetingStart">开始录音</button>'
     +'<button class="btn btn-sm" id="meetingStop" disabled>结束</button>'
     +'</div>'
-    +'<div class="meeting-hint">录音只在本机处理；转写走本地 Whisper。飞书会议列表见右侧「会议」面板。</div>'
+    +'<div class="meeting-hint">录音只在本机处理。</div>'
     +'</div>';
   document.body.appendChild(win);
   const close=$('#meetingClose');
@@ -6840,12 +6996,10 @@ async function transcribeMeeting(){
   const st=$('#meetingState'),box=$('#meetingTranscript');
   const blob=new Blob(meetingChunks,{type:'audio/webm'});meetingChunks=[];
   try{
-    const buf=new Uint8Array(await blob.arrayBuffer());
-    let bin='';const CH=0x8000;
-    for(let i=0;i<buf.length;i+=CH)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+CH));
-    const r=await fetchJson('/api/voice/transcribe',{
+    const req=await voiceRequest(blob,'webm');
+    const r=await fetchJson(req.url,{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({audio_base64:btoa(bin),format:'webm',language:'zh',provider:'local'}),
+      body:JSON.stringify(req.body),
     });
     if(!r||!r.ok){if(st)st.textContent=(r&&r.message)||'转写失败';return}
     const text=(r.data&&r.data.text)||'';
@@ -6857,35 +7011,9 @@ async function transcribeMeeting(){
   }catch(e){if(st)st.textContent='转写失败：'+(e.message||e)}
 }
 
-/* 会议面板：飞书会议列表（用户明确要求接飞书，不自建会议系统） */
-async function renderRpMeetingPane(pop){
-  const box=pop||$('#meetingPane');
-  if(!box)return;
-  box.innerHTML='<div class="rpanel-empty">正在读取飞书会议…</div>';
-  let r=null;
-  try{r=await fetchJson('/api/meetings?days=7')}catch(e){}
-  if(!r||!r.ok){
-    const msg=(r&&r.message)||'读取失败';
-    const scopes=(r&&r.requiredScopes)||[];
-    const apply=(r&&r.applyUrl)||'';
-    box.innerHTML='<div class="rp-callout"><b>还拉不到飞书会议</b>'
-      +(scopes.length?'<span>缺少权限：'+scopes.map(x=>'<code>'+esc(x)+'</code>').join(' ')+'</span>':'')
-      +'<span>'+esc(msg)+'</span></div>'
-      +(apply?'<div style="margin-top:8px"><a class="btn btn-pri btn-sm" href="'+esc(apply)
-        +'" target="_blank" rel="noopener noreferrer">去飞书开通权限</a></div>':'');
-    return;
-  }
-  const items=(r.data&&r.data.meetings)||[];
-  box.innerHTML='<div class="rp-sec"><h4>近 7 天 '+items.length+' 场</h4></div>'
-    +(items.length?items.slice(0,20).map(m=>{
-      const d=m.start_time?new Date(Number(m.start_time)*1000):null;
-      const when=d?d.toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
-      return '<button class="rp-file" data-meeting="'+esc(String(m.meeting_id||''))+'">'
-        +'<span class="rp-file-ic">'+ICONS.chat+'</span>'
-        +'<span class="rp-file-t">'+esc(m.topic||('会议 '+(m.meeting_id||'')))+'</span>'
-        +'<span class="rp-step-d">'+esc(when)+'</span></button>';
-    }).join(''):'<div class="rpanel-empty">近 7 天没有飞书会议记录</div>');
-}
+/* 会议面板已删除：Linger 的「会议」是右上角浮动录音窗口（recording-window.tsx），
+   没有右栏会议页签；工作区模式下 /api/meetings 本来就不存在（404），
+   列表行点击也没有详情可展开。飞书会议仍在资料库「会议」页签里读。 */
 
 const RC_RENDER={
   agentInfo:rpRenderInfo,
@@ -6898,39 +7026,6 @@ const RC_RENDER={
   collaboration:rpRenderCollab,
   url:rpRenderUrl,
   notes:rpRenderNotes,
-  /* 会议面板 = 飞书会议列表；录音走右上角浮动窗口（Linger recording-window） */
-  /* 渲染函数必须**返回 HTML 字符串**（rpPaintBody 会把返回值写进面板）。
-     renderRpMeetingPane 原本自己往 DOM 写并返回 undefined，于是面板显示
-     "undefined" —— 这是实测到的真实 bug。这里返回容器 HTML，数据异步填充。 */
-  /* 返回 Promise<HTML>：rpPaintBody 会等它 resolve 再 paint。
-     之前用 setTimeout 去取 #rpMeetingPane，容器可能还没挂载 → 拿到 null →
-     静默返回，面板永远停在"正在读取"且不发请求（浏览器实测到的真实 bug）。 */
-  meeting:async ()=>{
-    const r=await fetchJson('/api/meetings?days=7').catch(()=>null);
-    if(!r||!r.ok){
-      const msg=(r&&r.message)||'读取失败';
-      const scopes=(r&&r.requiredScopes)||[];
-      const apply=(r&&r.applyUrl)||'';
-      return '<div class="rp-sec"><h4>飞书会议</h4></div>'
-        +'<div class="rp-callout"><b>还拉不到飞书会议</b>'
-        +(scopes.length?'<span>缺少权限：'+scopes.map(x=>'<code>'+esc(x)+'</code>').join(' ')+'</span>':'')
-        +'<span>'+esc(msg)+'</span></div>'
-        +(apply?'<div style="margin-top:8px"><a class="btn btn-pri btn-sm" href="'+esc(apply)
-          +'" target="_blank" rel="noopener noreferrer">去飞书开通权限</a></div>':'');
-    }
-    const items=(r.data&&r.data.meetings)||[];
-    const rows=items.slice(0,20).map(m=>{
-      const d=m.start_time?new Date(Number(m.start_time)*1000):null;
-      const when=d?d.toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
-      return '<button class="rp-file" data-meeting="'+esc(String(m.meeting_id||''))+'">'
-        +'<span class="rp-file-ic">'+ICONS.chat+'</span>'
-        +'<span class="rp-file-t">'+esc(m.topic||('会议 '+(m.meeting_id||'')))+'</span>'
-        +'<span class="rp-step-d">'+esc(when)+'</span></button>';
-    }).join('');
-    return '<div class="rp-sec"><h4>飞书会议 · 近 7 天 '+items.length+' 场</h4></div>'
-      +(items.length?rows:'<div class="rpanel-empty">近 7 天没有飞书会议记录。'
-        +'应用权限已开通，只是这个时间段内没有会议。</div>');
-  },
 };
 
 /* ── 绑定：渲染后再挂事件（面板内容由事件委托处理，重绘不丢事件） ── */
@@ -6940,14 +7035,6 @@ document.addEventListener('click',e=>{
   const t=e.target;
   if(!t)return;
   if(t.id==='rpOpenModel'){openWorkbenchSettings();return}
-  if(t.id==='rpNewMeeting'){const tab=rpTab(rpActive);if(tab)delete tab.ref.meetingId;rpShow();return}
-  const meetingBack=t.closest('[data-meeting-back]');
-  if(meetingBack){const tab=rpTab(rpActive);if(tab)delete tab.ref.meetingId;rpShow();return}
-  const meetingRow=t.closest('[data-meeting]');
-  if(meetingRow){
-    rpOpenTab('meeting',{meetingId:meetingRow.dataset.meeting});
-    return;
-  }
   const open=t.closest('[data-rpopen]');
   if(open){rpOpenTab(open.dataset.rpopen);return}
   const thread=t.closest('[data-thread]');
@@ -7059,16 +7146,16 @@ if(_chatSideToggle)_chatSideToggle.onclick=()=>{
 /* FE-08：面板内「隐藏侧边栏」按钮（panel-tab-strip.tsx L114-123 data-voice-close）。 */
 const _rpHide=$('#rpHide');
 if(_rpHide)_rpHide.onclick=()=>{rpPanelOpen=false;rpShow()};
+/* 手机浮层的遮罩：点面板外面 = 收起面板（与 #panelMask 收起左侧抽屉同一语义）。 */
+const _rpMask=$('#rpMask');
+if(_rpMask)_rpMask.onclick=()=>{rpPanelOpen=false;rpShow()};
 
 /* 消息页工具条：会议 / 随手记 / 隐藏列表（Linger 的二级栏快捷入口） */
 /* Linger：会议是右上角浮动录音窗口（recording-window.tsx），
    随手记是锚在按钮旁的浮动面板（pocket-note-panel.tsx）——
    都不是右侧栏标签，之前做成标签是我的自作主张。 */
 const _quickMeeting=$('#quickMeeting');
-if(_quickMeeting)_quickMeeting.onclick=()=>{
-  openMeetingWindow();
-  rpOpenTab('meeting');
-};
+if(_quickMeeting)_quickMeeting.onclick=()=>{openMeetingWindow()};
 /* ═══════════ P0-1 composer 与 Linger 对齐 ═══════════
    逐行对照 Linger 源码实现，每个函数都注明来源文件与行号。
    覆盖：回复上下文条 / 文档引用条 / @ 人员与文档选择器 / Skill 选择器 /
@@ -7164,9 +7251,7 @@ async function pickerDocItems(query){
 async function pickerSkillItems(agentName,query){
   if(!pickerSkillCache){
     try{
-      const r=await apiFetch('/api/skills');
-      const j=await r.json();
-      pickerSkillCache=((j&&j.skills)||[]).map(s=>({
+      pickerSkillCache=(await fetchSkillsList()).map(s=>({
         skillId:s.skill||'',name:s.skill||'',status:s.status||'',
         desc:(s.reasons||[]).join(' · ')||'',
       }));
@@ -7577,7 +7662,10 @@ if(_quickNote)_quickNote.onclick=e=>{
    （原来这段绑了两次：先 toggle 再无条件 setChatHistory(false)，后者覆盖前者，
    按钮只会隐藏不会显示 —— 这是用户说的「隐藏侧边栏」和 Linger 不一致的根因之一。） */
 const _hideListBtn=$('#hideList');
-if(_hideListBtn)_hideListBtn.onclick=()=>setChatHistory(false);
+if(_hideListBtn)_hideListBtn.onclick=()=>{if(compactNav.matches){setPanel(false,true);return}setChatHistory(false)};
+/* 手机：页头 ☰「导航」打开抽屉（图标轨 + 会话列表）。此前没有绑定，按钮点了没反应。 */
+const _chatNavBtn=$('#chatNavBtn');
+if(_chatNavBtn)_chatNavBtn.onclick=()=>setPanel(true);
 const _railShowList=$('#railShowList');
 if(_railShowList)_railShowList.onclick=()=>setChatHistory(true);
 const _chatHistoryBtn=$('#chatHistory');
@@ -7882,14 +7970,10 @@ function wikiTabPaint(){
   });
   const tools=$('#wikiHomeTools');
   if(tools){
-    /* Linger wiki-home-page.tsx L190-192：Wiki 页签头部不放任何按钮；
-       个人资料页签头部右侧只放「编辑个人资料」（wiki-profile-edit-button.tsx L22-32）。
+    /* Linger 0.2.0 wiki-home-page：两个页签头部都不放按钮；「编辑个人资料」
+       只在已有个人资料（profile.current）时才渲染，EvoHarness 没有生成式档案，所以不出现。
        原页头常驻「刷新」与死三元（两分支同值）一并撤下：内容刷新由切页签/左栏入口触发。 */
-    tools.innerHTML=wikiHomeTab==='wiki'
-      ? ''
-      : '<button class="btn btn-sm" id="wikiEditIdentity">编辑个人资料</button>';
-    const e=tools.querySelector('#wikiEditIdentity');
-    if(e)e.onclick=()=>{closeSettingsSafe();openWorkbenchSettings()};
+    tools.innerHTML='';
   }
 }
 async function loadWikiHome(force){
@@ -7902,6 +7986,10 @@ async function loadWikiHome(force){
   const box=$('#dyBody');
   if(!box)return;
   wikiTabPaint();
+  if(wikiCollection){
+    wikiCollectionHead(true);
+    if(window.__wikiIndex&&window.__wikiIndex.scope===libraryScopeKey())return showWikiCollection(wikiCollection);
+  }else wikiCollectionHead(false);
   if(wikiHomeTab==='profile')return renderWikiProfile(box);
   return renderWikiOverview(box,force);
 }
@@ -7909,39 +7997,34 @@ async function loadWikiHome(force){
 /* ── Profile 页签：身份 + 来源（Linger：Profile 是个人档案，来源可加） ── */
 async function renderWikiProfile(box){
   const request=++wikiRenderGeneration;
-  const id=workIdentity()||{};
-  const org=orgId();
-  const scope=libraryScopeKey();
-  box.innerHTML=skText(4);
-  const [orgR,connectors,work,docs]=await Promise.all([
-    fetchJson('/api/work/org?org='+encodeURIComponent(org)).catch(()=>null),
-    fetchJson('/api/connectors?org='+encodeURIComponent(org)).catch(()=>null),
-    fetchJson('/api/work/view?'+scopedWorkQuery(org)).catch(()=>null),
-    fetchJson('/api/docs?org='+encodeURIComponent(org)).catch(()=>null),
-  ]);
+  const scope=libraryScopeKey(),org=orgId();
+  box.innerHTML=skText(2);
+  /* Linger wiki-profile-page.tsx L233-265：右侧 320px 资料卡（名字 / 头像 96 / 明细行 / 来源 +），
+     左侧正文。EvoHarness 没有生成式个人档案，正文就是「还没有生成」+「添加来源」
+     （zh-CN wiki.profileEmpty / wiki.addSource）。界面上不出现内部 ID，也不再有跳模型弹窗的「编辑个人资料」。 */
+  const orgR=await fetchJson('/api/work/org?org='+encodeURIComponent(org)).catch(()=>null);
   if(scope!==libraryScopeKey()||request!==wikiRenderGeneration||wikiHomeTab!=='profile')return;
-  const orgView=orgR?.ok?orgR.data:null;
-  /* /api/work/org returns employees / positions / memberships -- there is
-     no `members` field (reading it made People permanently empty). */
-  const emps=(orgView&&orgView.employees)||[];
-  const me=emps.find(e=>e.display_name===id.owner)
-    ||{display_name:id.owner||'未登录',position:''};
-  const created=me&&me.created_at?new Date(me.created_at):null;
-  box.innerHTML='<div class="wiki-profile">'
-    +'<div class="wiki-profile-head">'
-    +'<span class="wiki-avatar">'+initials(id.owner||'我')+'</span>'
-    +'<div class="wiki-profile-t"><b>'+esc(id.owner||'未登录')+'</b>'
-    +'<span class="muted">'+esc(me.position||'成员')+(org?' · '+esc(org):'')+'</span></div>'
-    +'</div>'
-    +'<div class="wiki-sec"><h4>Background</h4>'
-    +'<div class="rp-kv"><span>组织</span><span>'+esc(org||'未选择')+'</span></div>'
-    +'<div class="rp-kv"><span>角色</span><span>'+esc(me.position||'—')+'</span></div>'
-    +'<div class="rp-kv"><span>创建</span><span>'+(created?esc(created.toLocaleDateString('zh-CN')):'—')+'</span></div></div>'
-    +'<div class="wiki-sec"><h4>Sources</h4>'
-    +'<p class="muted" style="font-size:12px;margin:0 0 8px">EvoHarness 从这些来源学习并写下面的页面。</p>'
-    +wikiSourceRows({connectors,work,docs})+'</div></div>';
-  const edit=$('#wikiEditIdentity');
-  if(edit)edit.onclick=()=>{closeSettingsSafe();openWorkbenchSettings()};
+  const orgView=orgR&&orgR.ok&&typeof orgR.data==='object'?orgR.data:null;
+  const meId=(workIdentity()||{}).owner||'';
+  const memberships=(orgView&&Array.isArray(orgView.memberships)?orgView.memberships:[]).filter(m=>m.principal_id===meId);
+  const me=((orgView&&orgView.employees)||[]).find(e=>e.display_name===meId||memberships.some(m=>m.membership_id===e.membership_id))||null;
+  const pos=me&&me.position_id?((orgView.positions||[]).find(p=>p.position_id===me.position_id)||{}).title:'';
+  const who=accountDisplayName(),up=_avatarUploaded(who,'human');
+  const role=pos||(org?'成员':'');
+  box.innerHTML='<div class="wp-grid">'
+    +'<div class="wp-body"><p class="landing-empty">你的个人资料还没有生成。</p>'
+    +'<button class="btn btn-pri" id="wpAddSource">添加来源</button></div>'
+    +'<aside class="wp-infobox" aria-label="个人资料详情">'
+    +'<h2 class="wp-infobox-title">'+esc(who)+'</h2>'
+    +'<div class="wp-avatar-wrap"><span class="wp-avatar">'+(up?'<img src="'+up+'" alt="">':esc(initialsText(who)))+'</span></div>'
+    +'<dl>'
+    +(org?'<div class="wp-row"><dt>组织</dt><dd>'+esc(orgDisplayName(org))+'</dd></div>':'')
+    +(role?'<div class="wp-row"><dt>角色</dt><dd>'+esc(role)+'</dd></div>':'')
+    +'<div class="wp-row"><dt>来源</dt><dd><button class="wp-add" id="wpAddSource2" aria-label="添加来源" title="添加来源">+</button></dd></div>'
+    +'</dl></aside></div>';
+  const go=()=>setView('apps');
+  const a=$('#wpAddSource'),b=$('#wpAddSource2');
+  if(a)a.onclick=go;if(b)b.onclick=go;
 }
 function wikiSourceRows(sources={}){
   const channel=sources.connectors?.ok?sources.connectors.data?.channels?.find(c=>c.id==='feishu'):null;
@@ -7967,14 +8050,14 @@ async function renderWikiOverview(box,force){
   const [orgR,viewR,dailyR]=await Promise.all([
     fetchJson('/api/work/org?org='+encodeURIComponent(org)).catch(()=>null),
     fetchJson('/api/work/view?'+scopedWorkQuery(org)).catch(()=>null),
-    fetchJson('/api/daily/latest').catch(()=>null),
+    managedWorkspace?Promise.resolve(null):fetchJson('/api/daily/latest').catch(()=>null),
   ]);
   if(scope!==libraryScopeKey()||request!==wikiRenderGeneration||wikiHomeTab!=='wiki')return;
   /* Linger wiki-refresh-status.tsx：只在失败时出横幅（含重试），成功态不留任何按钮 ——
      页头因此保持 Linger 「Wiki 页签无按钮 / 个人资料页签只放编辑」的口径。 */
   const orgOk=orgR?.ok===true&&Array.isArray(orgR.data?.employees)&&Array.isArray(orgR.data?.spaces);
   const viewOk=viewR?.ok===true&&!!viewR.data?.buckets&&typeof viewR.data.buckets==='object';
-  const dailyOk=dailyR?.ok!==false&&(dailyR?.available===true&&!!dailyR.report
+  const dailyOk=managedWorkspace?true:dailyR?.ok!==false&&(dailyR?.available===true&&!!dailyR.report
     ||dailyR?.available===false&&dailyR.reason==='no_reports');
   const failedSources=[!orgOk&&'组织资料',!viewOk&&'工作项',
     (!dailyOk||window.__wikiDailyReadFailed)&&'日报'].filter(Boolean);
@@ -7995,14 +8078,15 @@ async function renderWikiOverview(box,force){
      overlap the user called out between positions and members. */
   const positions=orgView.positions||[];
   const posTitle=pid=>{const p=positions.find(x=>x.position_id===pid);return p?p.title:''};
-  const members=(orgView.employees||[]).map(e=>({
-    name:e.display_name||e.employee_id,
-    position:posTitle(e.position_id)||'成员',
-  }));
+  /* 人物 = 组织里的人（Linger 的 People 只列人，Agent 不在其中）。工作区成员的用户名由后端补上；
+     本地模式没有成员名，沿用数字员工名单。 */
+  const members=managedWorkspace
+    ?(orgView.memberships||[]).filter(m=>m.principal_kind==='human').map(m=>({name:m.display_name||'成员',position:'成员'}))
+    :(orgView.employees||[]).map(e=>({name:e.display_name||'成员',position:posTitle(e.position_id)||'成员'}));
   const buckets=viewOk?viewR.data.buckets:{};
   const active=Object.values(buckets).flat();
   const blocked=active.filter(t=>t.display&&t.display.stalled);
-  const daily=(dailyOk&&dailyR.report)||null;
+  const daily=(dailyOk&&dailyR&&dailyR.report)||null;
   /* Linger wiki-home-page.tsx L283：首页日报区只显示最新 2 张卡。
      EvoHarness 的日报是多份的（当前 11 份真实数据），这里用
      window.__wikiDailyList 由 loadWikiHome 预取后注入。 */
@@ -8015,20 +8099,20 @@ async function renderWikiOverview(box,force){
      .projects-grid 3 列网格且只取前 3 张（Linger EntryCards slice(0,3)）） */
   const left='<div class="landing-col landing-col-left">'
     +'<section class="landing-section">'
-    +wikiSectionHead('日报',(wikiDailyList||[]).length,'#/daily')
+    +wikiSectionHead('日报',(wikiDailyList||[]).length,'daily')
     +((wikiDailyList||[]).length
       ?'<div class="daily-list">'+wikiDailyList.slice(0,2).map(wikiDailyCard).join('')+'</div>'
       :'<p class="landing-empty">'+(dailyOk&&!window.__wikiDailyReadFailed?'还没有日报。':'日报暂不可用。')+'</p>')
     +'</section>'
     +'<section class="landing-section">'
-    +wikiSectionHead('项目',viewOk?active.length:'—','#/work')
+    +wikiSectionHead('项目',viewOk?active.length:'—','projects')
     +(active.length?'<div class="projects-grid">'+active.slice(0,3).map(t=>'<button class="wiki-card" data-wiki-task="'
         +esc(String(t.id))+ '"><span class="wiki-card-t">'+esc(String(t.title||('#')+t.id).slice(0,60))
         +'</span><span class="wiki-card-d">'+esc(nextActionLabel(t.display&&t.display.next_action))+'</span></button>').join('')+'</div>'
       :'<p class="landing-empty">'+(viewOk?'还没有项目。':'项目暂不可用。')+'</p>')
     +'</section>'
     +'<section class="landing-section">'
-    +wikiSectionHead('主题',viewOk?blocked.length:'—','#/work')
+    +wikiSectionHead('主题',viewOk?blocked.length:'—','topics')
     +(blocked.length?'<div class="projects-grid">'+blocked.slice(0,3).map(t=>'<button class="wiki-card" data-wiki-task="'
         +esc(String(t.id))+'"><span class="wiki-card-t">'+esc(String(t.title||('#')+t.id).slice(0,60))
         +'</span><span class="wiki-card-d">阻塞</span></button>').join('')+'</div>'
@@ -8041,34 +8125,30 @@ async function renderWikiOverview(box,force){
   const companies=(orgView.spaces||[]).slice(0,6);
   const right='<div class="landing-col landing-col-right">'
     +'<section class="landing-section">'
-    +wikiSectionHead('人物',orgOk?members.length:'—','#/org')
+    +wikiSectionHead('人物',orgOk?members.length:'—','people')
     +(people.length?'<div class="people-grid">'+people.map((m,i)=>
-        '<button class="person-card" data-wiki-person="'+esc(m.name||'')+'">'
+        '<div class="person-card static-card">'
         +'<span class="person-avatar" style="'+entityHue(i)+'">'+esc(initialsText(m.name||'?'))+'</span>'
         +'<span class="person-name">'+esc(m.name||'?')+'</span>'
-        +'<span class="person-role">'+esc(m.position||'成员')+'</span></button>').join('')+'</div>'
+        +'<span class="person-role">'+esc(m.position||'成员')+'</span></div>').join('')+'</div>'
       :'<p class="landing-empty">'+(orgOk?'还没有人物。':'人物暂不可用。')+'</p>')
     +'</section>'
     +'<section class="landing-section">'
-    +wikiSectionHead('公司',orgOk?companies.length:'—','#/org')
+    +wikiSectionHead('公司',orgOk?companies.length:'—','companies')
     +(companies.length?'<div class="companies-grid">'+companies.map((sp,i)=>
-        '<button class="company-card" data-wiki-space="'+esc(sp.space_id||'')+'">'
+        '<div class="company-card static-card">'
         +'<span class="company-icon" style="'+entityHue(i)+'">'+ICONS.folder+'</span>'
-        +'<span class="company-info"><span class="company-name">'+esc(sp.title||sp.space_id||'?')+'</span></span></button>').join('')+'</div>'
+        +'<span class="company-info"><span class="company-name">'+esc(sp.title||'协作空间')+'</span></span></div>').join('')+'</div>'
       :'<p class="landing-empty">'+(orgOk?'还没有公司。':'公司暂不可用。')+'</p>')
     +'</section></div>';
 
+  window.__wikiIndex={scope,members,companies,projects:active,topics:blocked};
+  if(wikiCollection){showWikiCollection(wikiCollection);return}
   box.innerHTML='<div class="landing-grid">'+left+right+'</div>';
   /* 日报卡的点击：卡片由 wikiDailyCard 生成（article.daily-card[data-wiki-daily]） */
   bindWikiDailyCards();
   box.querySelectorAll('[data-wiki-task]').forEach(b=>b.onclick=()=>openWorkDrawer(b.dataset.wikiTask));
-  box.querySelectorAll('[data-wiki-person]').forEach(b=>b.onclick=()=>{setView('org')});
-  box.querySelectorAll('[data-wiki-space]').forEach(b=>b.onclick=()=>{setView('org')});
-  box.querySelectorAll('[data-wiki-go]').forEach(b=>b.onclick=()=>{
-    const v=b.dataset.wikiGo;
-    const view=(v||'').replace('#/','');
-    if(view)setView(view);
-  });
+  box.querySelectorAll('[data-wiki-go]').forEach(b=>b.onclick=()=>openWikiCollection(b.dataset.wikiGo));
   const count=$('#pnWikiCount');
   if(count)count.textContent=String(orgOk&&viewOk?active.length+members.length:'—');
 }
@@ -8088,6 +8168,7 @@ function wikiSectionHead(title,count,hash){
    列表 → 明细两段式取数（memory-browser.ts L61-64）。 */
 async function wikiDailyPreload(force){
   const scope=libraryScopeKey();
+  if(managedWorkspace){window.__wikiDailyList=[];window.__wikiDailyReadFailed=false;window.__wikiDailyScope=scope;return []}
   if(!force&&!window.__wikiDailyReadFailed&&window.__wikiDailyScope===scope&&Array.isArray(window.__wikiDailyList))return window.__wikiDailyList;
   const request=(window.__wikiDailyRequest||0)+1;
   window.__wikiDailyRequest=request;
@@ -8666,7 +8747,7 @@ function renderApps(){
   const groups=APP_GROUPS.filter(([id])=>catalog.some(a=>a.group===id)).map(([id,label])=>({id,label}));
   const tabsHtml='<div class="conn-toolbar">'
     +'<div class="conn-tabs" id="connTabs" role="tablist" aria-label="连接器分类">'
-    +[{id:'all',label:'全部'}].concat(groups,[{id:'web-search',label:'网页搜索'}]).map(g=>
+    +[{id:'all',label:'全部'}].concat(groups).map(g=>
       '<button class="conn-tab'+(appsFilter===g.id?' on':'')+'" role="tab" '
       +'aria-selected="'+(appsFilter===g.id)+'" data-conn-filter="'+esc(g.id)+'">'
       +esc(g.label)+'</button>').join('')
@@ -8693,28 +8774,21 @@ function renderApps(){
         ||('<b class="conn-logo-fb">'+esc(String(a.name||'?').slice(0,2))+'</b>'))+'</span>'
       +'<span class="conn-body"><span class="conn-name">'+esc(a.name)+'</span>'
       +'<span class="conn-meta">'+(a.connected?'<span class="conn-dot" title="已连接" aria-hidden="true"></span>':'')+esc(meta)+'</span></span></button>'
+      /* Linger 0.2.0 实测：卡片右侧一颗「连接」（已连接则是「管理」），61×36、浅底、圆角 8 */
+      +'<button class="conn-connect" data-conn-connect="'+esc(a.id)+'">'+(a.connected?'管理':'连接')+'</button>'
       /* FE-11：按钮文案保留「接入」——Linger zh-CN.json connectors.connect=连接，
          台账 acceptance 要求「连接 vs 接入」待用户确认，不擅自改。 */
 
       +'</article>';
   };
 
-  /* FE-11：Linger connected-apps-page.tsx L94-98/L187-226 的三种形态——
-     all=分组节（组头 h2+网格，L200-217）；单分类=平铺网格（L189-194）；
-     网页搜索页签=只渲染 WebSearchSection 且不带 h2（L219-226 heading=!searchFilter）。
-     WebSearchSection 在 all 与网页搜索两个页签下显示（showSearch，L96），其余分类不显示。 */
-  const wsHeading=appsFilter!=='web-search';
-  const wsSection='<section class="conn-group conn-websearch">'
-    +(wsHeading?'<h2 class="conn-group-h">网页搜索</h2>':'')
-    +'<div class="rp-callout"><b>Web Search</b>'
-    +'<span>给 Agent 联网检索的能力，与上面的应用授权分开管理。</span>'
-    +'<span class="rp-muted">EvoHarness 目前没有接入搜索服务商，接入后这里会出现 Key 与额度管理。</span></div></section>';
-  if(appsFilter==='web-search'){
-    html+=wsSection;
-  }else if(appsFilter!=='all'||appsConnectedOnly){
+  /* FE-11：Linger connected-apps-page.tsx L94-98/L187-226 的两种形态——
+     all=分组节（组头 h2+网格，L200-217）；单分类=平铺网格（L189-194）。
+     Linger 的 WebSearchSection 不画：后端目录里没有搜索类应用，
+     没有应用就不该有这个分类（页签与说明块一起不渲染）。 */
+  if(appsFilter!=='all'||appsConnectedOnly){
     html+='<section class="conn-grid">'+shown.map(cardOf).join('')+'</section>';
     if(!shown.length)html+='<div class="board-empty" role="status">还没有已连接的应用。</div>';
-    if(appsFilter==='all')html+=wsSection; /* connectedOnly 时 filter=all 仍显示网页搜索（Linger L96） */
   }else{
     html+='<div id="connGroups">'+APP_GROUPS.map(([id,label])=>{
       const items=shown.filter(a=>a.group===id);
@@ -8722,7 +8796,6 @@ function renderApps(){
       return '<section class="conn-group"><h2 class="conn-group-h">'+esc(label)+'</h2>'
         +'<div class="conn-grid">'+items.map(cardOf).join('')+'</div></section>';
     }).join('')+'</div>';
-    html+=wsSection;
   }
 
   box.innerHTML=html;
@@ -8748,24 +8821,399 @@ function renderApps(){
    账号列表、连接状态、接入/断开。没有 Composio Key 时给引导，不假装能连。 */
 function openConnManage(appId){
   const app=(window.__connCatalog||[]).find(a=>a.id===appId)||{id:appId,name:appId};
-  const label=({not_configured:'未配置',configured_unverified:'未验证'})[app.state]||'未接入';
   const dialog=document.createElement('div');
   dialog.className='conn-dialog-mask';
-  dialog.innerHTML='<div class="conn-dialog" role="dialog" aria-label="管理 '+esc(app.name)+'">'
+  /* Linger 点卡片弹的就是这一张（0.2.0 实测：400px、水平垂直居中、背景模糊；头部 = logo +「连接 {应用}」+ ×）。
+     飞书是这台服务器唯一真实接通的渠道：凭据齐全时给出真实 OAuth 授权入口（/api/auth/feishu/start
+     的三个端点早已就绪，只是此前没接到这张对话框上）；其余应用没有 OAuth 接入，如实说明，
+     不摆一个保存不了的密钥框。 */
+  const note=app.state==='configured_unverified'
+    ?'飞书凭据已配置，尚未验证授权。':esc(app.name)+' 还没有接入这台服务器，接入后可以在这里连接账号。';
+  const canAuthorize=app.id==='feishu'&&app.state!=='connected';
+  dialog.innerHTML='<div class="conn-dialog" role="dialog" aria-modal="true" aria-label="连接 '+esc(app.name)+'">'
     +'<div class="conn-dialog-head"><span class="conn-logo">'
     +(APP_LOGO[app.id]||('<b class="conn-logo-fb">'+esc(String(app.name).slice(0,2))+'</b>'))
-    +'</span><b>'+esc(app.name)+'</b><span class="spacer"></span>'
-    +'<button class="icon-btn" id="connDialogClose" aria-label="关闭">×</button></div>'
-    +'<div class="conn-dialog-body">'
-    +'<div class="rp-kv"><span>内容类型</span><span>'+esc(APP_SUMMARY[app.id]||'—')+'</span></div>'
-    +'<div class="rp-kv"><span>状态</span><span>'+esc(label)+'</span></div>'
-    +'</div></div>';
+    +'</span><b>连接 '+esc(app.name)+'</b><span class="spacer"></span>'
+    +'<button class="x" id="connDialogClose" aria-label="关闭">×</button></div>'
+    +'<p class="conn-dialog-note" id="connDialogNote">'+note+'</p>'
+    +'<div class="conn-dialog-foot">'
+    +(canAuthorize?'<button class="btn btn-pri btn-sm" id="connAuthorize" type="button">去飞书授权</button>':'')
+    +'<button class="btn btn-sm" id="connDialogCancel">取消</button></div></div>';
   document.body.appendChild(dialog);
-  const close=()=>dialog.remove();
+  /* Escape 关闭并把焦点还给触发钮（Linger 的对话框同样可 Esc 关）；点遮罩等同取消。 */
+  const opener=document.activeElement;
+  let stopAuth=()=>{};
+  const onKey=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
+  const close=()=>{
+    document.removeEventListener('keydown',onKey);
+    stopAuth();
+    dialog.remove();
+    if(opener&&typeof opener.focus==='function')opener.focus();
+  };
+  document.addEventListener('keydown',onKey);
   dialog.addEventListener('click',e=>{if(e.target===dialog)close()});
-  const cb=$('#connDialogClose');if(cb)cb.onclick=close;
+  /* 飞书授权：真实走 /api/auth/feishu/start 的 OAuth 弹窗，回调页用 postMessage 把结果送回来。
+     授权成功后关掉对话框并重拉连接器目录，卡片状态才会从「未验证」变成已连接。 */
+  const auth=$('#connAuthorize');
+  if(auth)auth.onclick=async()=>{
+    const noteEl=$('#connDialogNote');
+    const say=msg=>{if(noteEl)noteEl.textContent=msg};
+    auth.disabled=true;
+    try{
+      const st=await fetchJson('/api/auth/feishu/status');
+      const sd=(st&&st.ok&&st.data)||{};
+      if(!sd.ready){say('服务端还没配置飞书机器人凭据（FEISHU_APP_ID / FEISHU_APP_SECRET），配上后刷新即可。');auth.disabled=false;return}
+      say('正在打开飞书授权页…');
+      const r=await fetchJson('/api/auth/feishu/start');
+      if(!r||!r.ok){say(r&&r.reason_code==='feishu_credentials_missing'?'服务端还没配置飞书机器人凭据':'暂时无法开始飞书授权');auth.disabled=false;return}
+      const popup=window.open(r.data.authorize_url,'evoFeishuLogin','width=520,height=680,menubar=no,toolbar=no');
+      if(!popup){say('浏览器拦截了弹窗，请允许后重试');auth.disabled=false;return}
+      const done=ok=>{
+        stopAuth();
+        if(ok){close();toast('飞书已授权');loadApps(true)}
+        else auth.disabled=false;
+      };
+      const onMessage=event=>{
+        const payload=event.data||{};
+        if(payload.type!=='evo.feishu.login')return;
+        if(!payload.ok){say(payload.message||'飞书授权失败');done(false);return}
+        done(true);
+      };
+      window.addEventListener('message',onMessage);
+      const timer=setInterval(()=>{
+        if(!popup||popup.closed){
+          clearInterval(timer);
+          let payload=null;
+          try{const raw=localStore.getItem('evo.feishu.identity');if(raw)payload=JSON.parse(raw)}catch{}
+          window.removeEventListener('message',onMessage);
+          if(payload&&payload.ok){done(true)}else{auth.disabled=false;say('授权窗口已关闭，没有拿到飞书授权')}
+        }
+      },800);
+      stopAuth=()=>{clearInterval(timer);window.removeEventListener('message',onMessage)};
+    }catch(e){say('网络错误：'+(e&&e.message||e));auth.disabled=false}
+  };
+  const cb=$('#connDialogClose'),cancel=$('#connDialogCancel');
+  if(cb)cb.onclick=close;if(cancel)cancel.onclick=close;
+  if(cancel)cancel.focus();
 }
 
+/* ── 工作区账号的显示名：界面上不出现内部 ID（U-11）── */
+function orgDisplayName(id){
+  if(!id)return '个人空间';
+  const row=(managedWorkspace&&managedWorkspace.organizations||[]).find(o=>o.id===id);
+  return row&&row.name?row.name:(managedWorkspace?'组织':id);
+}
+function accountDisplayName(){
+  return managedWorkspace?(managedWorkspace.username||'账号'):((workIdentity()||{}).owner||'未设置');
+}
+function noteDateText(){
+  const d=new Date();
+  return (d.getMonth()+1)+'月'+d.getDate()+'日';
+}
+/* 技能清单：工作区账号走 /api/work/skills（组织/空间/本人范围），本地模式走宿主 /api/skills */
+async function fetchSkillsList(){
+  if(managedWorkspace){
+    const id=workIdentity()||{},org=orgId();
+    if(!org)return [];
+    const base={org,tenant:id.tenant||'',owner:id.owner||''};
+    const first=await (await apiFetch('/api/work/skills?'+new URLSearchParams(base))).json().catch(()=>null);
+    if(!first?.ok)throw new Error(first?.reason_code||'请求失败');
+    const list=[];
+    for(const sp of (first.data&&first.data.spaces)||[]){
+      const j=await (await apiFetch('/api/work/skills?'+new URLSearchParams({...base,space:sp.space_id}))).json().catch(()=>null);
+      if(j?.ok)for(const s of (j.data&&j.data.skills)||[])list.push({skill:s.skill,description:s.description||'',status:s.status||'',reasons:[s.description||'']});
+    }
+    return list;
+  }
+  const r=await apiFetch('/api/skills');const j=await r.json();
+  if(r.ok===false||j?.ok===false||!Array.isArray(j?.skills))throw new Error(j?.reason_code||'请求失败');
+  return j.skills;
+}
+
+/* ── 设置页（Linger settings-page.tsx）：左导航「个人资料 / 组织」── */
+let settingsSection='profile';
+const WS_MESSAGES={invalid_organization_name:'组织名称需为 1–80 个字符。',invalid_employee_name:'数字员工名称需为 1–80 个字符。',
+  organization_management_not_granted:'只有组织管理员可以执行此操作。',organization_setup_incomplete:'组织尚未初始化完成。',
+  organization_bootstrap_not_granted:'当前账号不能创建组织。',try_again_later:'当前请求较多，请稍后重试。'};
+function openAccountSettings(section){
+  settingsSection=section||'profile';
+  setView('settings');
+}
+function settingsViewEl(){
+  let view=$('#settingsView');
+  if(!view){
+    view=document.createElement('section');view.id='settingsView';view.className='view';view.setAttribute('aria-label','设置');
+    $('#main').appendChild(view);
+  }
+  return view;
+}
+async function wsCall(route,body){
+  const r=await apiFetch(route,body===undefined?{headers:{}}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>null);
+  if(!r.ok||!j||j.ok===false)throw new Error((j&&(WS_MESSAGES[j.reason_code]||j.error))||(r.status===403?'没有权限执行此操作。':'请求未完成，请重试。'));
+  return j.data;
+}
+async function wsRefreshIdentity(){
+  const data=await wsCall('/api/access/me');
+  if(data&&Array.isArray(data.organizations)){managedWorkspace={...data,org:data.organizations.some(o=>o.id===managedWorkspace.org)?managedWorkspace.org:(managedWorkspace.org||'')};}
+  return data;
+}
+async function renderAccountSettings(){
+  const view=settingsViewEl(),who=accountDisplayName(),up=_avatarUploaded(who,'human');
+  /* 本地身份（未进工作区）没有组织：只保留个人资料一节，避免点进空组织页。 */
+  const ws=Boolean(managedWorkspace);
+  const orgs=(managedWorkspace&&managedWorkspace.organizations)||[],cur=orgId(),curRow=orgs.find(o=>o.id===cur);
+  const secName=(ws||settingsSection!=='org')?settingsSection:'profile';
+  view.innerHTML='<nav class="set-nav" aria-label="设置导航"><h1>设置</h1>'
+    +'<button type="button" data-set-sec="profile" class="'+(secName==='profile'?'on':'')+'" aria-current="'+(secName==='profile'?'page':'false')+'">个人资料</button>'
+    +(ws?'<button type="button" data-set-sec="org" class="'+(secName==='org'?'on':'')+'" aria-current="'+(secName==='org'?'page':'false')+'">组织</button>':'')+'</nav>'
+    +'<div class="set-body"><div class="set-sec" id="setSec"></div></div>';
+  view.querySelectorAll('[data-set-sec]').forEach(b=>b.onclick=()=>{settingsSection=b.dataset.setSec;renderAccountSettings()});
+  const sec=view.querySelector('#setSec');
+  if(secName==='profile'){
+    sec.innerHTML='<h2>个人资料</h2>'
+      +'<div class="set-row"><span class="k">头像</span><span class="v set-idline"><button class="set-avatar" id="setAvatar" aria-label="更换头像" title="点击上传头像">'
+      +(up?'<img src="'+up+'" alt="">':'<span>'+esc(initialsText(who))+'</span>')+'</button>'
+      +'<input type="file" id="setAvatarInput" accept="image/*" class="sr-only" aria-label="选择头像图片"></span></div>'
+      +'<div class="set-row"><span class="k">用户名</span><span class="v">'+esc(who)+'</span></div>'
+      +'<div class="set-row"><span class="k">组织</span><span class="v">'+(ws?esc(orgDisplayName(cur))+(curRow?' · '+(curRow.manage?'管理员':'成员'):''):'个人空间')+'</span></div>';
+    const av=sec.querySelector('#setAvatar'),input=sec.querySelector('#setAvatarInput');
+    if(av&&input){av.onclick=()=>input.click();input.onchange=e=>{const f=(e.target.files||[])[0];if(!f)return;
+      _avatarReadFile(f,data=>{_avatarSet(who,data);updateRailIdentity();renderAccountSettings();toast('头像已更新')});e.target.value='';};}
+    return;
+  }
+  sec.innerHTML='<h2>组织</h2>'
+    +(orgs.length?orgs.map(o=>'<div class="set-row"><span class="v">'+esc(o.name)+'</span>'
+      +(o.id===cur?'<span class="tag ok">当前</span>':'<button class="btn btn-sm" data-set-enter="'+esc(o.id)+'">进入</button>')+'</div>').join('')
+      :'<p class="set-note">你还没有组织。</p>')
+    +(managedWorkspace&&managedWorkspace.can_bootstrap
+      ?'<form class="set-form" id="setCreateOrg"><input class="input" name="name" maxlength="80" required placeholder="组织名称" aria-label="组织名称"><button class="btn btn-pri btn-sm" type="submit">创建组织</button></form>':'')
+    +(curRow&&curRow.manage
+      ?'<div class="set-form"><button class="btn btn-sm" id="setInvite" type="button">邀请员工</button>'
+        +'<form class="set-form" id="setEmpForm"><input class="input" name="name" maxlength="80" required placeholder="数字员工名称" aria-label="数字员工名称"><button class="btn btn-sm" type="submit">添加数字员工</button></form></div>'
+        +'<label class="set-form" id="setInviteRow" hidden>邀请码（24 小时内有效，仅可使用一次）<input class="input" id="setInviteCode" readonly aria-label="邀请码"></label>':'')
+    +'<p class="set-note" id="setStatus" role="status"></p>';
+  const status=sec.querySelector('#setStatus'),fail=e=>{if(status)status.textContent=e.message||'服务不可用，请重试。'};
+  sec.querySelectorAll('[data-set-enter]').forEach(b=>b.onclick=()=>{location.assign('./?org='+encodeURIComponent(b.dataset.setEnter))});
+  const create=sec.querySelector('#setCreateOrg');
+  if(create)create.onsubmit=async e=>{
+    e.preventDefault();const button=e.submitter;button.disabled=true;try{
+      const data=await wsCall('/api/access/organization',{name:create.elements.name.value});
+      await wsRefreshIdentity();location.assign('./?org='+encodeURIComponent(data.org_id));
+    }catch(err){fail(err)}finally{button.disabled=false}
+  };
+  const invite=sec.querySelector('#setInvite');
+  if(invite)invite.onclick=async()=>{
+    invite.disabled=true;try{
+      const data=await wsCall('/api/access/invitation',{org_id:cur});
+      const row=sec.querySelector('#setInviteRow'),code=sec.querySelector('#setInviteCode');
+      if(row)row.hidden=false;if(code){code.value=data.invitation;code.select()}
+    }catch(err){fail(err)}finally{invite.disabled=false}
+  };
+  const emp=sec.querySelector('#setEmpForm');
+  if(emp)emp.onsubmit=async e=>{
+    e.preventDefault();const button=e.submitter;button.disabled=true;try{
+      await wsCall('/api/access/employee',{org_id:cur,name:emp.elements.name.value});
+      emp.reset();if(status)status.textContent='数字员工已加入组织。';
+    }catch(err){fail(err)}finally{button.disabled=false}
+  };
+}
+/* ── Wiki 集合页：每个区块的「查看全部」进自己的集合页（Linger graph / projects / topics / contacts / companies），
+      「返回」回到 Wiki 页签。此前日报落在原地、项目/主题跳到已下线的工作项、人物/公司跳到同一页。 ── */
+let wikiCollection=null;
+const WIKI_COLLECTIONS={
+  daily:{title:'日报',count:n=>n+' 份日报',search:'搜索日报',empty:'还没有日报。'},
+  projects:{title:'项目',count:n=>n+' 个项目',search:'搜索项目',empty:'还没有项目。'},
+  topics:{title:'主题',count:n=>n+' 个主题',search:'搜索主题',empty:'还没有主题。'},
+  people:{title:'人物',count:n=>n+' 位人物',search:'搜索人物',empty:'还没有人物。'},
+  companies:{title:'公司',count:n=>n+' 家公司',search:'搜索公司',empty:'还没有公司。'},
+};
+function wikiCollectionHead(on){
+  const tabs=$('#wikiHomeTabs'),tools=$('#wikiHomeTools'),title=$('#wikiPageTitle');
+  if(tabs)tabs.style.display=on?'none':'';
+  if(tools)tools.style.display=on?'none':'';
+  if(title)title.style.display=on?'none':'';
+}
+function openWikiCollection(kind){
+  if(!WIKI_COLLECTIONS[kind])return;
+  wikiCollection=kind;
+  wikiHomeTab='wiki';
+  /* 集合页要收起 Wiki 页头（页签条/工具/标题），否则页头样式随「索引是否已缓存」时有时无：
+     走 loadWikiHome 时会调 wikiCollectionHead(true)，走缓存直出时漏了。 */
+  wikiCollectionHead(true);
+  if(window.__wikiIndex&&window.__wikiIndex.scope===libraryScopeKey())return showWikiCollection(kind);
+  loadWikiHome(true);
+}
+function closeWikiCollection(){
+  wikiCollection=null;
+  loadWikiHome(true);
+}
+function showWikiCollection(kind){
+  const box=$('#dyBody');if(!box)return;
+  const words=WIKI_COLLECTIONS[kind],idx=window.__wikiIndex||{};
+  const items=kind==='daily'?(window.__wikiDailyList||[])
+    :kind==='projects'?(idx.projects||[]):kind==='topics'?(idx.topics||[])
+    :kind==='people'?(idx.members||[]):(idx.companies||[]);
+  const nameOf=it=>String(kind==='companies'?(it.title||''):(it.title||it.logical_date||it.name||''));
+  const descOf=it=>{
+    if(kind==='people')return it.position||'成员';
+    if(kind==='companies')return '协作空间';
+    if(kind==='daily')return '';
+    return nextActionLabel(it.display&&it.display.next_action);
+  };
+  box.innerHTML='<button class="wiki-back" id="wikiColBack" aria-label="返回 Wiki">'
+    +'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>返回</button>'
+    +'<h1 class="wiki-col-title">'+words.title+'</h1>'
+    +'<p class="wiki-col-count">'+words.count(items.length)+'</p>'
+    +'<label class="wiki-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 17L21 21"/><path d="M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11Z"/></svg>'
+    +'<input id="wikiColSearch" type="search" placeholder="'+words.search+'" aria-label="'+words.search+'" autocomplete="off"></label>'
+    +'<div id="wikiColList"></div>';
+  const back=$('#wikiColBack');if(back)back.onclick=closeWikiCollection;
+  const search=$('#wikiColSearch'),host=$('#wikiColList');
+  const paint=()=>{
+    const q=(search&&search.value||'').trim().toLowerCase();
+    const list=items.filter(it=>!q||nameOf(it).toLowerCase().includes(q)||String(descOf(it)).toLowerCase().includes(q));
+    if(!host)return;
+    if(!list.length){host.innerHTML='<p class="landing-empty">'+(q?'没有与“'+esc(q)+'”匹配的'+words.title+'。':words.empty)+'</p>';return}
+    if(kind==='daily'){host.innerHTML='<div class="daily-list">'+list.map(wikiDailyCard).join('')+'</div>';bindWikiDailyCards();return}
+    if(kind==='people'){host.innerHTML='<div class="people-grid">'+list.map((m,i)=>
+      '<div class="person-card static-card"><span class="person-avatar" style="'+entityHue(i)+'">'+esc(initialsText(m.name||'?'))+'</span>'
+      +'<span class="person-name">'+esc(m.name||'?')+'</span><span class="person-role">'+esc(m.position||'成员')+'</span></div>').join('')+'</div>';return}
+    if(kind==='companies'){host.innerHTML='<div class="companies-grid">'+list.map((sp,i)=>
+      '<div class="company-card static-card"><span class="company-icon" style="'+entityHue(i)+'">'+ICONS.folder+'</span>'
+      +'<span class="company-info"><span class="company-name">'+esc(sp.title||'')+'</span></span></div>').join('')+'</div>';return}
+    host.innerHTML='<div class="projects-grid">'+list.map(t=>'<button class="wiki-card" data-wiki-task="'+esc(String(t.id))+'">'
+      +'<span class="wiki-card-t">'+esc(String(t.title||('#'+t.id)).slice(0,60))+'</span>'
+      +'<span class="wiki-card-d">'+esc(kind==='topics'?'阻塞':descOf(t))+'</span></button>').join('')+'</div>';
+    host.querySelectorAll('[data-wiki-task]').forEach(b=>b.onclick=()=>openWorkDrawer(b.dataset.wikiTask));
+  };
+  if(search)search.oninput=paint;
+  paint();
+}
+/* ── 技能清单（工作区账号）：一行一个技能，不展示宿主评测列 ── */
+function renderManagedSkills(data,box){
+  const skills=Array.isArray(data.skills)?data.skills:[];
+  box.innerHTML=skills.length
+    ?'<div class="sk-list">'+skills.map(s=>'<div class="sk-item"><div class="sk-item-main"><b>'+esc2(s.skill)+'</b>'
+      +(s.description?'<span>'+esc2(s.description)+'</span>':'')+'</div>'
+      +'<span class="tag'+(s.status==='healthy'?' ok':'')+'">'+esc2(STAGE_LABEL[s.status]||'已导入')+'</span></div>').join('')+'</div>'
+    :'<p class="landing-empty">还没有技能。</p>';
+}
+const SKILL_IMPORT_MESSAGES={skill_name_invalid:'名称只能用小写字母、数字和连字符，并以字母或数字开头。',
+  skill_content_required:'请填写技能正文。',skill_already_exists:'已经导入过同名技能。',
+  space_not_authorized:'当前账号不能往这个空间导入技能。',workspace_login_required:'登录已过期，请重新登录。'};
+function openSkillImport(){
+  const old=$('#skillImportMask');if(old)old.remove();
+  const space=$('#skSpace');
+  if(!space||!space.value){toast('当前组织还没有可用的协作空间');return}
+  const mask=document.createElement('div');
+  mask.id='skillImportMask';mask.className='conn-dialog-mask';
+  /* Linger 添加 Skill 的入口是一颗黑色按钮 + 居中对话框 */
+  mask.innerHTML='<div class="conn-dialog" role="dialog" aria-modal="true" aria-label="导入技能">'
+    +'<div class="conn-dialog-head"><b>导入技能</b><span class="spacer"></span><button class="x" id="skiClose" aria-label="关闭">×</button></div>'
+    +'<form class="conn-dialog-form" id="skiForm">'
+    +'<label>名称<input class="input" name="name" required maxlength="48" pattern="[a-z0-9][a-z0-9\\-]*" placeholder="小写字母、数字与连字符" autocomplete="off" spellcheck="false"></label>'
+    +'<label>描述<input class="input" name="description" maxlength="200" placeholder="这个技能让 Agent 用什么方法处理哪类任务"></label>'
+    +'<label>正文<textarea name="content" rows="9" required placeholder="粘贴 SKILL.md 的正文，或从文件读取"></textarea></label>'
+    +'<label class="ski-file">从文件读取<input type="file" id="skiFile" accept=".md,text/markdown,text/plain" class="sr-only" aria-label="选择技能文件"><span class="btn btn-sm" id="skiPick" role="button" tabindex="0">选择文件</span></label>'
+    +'<p class="ski-err" id="skiErr" role="alert"></p>'
+    +'<div class="conn-dialog-foot"><button type="button" class="btn btn-sm" id="skiCancel">取消</button>'
+    +'<button type="submit" class="btn btn-pri btn-sm">导入</button></div></form></div>';
+  document.body.appendChild(mask);
+  /* Escape 关闭并把焦点还给「导入技能」按钮；点遮罩等同取消。 */
+  const skiOpener=document.activeElement;
+  const skiOnKey=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
+  const close=()=>{
+    document.removeEventListener('keydown',skiOnKey);
+    mask.remove();
+    if(skiOpener&&typeof skiOpener.focus==='function')skiOpener.focus();
+  };
+  document.addEventListener('keydown',skiOnKey);
+  mask.addEventListener('click',e=>{if(e.target===mask)close()});
+  const x=$('#skiClose'),cancel=$('#skiCancel'),form=$('#skiForm'),file=$('#skiFile'),pick=$('#skiPick'),errBox=$('#skiErr');
+  if(x)x.onclick=close;if(cancel)cancel.onclick=close;
+  if(pick){pick.onclick=()=>file.click();pick.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();file.click()}}}
+  if(file)file.onchange=async()=>{
+    const f=(file.files||[])[0];if(!f)return;
+    const text=await f.text();
+    form.elements.content.value=text.replace(/^---[\s\S]*?\n---\s*/, '');
+    if(!form.elements.name.value)form.elements.name.value=f.name.replace(/\.md$/i,'').toLowerCase().replace(/[^a-z0-9-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48);
+    if(!form.elements.description.value){
+      const m=/^description:\s*(.+)$/m.exec(text);if(m)form.elements.description.value=m[1].trim().slice(0,200);
+    }
+    file.value='';
+  };
+  if(form)form.onsubmit=async e=>{
+    e.preventDefault();
+    const button=e.submitter;button.disabled=true;if(errBox)errBox.textContent='';
+    try{
+      const r=await apiFetch('/api/access/skills/import',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({space_id:space.value,name:form.elements.name.value,description:form.elements.description.value,content:form.elements.content.value})});
+      const j=await r.json().catch(()=>null);
+      if(!r.ok||!j||j.ok===false)throw new Error((j&&(SKILL_IMPORT_MESSAGES[j.reason_code]||j.error))||'导入没有完成，请重试。');
+      close();toast('技能已导入');loadSkills();
+    }catch(err){if(errBox)errBox.textContent=err.message||'导入没有完成，请重试。'}finally{button.disabled=false}
+  };
+  const first=form&&form.elements.name;if(first)first.focus();
+}
+/* ── 语音：Linger 的语音要服务器配好转写服务；没配就弹出说明，不让圆钮没反应 ── */
+function openVoiceDialog(){
+  const old=$('#voiceDialogMask');if(old)old.remove();
+  const mask=document.createElement('div');
+  mask.id='voiceDialogMask';mask.className='conn-dialog-mask';
+  mask.innerHTML='<div class="conn-dialog" role="dialog" aria-modal="true" aria-label="语音">'
+    +'<div class="conn-dialog-head"><b>语音</b><span class="spacer"></span><button class="x" id="voiceDlgClose" aria-label="关闭">×</button></div>'
+    +'<p class="conn-dialog-note">这台服务器已关闭语音。需要由运行它的人配置转写服务后才能使用。</p>'
+    +'<div class="conn-dialog-foot"><button class="btn btn-sm" id="voiceDlgOk">关闭</button></div></div>';
+  document.body.appendChild(mask);
+  const vOpener=document.activeElement;
+  const close=()=>{
+    document.removeEventListener('keydown',onKey);
+    mask.remove();
+    if(vOpener&&typeof vOpener.focus==='function')vOpener.focus();
+  };
+  mask.addEventListener('click',e=>{if(e.target===mask)close()});
+  const x=$('#voiceDlgClose'),ok=$('#voiceDlgOk');
+  if(x)x.onclick=close;if(ok)ok.onclick=close;
+  const onKey=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
+  document.addEventListener('keydown',onKey);
+  if(ok)ok.focus();
+}
+/* 录音 → 16k 单声道 WAV（浏览器内解码，服务商不必支持 webm，服务器也不需要 ffmpeg） */
+async function audioBlobToWav(blob){
+  /* 离线上下文只做解码：不依赖用户手势，也不会占用音频输出 */
+  const Ctx=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+  try{
+    const decoded=await new Ctx(1,16000,16000).decodeAudioData(await blob.arrayBuffer());
+    const rate=16000,ch=decoded.numberOfChannels,src=decoded.sampleRate,len=decoded.length;
+    const chans=[];for(let c=0;c<ch;c++)chans.push(decoded.getChannelData(c));
+    const frames=Math.max(1,Math.round(len*rate/src)),pcm=new Int16Array(frames);
+    for(let i=0;i<frames;i++){
+      const p=i*src/rate,i0=Math.min(len-1,Math.floor(p)),i1=Math.min(len-1,i0+1),f=p-i0;let s=0;
+      for(let c=0;c<ch;c++)s+=chans[c][i0]*(1-f)+chans[c][i1]*f;
+      s/=ch;pcm[i]=s<0?Math.max(-32768,Math.round(s*32768)):Math.min(32767,Math.round(s*32767));
+    }
+    const buf=new ArrayBuffer(44+pcm.length*2),v=new DataView(buf);
+    const str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i));};
+    str(0,'RIFF');v.setUint32(4,36+pcm.length*2,true);str(8,'WAVE');str(12,'fmt ');
+    v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,rate,true);
+    v.setUint32(28,rate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,pcm.length*2,true);
+    for(let i=0;i<pcm.length;i++)v.setInt16(44+i*2,pcm[i],true);
+    return buf;
+  }catch(e){throw new Error('音频解码失败：'+((e&&e.message)||e))}
+}
+/* 转写请求：本地模式把原始录音交给宿主接口；工作区账号转成 WAV 后交给账号级接口 */
+async function voiceRequest(blob,fmt){
+  const bytes=managedWorkspace?new Uint8Array(await audioBlobToWav(blob)):new Uint8Array(await blob.arrayBuffer());
+  let bin='';const CH=0x8000;
+  for(let i=0;i<bytes.length;i+=CH)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));
+  if(managedWorkspace)return {url:'/api/access/voice/transcribe',body:{audio_base64:btoa(bin),format:'wav',language:'zh'}};
+  return {url:'/api/voice/transcribe',body:{audio_base64:btoa(bin),format:/mp4/.test(fmt||'')?'m4a':(/ogg/.test(fmt||'')?'ogg':'webm'),language:'zh',provider:'local'}};
+}
+function grantLabel(code){
+  return ({'work.execute':'执行任务','work.approve':'验收任务','knowledge.read':'读取知识','knowledge.write':'写入知识',
+    'organization.manage':'管理组织'})[code]||code;
+}
 /* ═══════════ 组织视图 ═══════════ */
 const OG_TENANT='local',OG_OWNER='founder';
 /* 这两项被文件后段的资料库/组织渲染函数使用；放在这里既早于使用点，
@@ -8864,20 +9312,20 @@ async function loadOrg(){
   /* ── 成员：一张表，用"身份"列区分人/Agent，而不是拆成两个组 ── */
   if(memberships.length){
     html+='<div class="sec"><div class="sec-h"><h3>成员</h3><span class="n">'+memberships.length+'</span></div>'
-      +'<div class="card"><table class="og-table"><thead><tr>'
+      +'<div class="card og-table-wrap"><table class="og-table"><thead><tr>'
       +'<th>成员</th><th>身份</th><th>岗位</th><th>状态</th><th>授权</th></tr></thead><tbody>'
       +memberships.map(m=>{
         const emp=employees.find(e=>e.membership_id===m.membership_id);
         const held=emp?assignments.filter(a=>a.employee_id===emp.employee_id&&a.status==='active')
           .map(a=>(positions.find(p=>p.position_id===a.position_id)||{}).title||a.position_id):[];
-        const who=emp?emp.display_name:m.principal_id;
+        const who=emp?emp.display_name:(m.display_name||(m.principal_kind==='human'?'成员':'Agent'));
         const isAgent=m.principal_kind==='ai_service';
         return '<tr><td><span class="holder"><span class="avatar face" style="width:26px;height:26px">'
           +initials(who)+'</span><span class="holder-name">'+esc(who)+'</span></span></td>'
           +'<td><span class="tag '+(isAgent?'ok':'')+'">'+(isAgent?'Agent':'人')+'</span></td>'
           +'<td>'+esc(held.join('、')||'未分配')+'</td>'
           +'<td>'+esc(employeeStatusLabel(m.status))+'</td>'
-          +'<td class="og-grants">'+((m.grants||[]).map(g=>esc(g)).join('、')||'—')+'</td></tr>';
+          +'<td class="og-grants">'+((m.grants||[]).map(grantLabel).map(esc).join('、')||'—')+'</td></tr>';
       }).join('')
       +'</tbody></table></div></div>';
   }
@@ -8903,7 +9351,7 @@ async function loadOrg(){
   const pn=$('#pnOrg');if(pn)pn.textContent=memberships.length||'';
   $('#panelOrg').innerHTML=memberships.slice(0,8).map(m=>{
     const emp=employees.find(e=>e.membership_id===m.membership_id);
-    const who=emp?emp.display_name:m.principal_id;
+    const who=emp?emp.display_name:(m.display_name||(m.principal_kind==='human'?'成员':'Agent'));
     return '<div class="room-row"><span class="avatar face">'+initials(who)+'</span>'
       +'<span class="txt"><span class="name">'+esc(who)+'</span>'
       +'<span class="sub">'+(m.principal_kind==='ai_service'?'Agent':employeeStatusLabel(m.status))+'</span></span></div>';
@@ -9038,7 +9486,7 @@ async function renderLibrary(){
     /* EH-04：读真实 /api/meetings，不再写死"还没有接入"。
        三种情况必须分开：接口不可用 / 请求失败 / 真的这段时间没有会议。 */
     box.innerHTML='<p class="kn-list-empty">正在读取会议…</p>';
-    const res=await fetchJson('/api/meetings?days=7').catch(()=>null);
+    const res=managedWorkspace?null:await fetchJson('/api/meetings?days=7').catch(()=>null);
     if(stale())return;
     if(!res||!res.ok){
       const why=(res&&(res.error||res.reason_code))||'请求失败';
@@ -9252,18 +9700,21 @@ function renderLibNodes(nodes){
     const isFolder=(n.kind||'document')==='folder';
     if(libRenaming===n.doc_id)return libRenameRow(n,isFolder);
     if(isFolder){
+      /* Linger LibraryFolderRow：主链接带「文件夹」副标题与绝对日期，行末是空占位（无菜单钮） */
       return '<div class="lib-node folder">'
-        +'<button class="lib-row" data-lib-folder="'+esc(n.doc_id)+'">'
+        +'<button class="lib-row" data-lib-folder="'+esc(n.doc_id)+'" aria-label="打开文件夹 '+esc(n.title||'未命名文件夹')+'">'
         +libNodeIcon(n,true)
         +'<span class="lib-row-main"><span class="lib-row-title">'+esc(n.title||'未命名文件夹')+'</span>'
-        +'<span class="lib-row-meta">'+((n.children||[]).length)+' 项</span></span>'
-        +'<span class="chev">'+ICONS.chevron+'</span></button>'
-        +libRowActions(n)+'</div>';
+        +'<span class="lib-row-context">文件夹</span></span></button>'
+        +'<span class="lib-row-metadata"><time class="lib-row-date" datetime="'+esc(n.updated_at||'')+'">'+esc(fmtDate(Date.parse(n.updated_at)))+'</time></span>'
+        +'<span aria-hidden="true"></span></div>';
     }
     return '<div class="lib-node"><button class="lib-row" data-doc-id="'+esc(n.doc_id)+'">'
       +libNodeIcon(n,false)
       +'<span class="lib-row-main"><span class="lib-row-title">'+esc(n.title||'未命名文档')+'</span>'
-      +'</span></button><span class="lib-row-metadata">'+(n.created_by?'<span class="lib-row-owner">'+esc(n.created_by)+'</span>':'')+'<time class="lib-row-date" datetime="'+esc(n.updated_at||'')+'">'+esc(fmtRel(Date.parse(n.updated_at))||'刚刚')+'</time></span>'
+      +'</span></button><span class="lib-row-metadata">'
+      +(n.created_by?'<span class="lib-row-owner" title="'+esc(n.created_by)+'">'+avatarHtml(n.created_by,'human',16)+'<span>'+esc(n.created_by)+'</span></span>':'')
+      +'<time class="lib-row-date" datetime="'+esc(n.updated_at||'')+'">'+esc(fmtRel(Date.parse(n.updated_at))||'刚刚')+'</time></span>'
       +libRowActions(n)+'</div>';
   }).join('');
 }
@@ -9495,13 +9946,6 @@ function libFail(code){
     database_unavailable:'服务端数据库没就绪',
   };
   return map[code]||('操作失败：'+(code||'未知原因'));
-}
-function docRow(d){
-  return '<button class="lib-row" data-doc-id="'+esc(d.doc_id)+'">'
-    +'<span class="lib-card-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v5h5"/><path d="M15 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/></svg></span>'
-    +'<span class="lib-row-main"><span class="lib-row-title">'+esc(d.title||'未命名文档')+'</span>'
-    +'<span class="lib-row-meta">rev '+d.revision+' · '+esc(fmtRel(Date.parse(d.updated_at))||'刚刚')+' · '+d.size+' 字</span></span>'
-    +'<span class="chev">'+ICONS.chevron+'</span></button>';
 }
 function bindDocRows(box){
   box.querySelectorAll('[data-doc-id]').forEach(b=>b.onclick=()=>openDoc(b.dataset.docId));
@@ -9748,7 +10192,8 @@ async function renderLibrarySidebar(){
     +'<button class="lib-side-create" type="button" data-side-create aria-label="新建文档"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 5v14M5 12h14"/></svg></button></div>'
     +(rootOpen?'<div role="tree" aria-label="我的页面">'+nodes(tree.items,1)+'</div>':'')
     +'<button class="lib-side-heading" type="button" data-side-section="shared"><span class="lib-side-twist" aria-hidden="true">›</span><span class="lib-side-icon">'+ICONS.file+'</span>与我共享</button>'
-    +'<button class="lib-side-heading" type="button" data-side-section="meetings"><span class="lib-side-twist" aria-hidden="true">›</span><span class="lib-side-icon">'+ICONS.chat+'</span>会议</button>';
+    /* 工作区模式没有 /api/meetings（宿主专属路由，404），没有数据源就不给入口 */
+    +(managedWorkspace?'':'<button class="lib-side-heading" type="button" data-side-section="meetings"><span class="lib-side-twist" aria-hidden="true">›</span><span class="lib-side-icon">'+ICONS.chat+'</span>会议</button>');
   box.querySelector('[data-side-root]').onclick=()=>{if(rootOpen)libSideExpanded.add('$root-closed');else libSideExpanded.delete('$root-closed');void renderLibrarySidebar()};
   box.querySelector('[data-side-create]').onclick=()=>{void newDoc()};
   box.querySelectorAll('[data-side-folder]').forEach(b=>b.onclick=()=>{const key=b.dataset.sideFolder;if(libSideExpanded.has(key))libSideExpanded.delete(key);else libSideExpanded.add(key);void renderLibrarySidebar()});
@@ -9781,7 +10226,7 @@ $('#docNew').onclick=()=>{
   if($('#knNewMenu')){knNewMenuClose();btn.setAttribute('aria-expanded','false');return}
   knNewMenuClose();
   const m=document.createElement('div');
-  m.id='knNewMenu';
+  m.id='knNewMenu';m.className='kn-menu';
   m.innerHTML='<button type="button" class="kn-menu-item" data-kn-new="file">新建文件</button>'
     +'<button type="button" class="kn-menu-item" data-kn-new="folder">新建文件夹</button>';
   document.body.appendChild(m);
@@ -9825,7 +10270,7 @@ async function loadDelegation(task,button,select){
   select.replaceChildren(new Option(members.length?'选择数字员工':'请先添加数字员工',''));
   for(const member of members){
     const profile=(result.data.employees||[]).find(employee=>employee.membership_id===member.membership_id);
-    select.add(new Option(profile?.display_name||member.principal_id,member.principal_id));
+    select.add(new Option(profile?.display_name||member.display_name||'成员',member.principal_id));
   }
   select.disabled=!members.length;
   select.onchange=()=>{button.disabled=!select.value};
@@ -9853,9 +10298,16 @@ async function initManagedWorkspace(){
   document.body.dataset.workspace=managedWorkspace.org;
   workScope=org?'org':'personal';$('#wkOrg').value=managedWorkspace.org;$('#wkOrg').readOnly=$('#approvalOrg').readOnly=true;
   $('#workspaceAccount').hidden=false;
+  $('#workspaceAccount').textContent='设置';
+  $('#workspaceAccount').onclick=()=>openAccountSettings();
   $('#taskNew').hidden=!org;
   const mode=$('#modeRow');if(mode)mode.hidden=true;
-  const mic=$('#chatMic');if(mic)mic.hidden=true;
+  /* 技能页：组织由账号决定，不需要手填组织 ID，也不需要手动刷新；给一颗「导入技能」 */
+  $('#skOrg').hidden=true;$('#skRefresh').hidden=true;$('#skImport').hidden=false;
+  /* 会议入口：工作区模式没有 /api/meetings（宿主专属路由，404），没有数据源就不给入口。
+     #libraryTabs 是静态标记，侧栏入口在 renderLibrarySidebar() 里已按模式隐藏。 */
+  document.querySelectorAll('#libraryTabs [data-doc="meetings"]').forEach(b=>{b.hidden=true});
+  $('#skImport').onclick=()=>openSkillImport();
   const attach=$('#chatAttach');if(attach)attach.title='当前个人对话暂不支持附件';
   $('#taskNew').onclick=async()=>{
     const draft=$('#taskDraft'),form=$('#taskForm');
@@ -9871,7 +10323,7 @@ async function initManagedWorkspace(){
     const reviewers=(result.data.memberships||[]).filter(member=>member.principal_kind==='human'&&member.status==='active'&&member.principal_id!==managedWorkspace.subject);
     form.elements.reviewer.replaceChildren(new Option('自己验收',''),...reviewers.map(member=>{
       const profile=(result.data.employees||[]).find(employee=>employee.membership_id===member.membership_id);
-      return new Option(profile?.display_name||member.principal_id,member.principal_id);
+      return new Option(profile?.display_name||member.display_name||'成员',member.principal_id);
     }));
     draft.showModal();
   };
@@ -9925,6 +10377,7 @@ async function loadManagedSessions(){
   try{
     const r=await apiFetch('/api/health');if(!r.ok)throw new Error('服务不可用');j=await r.json();
     window._serverModel=j.model;
+    window._voiceEnabled=!!j.voice_transcription;
     window._serverKeyDefault=!!j.server_key_default;
     /* 后端暂未上报 reasoning_effort（R5 实测），有则写入供 pill 第二段使用 */
     window._serverReasoningEffort=j.reasoning_effort||'';

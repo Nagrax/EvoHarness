@@ -58,6 +58,7 @@ const calls=[];
 const box={innerHTML:'',textContent:''};
 const ctx={
   libraryRenderSequence:0, knMode:'meetings', knApplyView:null, libCurrentFolder:'',
+  managedWorkspace:null,
   orgId:()=>'org-a',
   $:(sel)=> sel==='#knBody'?box: (sel==='#knSpace'?{options:{length:1},value:'space-1',dataset:{org:'org-a'}}:{innerHTML:''}),
   document:{querySelector(){return null}},

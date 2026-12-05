@@ -21,7 +21,8 @@ def run_js(script):
 def test_business_failures_are_retryable_and_preserve_successful_sections():
     run_js(r'''
 const nodes={};let org={ok:false},view={ok:false},daily={ok:false};
-const ctx={window:{__wikiDailyList:[]},wikiRenderGeneration:0,wikiHomeTab:'wiki',
+const ctx={window:{__wikiDailyList:[]},wikiRenderGeneration:0,wikiHomeTab:'wiki',managedWorkspace:null,
+wikiCollection:null,showWikiCollection(){},openWikiCollection(){},openWorkDrawer(){},
 libraryScopeKey:()=> 'A',orgId:()=> 'A',scopedWorkQuery:()=>'',skCards:()=>'',
 fetchJson:async url=>url.includes('/org?')?org:url.includes('/view?')?view:daily,
 $:id=>nodes[id]||={hidden:false,innerHTML:'',setAttribute(){},textContent:'',querySelector(){return null}},
@@ -46,7 +47,7 @@ const box={innerHTML:'',querySelectorAll:()=>[]};
 def test_daily_preload_ignores_old_scope_and_older_same_scope_requests():
     run_js(r'''
 let scope='A',pending=[];
-const ctx={window:{},libraryScopeKey:()=>scope,
+const ctx={window:{},managedWorkspace:null,libraryScopeKey:()=>scope,
 apiFetch:url=>new Promise(resolve=>pending.push({url,resolve}))};
 vm.createContext(ctx);vm.runInContext(block('async function wikiDailyPreload(', '/* Wiki 里的日报卡点击'),ctx);
 const respond=(i,data)=>pending[i].resolve({ok:true,json:async()=>data});
@@ -69,7 +70,7 @@ const respond=(i,data)=>pending[i].resolve({ok:true,json:async()=>data});
 def test_daily_preload_does_not_cache_failed_reads_and_force_refreshes():
     run_js(r'''
 let calls=0,fail=true;
-const ctx={window:{},libraryScopeKey:()=> 'A',apiFetch:async url=>{
+const ctx={window:{},managedWorkspace:null,libraryScopeKey:()=> 'A',apiFetch:async url=>{
  calls++;return {ok:true,json:async()=>fail?{ok:false}:url.includes('/days')
  ?{ok:true,data:{items:[{date:'new'}]}}:{available:true,report:{logical_date:'new'}}};}};
 vm.createContext(ctx);vm.runInContext(block('async function wikiDailyPreload(', '/* Wiki 里的日报卡点击'),ctx);

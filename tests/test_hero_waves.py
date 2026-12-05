@@ -239,26 +239,37 @@ def test_account_menu_replaces_dual_buttons():
     assert 'data-am="settings"' in t and 'data-am="logout"' in t
 
 
-def test_wiki_header_follows_linger_edit_and_refresh_semantics():
-    """EVAL-FE-R3-12 回归：Wiki 页签页头无任何按钮，个人资料页签页头只放「编辑个人资料」。
+def test_wiki_header_has_no_edit_button_until_a_profile_exists():
+    """EVAL-FE-R3-12 回归（2026-12-05 按 Linger 0.2.0 更正）：两个页签的页头都没有按钮。
 
-    Linger 0.1.7 wiki-home-page.tsx L190-192：`tab === "wiki" ? null : <WikiProfileEditButton/>`；
-    wiki-profile-edit-button.tsx L22-32：ml-auto / compact ghost / PencilEdit02Icon 14px；
-    zh-CN.json wiki.editProfile = 「编辑个人资料」。
-    另：0.1.7 页头没有「刷新」钮（旧交接文档 §4.2 口径已过期），刷新状态只在横幅位出现
-    （wiki-refresh-status.tsx L20-52：刷新中/失败才有，成功常态不渲染）。
+    Linger 0.2.0 编译包 wiki-home-page：`if(!r.data?.current||i.get("edit")==="1")return null`，
+    页头「编辑个人资料」（zh-CN wiki.editProfile）只在**已生成个人资料**时才渲染；
+    没有资料时 wiki-profile-page 渲染 `wiki.profileEmpty`「你的个人资料还没有生成。」
+    和 `wiki.addSource`「添加来源」。
+    EvoHarness 没有生成式个人档案，恒处于「没有资料」状态：原先常驻的「编辑个人资料」
+    点了只会跳到配置模型弹窗（U-07），已撤下。
+    旧口径（0.1.7 `tab === "wiki" ? null : <WikiProfileEditButton/>`）随基准升级作废。
+    另：页头没有「刷新」钮，刷新状态只在横幅位出现（成功常态不渲染）。
     """
     t = _t()
     # 页头常驻刷新与「两分支同值」的死三元都必须消失
     assert 'id="wikiRefresh"' not in t, "Wiki 页头常驻刷新钮应已撤下"
     assert "wikiHomeTab==='wiki'\n      ? '<button" not in t, "死三元应已删除"
-    # 编辑入口在页头工具位，文案对齐 zh-CN wiki.editProfile
-    assert 'id="wikiEditIdentity"' in t
-    assert "'<button class=\"btn btn-sm\" id=\"wikiEditIdentity\">编辑个人资料</button>'" in t
-    # 正文里的第二颗编辑钮不得残留（页头是唯一入口）
-    assert t.count('id="wikiEditIdentity"') == 1, t.count('id="wikiEditIdentity"')
-    # Wiki 页签分支为空串（页头无按钮）
-    assert "tools.innerHTML=wikiHomeTab==='wiki'\n      ? ''" in t
+    # 没有个人资料就没有编辑入口：按钮与其文案都不得出现
+    assert 'id="wikiEditIdentity"' not in t, "无个人资料时不该有「编辑个人资料」入口"
+    assert '编辑个人资料</button>' not in t
+    # 两个页签的页头工具位一律为空
+    start = t.index("function wikiTabPaint(){")
+    end = t.index("async function loadWikiHome(", start)
+    assert "tools.innerHTML='';" in t[start:end], t[start:end]
+    # 页签上方是常显的「Wiki」页标题
+    assert '<h1 class="wiki-page-title" id="wikiPageTitle">Wiki</h1>' in t
+    # 无资料正文对齐 zh-CN wiki.profileEmpty / wiki.addSource
+    pstart = t.index("async function renderWikiProfile(box){")
+    pend = t.index("function wikiSourceRows(", pstart)
+    profile = t[pstart:pend]
+    assert "你的个人资料还没有生成。" in profile
+    assert 'id="wpAddSource">添加来源</button>' in profile
     # 失败横幅位：默认隐藏，role=status（Linger wiki-refresh-status.tsx 的 role=\"alert\" 在失败时才设）
     assert 'id="wikiNotice"' in t
     assert '<div id="wikiNotice" class="landing-notice" role="status" hidden></div>' in t

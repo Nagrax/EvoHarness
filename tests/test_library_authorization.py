@@ -304,7 +304,8 @@ def test_capability_endpoint_uses_authenticated_identity_and_demo_hides_it(web_c
     assert demo['identity'] is None and demo['work']['write'] is False
 
 
-def test_managed_capability_does_not_advertise_host_routes(web_client):
+def test_managed_capability_advertises_only_principal_scoped_routes(web_client):
+    """2026-12-05 更正（U-10）：工作区账号开放资料库与连接器目录，宿主共享能力仍不开放。"""
     web, _ = web_client
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
@@ -321,5 +322,8 @@ def test_managed_capability_does_not_advertise_host_routes(web_client):
     data = response.json()['data']
     assert data['mode'] == 'managed'
     assert data['work']['write'] is True
-    assert data['documents']['read'] is False
+    assert data['documents'] == {'read': True, 'write': True, 'scope': 'principal-org-space'}
+    assert data['connectors'] is True and data['personal_chat'] is True
     assert data['attachments'] is False and data['scoped_skills'] is True
+    assert data['shared_chat'] is False and data['activity'] is False
+    assert data['local_skill_tools'] is False

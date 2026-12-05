@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import hashlib
 import math
+import os
 import re
 from collections import Counter
 from dataclasses import dataclass, field
@@ -150,8 +151,10 @@ def discover_skills() -> list[SkillDefinition]:
         return _cached_skills
 
     skills: dict[str,SkillDefinition] = {}
-    # 用户级 skills 优先级最高：~/.evoharness/skills/<name>/SKILL.md
-    user_dir = Path.home() / ".evoharness" / "skills"
+    # 用户级 skills 优先级最高：~/.evoharness/skills/<name>/SKILL.md。
+    # EVOHARNESS_SKILLS_ROOT 供测试与隔离实例指定独立目录（与 /api/skills/import 同一口径）。
+    configured = os.environ.get("EVOHARNESS_SKILLS_ROOT", "").strip()
+    user_dir = Path(configured) if configured else Path.home() / ".evoharness" / "skills"
     _load_skills_from_dir(user_dir, "user", skills)
     # 项目级 skills 优先级较低：<cwd>/.evoharness/skills/<name>/SKILL.md
     project_dir = Path.cwd() / ".evoharness" / "skills"

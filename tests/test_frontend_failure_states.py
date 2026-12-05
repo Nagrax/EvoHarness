@@ -15,11 +15,13 @@ const nodes={};let scope='a',result=null,calls=0;
 const $=id=>nodes[id]||=( {innerHTML:'',textContent:'',setAttribute(){},querySelector(){return null}} );
 const ctx={$,window:{},state:{busy:false},libraryScopeKey:()=>scope,orgId:()=>scope,esc:String,
  initials:()=>'',ICONS:{plug:'plug'},knTree:null,knTreeKey:'',knTreeRead:0,
+ managedWorkspace:null,
  async fetchJson(){calls++;return result},async apiFetch(){calls++;if(result instanceof Error)throw result;
  return {ok:result?.httpOk!==false,json:async()=>result}},STAGE_LABEL:{}};
 vm.createContext(ctx);
 vm.runInContext(block('async function loadDocsTree(', 'function flattenTree(')
  + block('let rpAgentSkillsData=', '/* 当前 Agent 名')
+ + block('async function fetchSkillsList(', '/* ── 设置页')
  + block('function rpAgentName(', 'function rpAgentDetails(')
  + block('function wikiSourceRows(', 'function closeSettingsSafe('),ctx);
 (async()=>{

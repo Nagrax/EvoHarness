@@ -17,6 +17,8 @@ function $(id){return nodes[id] ||= {innerHTML:'',textContent:'',value:'',datase
  setAttribute(){},querySelector(){return null},querySelectorAll(){return []},replaceChildren(){}}}
 const ctx={$,window:{__wikiDailyList:[]},document:{body:{dataset:{view:'daily'}}},
  wikiRenderGeneration:0,wikiHomeTab:'profile',organizationScopeVersion:0,libraryRenderSequence:0,knMode:'docs',
+ managedWorkspace:null,wikiCollection:null,showWikiCollection(){},wikiCollectionHead(){},
+ accountDisplayName:()=>'me',orgDisplayName:x=>x,_avatarUploaded:()=>'',initialsText:s=>s,renderWikiProfile:async()=>{},setView(){},openWorkDrawer(){},openWikiCollection(){},entityHue:()=>'',wikiSourceRows:()=>'',
  skInitialized:false,scope:()=>scope,libraryScopeKey:()=>scope,orgId:()=>scope,workIdentity:()=>({owner:scope}),
  esc:String,initials:s=>s,scopedWorkQuery:x=>'org='+x,ICONS:{plug:'P'},skText:()=>'<loading>',skCards:()=>'<loading>',
  skList:()=>'<loading>',wikiDailyPreload:async()=>{},wikiSideLoad:async()=>{},wikiTabPaint(){},
@@ -40,9 +42,9 @@ function start(tab){ctx.wikiHomeTab=tab;return ctx.loadWikiHome(true)}
  let a=start('profile');await tick();let b=start('wiki');await tick();finishScope('old');await Promise.all([a,b]);
  assert($('#dyBody').innerHTML.includes('landing-grid'),'profile → wiki must keep wiki');
  a=start('wiki');await tick();b=start('profile');await tick();finishScope('old');await Promise.all([a,b]);
- assert($('#dyBody').innerHTML.includes('wiki-profile'),'wiki → profile must keep profile');
+ assert($('#dyBody').innerHTML.includes('wp-grid'),'wiki → profile must keep profile');
  a=start('profile');await tick();b=start('wiki');await tick();const newest=pending.length;let c=start('profile');await tick();finishScope('old',newest);await c;finishScope('old');await Promise.all([a,b]);
- assert($('#dyBody').innerHTML.includes('wiki-profile'),'ABA must keep latest profile');
+ assert($('#dyBody').innerHTML.includes('wp-grid'),'ABA must keep latest profile');
  // Scope change clears immediately, then loads current scope; old replies cannot overwrite it.
  a=start('profile');await tick();scope='new';ctx.organizationScopeChanged();
  assert(!$('#dyBody').innerHTML.includes('old'),'old scope must be cleared immediately');await tick();

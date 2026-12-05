@@ -1,8 +1,10 @@
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 from fastapi import Request
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
@@ -17,11 +19,16 @@ PREFIX = "/workspace"
 ORIGIN = os.environ.get("EVOHARNESS_WORKSPACE_ORIGIN", "").rstrip("/")
 PUBLIC_ASSETS = {"/logo.png"}
 PUBLIC_API = {"/api/access/login", "/api/access/register"}
+# 资料库（本人文档，/api/docs* 自带 principal 归属校验）与连接器目录（只读）。
+# Linger 的资料库与连接器对所有账号开放；工作区账号此前被整条边界拦成 404，
+# 前端只能显示「读取资料库失败」。
+LIBRARY_API = {"/api/docs", "/api/docs/tree", "/api/docs/item", "/api/docs/delete",
+               "/api/connectors"}
 ACCOUNT_API = {"/api/access/me", "/api/access/logout", "/api/access/organization",
                "/api/access/invitation", "/api/access/employee", "/api/access/delegate",
                "/api/access/artifact", "/api/access/memory", "/api/access/feishu/task",
                "/api/access/chat", "/api/access/chat/history", "/api/access/chat/sessions",
-               "/api/access/chat/stop"}
+               "/api/access/chat/stop", "/api/access/skills/import", "/api/access/voice/transcribe"}
 
 
 def personal_chat_config(principal):
@@ -69,6 +76,23 @@ class FeishuTask(BaseModel):
     reviewer: str = Field(default="", max_length=52)
 
 
+class SkillImport(BaseModel):
+    space_id: str = Field(min_length=1, max_length=64)
+    name: str = Field(min_length=1, max_length=64)
+    description: str = Field(default="", max_length=500)
+    content: str = Field(min_length=1, max_length=60000)
+
+
+SKILL_NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,47}")
+_VOICE_WINDOW: dict[str, list[float]] = {}
+
+
+class VoiceAudio(BaseModel):
+    audio_base64: str = Field(min_length=1)
+    format: str = Field(default="wav", max_length=16)
+    language: str = Field(default="", max_length=16)
+
+
 def read_artifact(artifact, run):
     if artifact.generation != run.generation or artifact.task_revision != run.task_revision:
         raise ValueError("artifact_stale")
@@ -100,7 +124,7 @@ def install(app, get_api, frontend: Path):
     @app.middleware("http")
     async def workspace_boundary(request: Request, call_next):
         path, method = request.url.path, request.method
-        if path not in {"/", "/access", "/api/health"} | PUBLIC_ASSETS | PUBLIC_API | ACCOUNT_API and not path.startswith("/api/work/"):
+        if path not in {"/", "/access", "/api/health"} | PUBLIC_ASSETS | PUBLIC_API | ACCOUNT_API | LIBRARY_API and not path.startswith("/api/work/"):
             return error("workspace_route_not_found", 404)
         if method != "GET" and method != "HEAD" and (
             request.headers.get("origin") != ORIGIN
@@ -225,6 +249,88 @@ def install(app, get_api, frontend: Path):
             return workspace_feishu.import_task(get_api(), request.state.workspace_principal, **body.model_dump())
         except ValueError as exc:
             return error(getattr(exc, "code", str(exc)), 403)
+
+    @app.post("/api/access/skills/import", include_in_schema=False)
+    def skills_import(request: Request, body: SkillImport):
+        """导入一份自己的 Skill（对应 Linger 的添加 Skill）。
+
+        文件头由服务端按本人范围（组织 / 空间 / 账号）生成，正文由用户提供；
+        只有本人范围内的任务读得到，别人导入的同名 Skill 互不可见。
+        """
+        from agents.skill_evolution import _skill_io_path
+        from evoharness.organization.models import BusinessSpace
+
+        principal = request.state.workspace_principal
+        subject = str((principal or {}).get("subject") or "")
+        if not subject:
+            return error("workspace_login_required", 401)
+        name = body.name.strip().lower()
+        if not SKILL_NAME.fullmatch(name):
+            return error("skill_name_invalid", 400)
+        with get_api()._session() as db:
+            space = db.get(BusinessSpace, body.space_id.strip())
+            if (space is None or not space.enabled
+                    or space.org_id not in ((principal or {}).get("org_ids") or [])):
+                return error("space_not_authorized", 403)
+        content = body.content.replace("\r\n", "\n").lstrip("\ufeff")
+        # 用户粘贴的是整份 SKILL.md 时只取正文：文件头必须由服务端生成
+        if content.startswith("---"):
+            head, sep, rest = content.partition("\n---")
+            if sep:
+                content = rest.lstrip("-").lstrip("\n")
+        if not content.strip():
+            return error("skill_content_required", 400)
+        # 描述进 YAML 文件头：压成一行并去掉会破坏解析的符号
+        description = re.sub(r"\s+", " ", re.sub(r"[:#\"'{}[\]&*!|>%@`]", " ", body.description)).strip()[:500]
+        configured = os.getenv("EVOHARNESS_SKILLS_ROOT", "").strip()
+        root = Path(configured) if configured else Path.home() / ".evoharness" / "skills"
+        owner_tag = hashlib.sha256(subject.encode()).hexdigest()[:10]
+        directory = _skill_io_path(root / f"{name}-{owner_tag}")
+        target = directory / "SKILL.md"
+        if target.is_file():
+            return error("skill_already_exists", 409)
+        scope = json.dumps({"tenant": access.NAMESPACE, "space": space.space_id, "owner": subject,
+                            "producer": "workspace-import", "source_revision": 1})
+        directory.mkdir(parents=True, exist_ok=True)
+        staged = directory / f".i-{uuid4().hex[:12]}"
+        try:
+            staged.write_text(
+                f"---\nname: {name}\ndescription: {description}\nversion: 1.0.0\n"
+                f"scope-json: {scope}\n---\n{content.strip()}\n", encoding="utf-8")
+            os.replace(staged, target)
+        finally:
+            staged.unlink(missing_ok=True)
+        return {"ok": True, "data": {"skill": name, "space_id": space.space_id}}
+
+    @app.post("/api/access/voice/transcribe", include_in_schema=False)
+    async def voice_transcribe(request: Request, body: VoiceAudio):
+        """工作区账号的语音转写：与宿主共用同一个转写后端，按账号限流（每分钟 30 段）。
+
+        这台服务器没有配置转写服务也没有本机 Whisper 时如实返回 voice_not_configured，
+        前端据此弹出说明，不让语音按钮没反应。
+        """
+        import base64
+        import time
+        from server import app as web
+
+        subject = str((request.state.workspace_principal or {}).get("subject") or "")
+        if not web._ASR_BACKEND:
+            return error("voice_not_configured", 503)
+        now = time.monotonic()
+        window = [moment for moment in _VOICE_WINDOW.get(subject, []) if now - moment < 60]
+        if len(window) >= 30:
+            return error("try_again_later", 429)
+        window.append(now)
+        _VOICE_WINDOW[subject] = window
+        try:
+            raw = base64.b64decode(body.audio_base64 or "", validate=False)
+        except Exception:  # noqa: BLE001
+            raw = b""
+        if not raw:
+            return error("empty_audio", 400)
+        if len(raw) > 25 * 1024 * 1024:
+            return error("audio_too_large", 413)
+        return await web.transcribe_audio(raw, body.format, body.language)
 
     @app.get("/api/access/artifact", include_in_schema=False)
     def artifact(request: Request, artifact_id: str):

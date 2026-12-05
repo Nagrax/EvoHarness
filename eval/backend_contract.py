@@ -227,6 +227,62 @@ def main() -> int:
         except Exception as error:  # noqa: BLE001
             record("skill_tiers_listing", "GET /api/skills/tiers", "happy", False, {}, str(error))
 
+        # ── ⑤b POST /api/skills/import 本机技能导入 ───────
+        # 宿主模式入口（工作区模式前端走 /api/access/skills/import，同一套校验）。
+        # 只写隔离的 EVOHARNESS_SKILLS_ROOT，不碰用户真实技能目录。
+        try:
+            r = client.post("/api/skills/import", json={
+                "name": "contract-skill", "description": "契约用例",
+                "content": "# 契约技能\n\n用于验证导入写盘。"})
+            body = r.json() if r.status_code == 200 else {}
+            data = body.get("data") or {}
+            root = Path(os.environ["EVOHARNESS_SKILLS_ROOT"])
+            written = root / "contract-skill" / "SKILL.md"
+            text = written.read_text(encoding="utf-8") if written.is_file() else ""
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and data.get("skill") == "contract-skill"
+                  and "name: contract-skill" in text and "用于验证导入写盘。" in text)
+            record("skills_import_contract", "POST /api/skills/import", "happy", ok,
+                   {"status": r.status_code, "written": written.is_file()})
+        except Exception as error:  # noqa: BLE001
+            record("skills_import_contract", "POST /api/skills/import", "happy", False, {}, str(error))
+        # 非法名字必须拒绝（路径穿越 / 大写 / 下划线都不许落盘）
+        try:
+            r = client.post("/api/skills/import", json={
+                "name": "../escape", "content": "x"})
+            body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+            ok = (r.status_code == 400 and body.get("reason_code") == "skill_name_invalid")
+            record("skills_import_rejects_bad_name", "POST /api/skills/import", "negative", ok,
+                   {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("skills_import_rejects_bad_name", "POST /api/skills/import", "negative",
+                   False, {}, str(error))
+        # 只有 YAML 头没有正文必须拒绝
+        try:
+            r = client.post("/api/skills/import", json={
+                "name": "empty-body", "content": "---\nname: empty-body\n---\n"})
+            body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+            ok = (r.status_code == 400 and body.get("reason_code") == "skill_content_required")
+            record("skills_import_requires_body", "POST /api/skills/import", "negative", ok,
+                   {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("skills_import_requires_body", "POST /api/skills/import", "negative",
+                   False, {}, str(error))
+        # 重名必须拒绝，且不得覆盖已存在文件
+        try:
+            r = client.post("/api/skills/import", json={
+                "name": "contract-skill", "content": "# 覆盖尝试"})
+            body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+            root = Path(os.environ["EVOHARNESS_SKILLS_ROOT"])
+            text = (root / "contract-skill" / "SKILL.md").read_text(encoding="utf-8")
+            ok = (r.status_code == 409 and body.get("reason_code") == "skill_already_exists"
+                  and "覆盖尝试" not in text)
+            record("skills_import_rejects_duplicate", "POST /api/skills/import", "negative", ok,
+                   {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("skills_import_rejects_duplicate", "POST /api/skills/import", "negative",
+                   False, {}, str(error))
+
         # ── ⑤c GET /api/daily/latest 飞书日报只读投影 ─────
         # 两分支：DB 存在 → available:true 且带 report 结构；
         # DB 缺失 → 安静降级 available:false（绝不 5xx，不影响主服务）。

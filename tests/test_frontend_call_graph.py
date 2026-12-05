@@ -45,7 +45,7 @@ removeEventListener dispatchEvent btoa atob crypto localStorage sessionStorage
 document window navigator console history location performance Notification
 Worker WebSocket EventSource TextEncoder TextDecoder CSS MouseEvent KeyboardEvent
 DragEvent ClipboardEvent Option MediaRecorder XMLHttpRequest Uint8Array Uint32Array
-Float32Array ArrayBuffer DataView ImageData OffscreenCanvas speechSynthesis
+Float32Array Int16Array ArrayBuffer DataView ImageData OffscreenCanvas speechSynthesis
 SpeechSynthesisUtterance webkitSpeechRecognition getSelection requestIdleCallback
 cancelIdleCallback reportError
 """.split())

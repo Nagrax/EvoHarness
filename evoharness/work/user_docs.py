@@ -67,14 +67,27 @@ def _view(row: UserDocument, *, with_content: bool = False) -> dict:
     if with_content:
         item["content"] = row.content_text or ""
     return item
+
+
+def _personal_library(principal) -> bool:
+    """工作区账号即使没有组织，也有自己的个人资料库（Linger 的「我的页面」）。"""
+    from evoharness.organization.access import NAMESPACE
+
+    return bool(principal) and principal.get("tenant") == NAMESPACE and principal.get("app_id") == NAMESPACE
+
+
 def _scope(session, principal, org_id, space_id):
     if principal is None:
         return
     if not principal.get("subject"):
         raise DocumentError("principal_required")
-    if not principal.get("admin") and (
-            not org_id or org_id not in principal.get("org_ids", ())):
-        raise DocumentError("principal_org_not_authorized")
+    if not principal.get("admin"):
+        if org_id:
+            if org_id not in principal.get("org_ids", ()):
+                raise DocumentError("principal_org_not_authorized")
+        elif not _personal_library(principal):
+            # 无组织的 hosted 主体没有个人资料库；工作区账号有（仍只看本人文档）。
+            raise DocumentError("principal_org_not_authorized")
     if space_id:
         from evoharness.organization.models import BusinessSpace
         space = session.get(BusinessSpace, space_id)

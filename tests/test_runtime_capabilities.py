@@ -4,19 +4,23 @@ import pytest
 from server.capabilities import runtime_capabilities
 
 
-@pytest.mark.parametrize('mode,hosted,managed,demo,principal,shared,documents,write', [
-    ('local', False, False, False, None, True, True, True),
-    ('hosted-admin', True, False, False, {'subject': 'root', 'admin': True}, True, True, True),
-    ('hosted-member', True, False, False, {'subject': 'alice', 'org_ids': ['a']}, False, True, True),
-    ('managed', True, True, False, {'subject': 'alice', 'org_ids': ['a']}, False, False, True),
-    ('public-demo', True, False, True, {'subject': 'root', 'admin': True}, False, False, False),
+@pytest.mark.parametrize('mode,hosted,managed,demo,principal,shared,documents,write,connectors', [
+    ('local', False, False, False, None, True, True, True, True),
+    ('hosted-admin', True, False, False, {'subject': 'root', 'admin': True}, True, True, True, True),
+    ('hosted-member', True, False, False, {'subject': 'alice', 'org_ids': ['a']}, False, True, True, False),
+    # 工作区账号：本人范围的资料库读写 + 只读连接器目录（Linger 口径），
+    # 但宿主共享对话、附件、活动、本机工具仍然关闭。
+    ('managed', True, True, False, {'subject': 'alice', 'org_ids': ['a']}, False, True, True, True),
+    ('public-demo', True, False, True, {'subject': 'root', 'admin': True}, False, False, False, False),
 ])
-def test_five_assemblies(mode, hosted, managed, demo, principal, shared, documents, write):
+def test_five_assemblies(mode, hosted, managed, demo, principal, shared, documents, write, connectors):
     data = runtime_capabilities(hosted=hosted, managed=managed, demo=demo, principal=principal)
     assert data['mode'] == mode
-    for key in ['shared_chat', 'attachments', 'activity', 'connectors', 'local_skill_tools']:
+    for key in ['shared_chat', 'attachments', 'activity', 'local_skill_tools']:
         assert data[key] == shared
+    assert data['connectors'] == connectors
     assert data['documents']['read'] == documents
+    assert data['documents']['write'] == documents
     assert data['work']['write'] == write
     if demo:
         assert data['identity'] is None

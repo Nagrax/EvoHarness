@@ -69,8 +69,9 @@ def _boot(tmp_path, mode, principal=None, token="fake-cap-admin"):
         env["EVOHARNESS_HOSTED_TOKEN"] = token
     else:
         env.pop("EVOHARNESS_HOSTED_TOKEN", None)
+    # 「没有主体」要如实传 null：空字典会被当成一个已认证的主体
     proc = subprocess.run(
-        [sys.executable, "-c", PROBE, mode, json.dumps(principal or {}), str(tmp_path)],
+        [sys.executable, "-c", PROBE, mode, json.dumps(principal), str(tmp_path)],
         cwd=str(REPO), capture_output=True, text=True, env=env, timeout=180)
     assert proc.returncode == 0, proc.stderr[-2000:]
     return json.loads(proc.stdout.strip().splitlines()[-1])
@@ -93,18 +94,34 @@ def test_hosted_member_does_not_get_the_shared_host_runtime(tmp_path):
     assert out["routes"]["/api/connectors"]["status"] in (401, 403)
 
 
-def test_managed_declares_library_unavailable_and_the_route_is_absent(tmp_path):
-    out = _boot(tmp_path, "managed", {"subject": "m", "org_ids": ["a"]})
+def test_managed_declares_principal_scoped_library_and_refuses_anonymous(tmp_path):
+    """2026-12-05 更正（U-03 / U-06 / U-10）：工作区账号有自己的资料库与只读连接器目录。
+
+    旧口径把 /api/docs* 与 /api/connectors 整条拦成 404，而前端照常渲染资料库、
+    连接器和 Wiki，用户点进去只会看到「读取资料库失败 / Skill 加载失败」。
+    现在：已登录账号拿到本人范围的资料库读写与连接器目录；未登录仍是 401（路由存在）；
+    宿主共享能力（附件 / 活动 / 本机工具 / 共享对话）依旧不开放。
+    """
+    principal = {"subject": "m", "org_ids": ["a"]}
+    out = _boot(tmp_path, "managed", principal)
     assert out["mode"] == "managed"
-    assert out["flags"]["documents"]["read"] is False
-    assert out["flags"]["attachments"] is False
+    assert out["flags"]["documents"] == {"read": True, "write": True, "scope": "principal-org-space"}
+    assert out["flags"]["connectors"] is True
     assert out["flags"]["personal_chat"] is True
     assert all(out["flags"][name] is False for name in
-               ("shared_chat", "local_skill_tools", "activity", "connectors"))
-    # In a managed workspace the route does not exist at all for anyone,
-    # including the deployment admin token — stronger than "unauthorized".
-    assert out["routes"]["/api/docs"]["status"] == 404
-    assert out["routes"]["/api/docs"]["reason_code"] == "workspace_route_not_found"
+               ("shared_chat", "local_skill_tools", "activity", "attachments"))
+    # 探测客户端不带工作区 Cookie：路由存在，但一律拒绝未登录访问
+    for path in ("/api/docs", "/api/connectors"):
+        assert out["routes"][path]["status"] == 401
+        assert out["routes"][path]["reason_code"] == "workspace_login_required"
+
+
+def test_managed_without_a_session_advertises_nothing(tmp_path):
+    out = _boot(tmp_path, "managed", None)
+    assert out["mode"] == "managed"
+    assert out["flags"]["documents"]["read"] is False
+    assert out["flags"]["documents"]["write"] is False
+    assert out["flags"]["connectors"] is False and out["flags"]["personal_chat"] is False
 
 
 def test_demo_never_advertises_writes_or_identity():

@@ -20,7 +20,7 @@ const calls=[];let pending;let reply;
 const response=data=>({ok:true,json:async()=>({ok:true,data})});
 const ctx={$,URLSearchParams,closeDrawer(){},addEventListener(){},workIdentity:()=>({tenant:'local',owner:'user'}),
  esc2:s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),
- apiFetch:url=>{calls.push(url);if(!reply)return new Promise(r=>pending=r);return Promise.resolve(reply)},renderSkills(){throw Error('legacy must not render')}};
+ apiFetch:url=>{calls.push(url);if(!reply)return new Promise(r=>pending=r);return Promise.resolve(reply)},renderSkills(){throw Error('legacy must not render')},managedWorkspace:null};
 vm.createContext(ctx);vm.runInContext(state+functions,ctx);
 (async()=>{
  $('#skOrg').value='org-a';const old=ctx.loadSkills();
@@ -60,7 +60,7 @@ const scoped=(report,skills)=>response({mode:'scoped',capabilities:{legacy_tools
  has_report:report,skills,events:[]});
 const ctx={$,URLSearchParams,closeDrawer(){},addEventListener(){},workIdentity:()=>({tenant:'local',owner:'user'}),
  esc2:s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),
- apiFetch:url=>{calls.push(url);if(!reply)return new Promise(r=>pending=r);return Promise.resolve(reply)},renderSkills(){throw Error('legacy must not render')}};
+ apiFetch:url=>{calls.push(url);if(!reply)return new Promise(r=>pending=r);return Promise.resolve(reply)},renderSkills(){throw Error('legacy must not render')},managedWorkspace:null};
 vm.createContext(ctx);vm.runInContext(state+functions,ctx);
 (async()=>{
  $('#skOrg').value='org-a';const old=ctx.loadSkills();
@@ -98,7 +98,7 @@ const fs=require('fs'),puppeteer=require(process.argv[2]);
 (async()=>{const b=await puppeteer.launch({headless:true,executablePath:process.argv[3],args:['--no-sandbox']});try{
  const p=await b.newPage();await p.setJavaScriptEnabled(false);await p.setViewport({width:390,height:844});
  await p.setContent(fs.readFileSync(process.argv[1],'utf8'));
- // Linger 移动端：图标轨隐藏，只留底栏；标题必须完整在视口内且不被底栏压住
+ // 窄屏：图标轨不在页面里（随 ☰ 抽屉滑出，关闭时整体在视口外），只留底栏；标题必须完整在视口内且不被底栏压住
  const result=await p.evaluate(()=>{
    document.body.dataset.view='skills';
    const heading=document.querySelector('#skillsView .vhead h1');
@@ -116,13 +116,13 @@ const fs=require('fs'),puppeteer=require(process.argv[2]);
      tabsTop:t?Math.round(t.top):-1,
      dockTop:d?Math.round(d.top):-1,
      dockVisible:dock?getComputedStyle(dock).display!=='none':false,
-     railVisible:rail?getComputedStyle(rail).display!=='none':true,
+     railOffCanvas:rail?rail.getBoundingClientRect().right<=0:true,
      width:document.documentElement.scrollWidth,
    };
  });
  const problems=[];
  if(!result.dockVisible)problems.push('dock hidden');
- if(result.railVisible)problems.push('rail should be hidden on phones');
+ if(!result.railOffCanvas)problems.push('rail should be off-canvas on phones; it slides out with the nav drawer');
  if(result.headingLeft<0)problems.push('heading missing');
  if(result.headingRight>390)problems.push('heading overflows');
  if(result.headingBottom>result.dockTop)problems.push('heading under dock');

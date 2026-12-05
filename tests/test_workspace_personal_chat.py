@@ -84,11 +84,19 @@ def test_operator_profile_is_opt_in_and_never_uses_client_settings(monkeypatch):
 
 
 def test_personal_chat_capability_does_not_grant_shared_host_tools():
+    """工作区账号只拿到「本人范围」的资料库与只读连接器目录。
+
+    2026-12-05 更正（U-03 / U-06 / U-10）：Linger 的资料库与连接器两个板块对
+    每个已登录账号都开放，只是数据范围限定在本人/本组织。因此 connectors 不再
+    属于「宿主共享能力」清单；宿主共享对话、附件、本机工具、活动仍然不开放。
+    """
     from server.capabilities import runtime_capabilities
     authenticated = runtime_capabilities(hosted=True, managed=True, demo=False,
         principal={"subject": "account", "tenant": "workspace"})
     assert authenticated["personal_chat"] is True
+    assert authenticated["connectors"] is True
     assert all(authenticated[name] is False for name in
-        ("shared_chat", "attachments", "local_skill_tools", "activity", "connectors"))
+        ("shared_chat", "attachments", "local_skill_tools", "activity"))
     anonymous = runtime_capabilities(hosted=True, managed=True, demo=False)
     assert anonymous["personal_chat"] is False
+    assert anonymous["connectors"] is False
