@@ -22,6 +22,13 @@ ACCOUNT_API = {"/api/access/me", "/api/access/logout", "/api/access/organization
                "/api/access/artifact", "/api/access/memory", "/api/access/feishu/task",
                "/api/access/chat", "/api/access/chat/history", "/api/access/chat/sessions",
                "/api/access/chat/stop"}
+# 资料库（user_documents）：邀请制工作区此前按界面减法不开放宿主资料库；
+# 现按部署方决定放行。与 /api/work/* 同一防护口径——/api/docs/* 全部走
+# _work_gate 拿 workspace_principal，再由 user_docs 的 _scope（组织成员 +
+# 有效空间）与 _access（owner-only，管理员也不互读）逐行校验，共享运行时
+# （history/chat 附件等无主体投影的端点）仍然不在白名单里。
+LIBRARY_API = {"/api/docs", "/api/docs/tree", "/api/docs/item", "/api/docs/delete",
+               "/api/docs/upload", "/api/docs/file"}
 
 
 def personal_chat_config(principal):
@@ -100,13 +107,19 @@ def install(app, get_api, frontend: Path):
     @app.middleware("http")
     async def workspace_boundary(request: Request, call_next):
         path, method = request.url.path, request.method
-        if path not in {"/", "/access", "/api/health"} | PUBLIC_ASSETS | PUBLIC_API | ACCOUNT_API and not path.startswith("/api/work/"):
+        if path not in {"/", "/access", "/api/health"} | PUBLIC_ASSETS | PUBLIC_API | ACCOUNT_API | LIBRARY_API and not path.startswith("/api/work/"):
             return error("workspace_route_not_found", 404)
-        if method != "GET" and method != "HEAD" and (
-            request.headers.get("origin") != ORIGIN
-            or request.headers.get("content-type", "").split(";", 1)[0] != "application/json"
-        ):
-            return error("workspace_same_origin_required", 403)
+        if method != "GET" and method != "HEAD":
+            # 同源校验对所有写请求一视同仁（含下面的资料库上传）。
+            if request.headers.get("origin") != ORIGIN:
+                return error("workspace_same_origin_required", 403)
+            content_type = request.headers.get("content-type", "").split(";", 1)[0]
+            # 资料库上传是原始字节通道（同 /api/attachments 的三段式，XHR 拿
+            # 进度必须用 octet-stream），只豁免「必须 JSON」这一条；上限与
+            # 鉴权由 /api/docs/upload 自己再校验（50 MiB + workspace 主体）。
+            if content_type != "application/json" and not (
+                    path == "/api/docs/upload" and content_type == "application/octet-stream"):
+                return error("workspace_same_origin_required", 403)
         if path not in PUBLIC_API | PUBLIC_ASSETS and path != "/api/health":
             request.state.workspace_principal = await run_in_threadpool(identity, request.cookies.get(access.COOKIE))
             if request.state.workspace_principal is None:

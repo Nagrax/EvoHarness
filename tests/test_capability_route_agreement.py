@@ -93,18 +93,22 @@ def test_hosted_member_does_not_get_the_shared_host_runtime(tmp_path):
     assert out["routes"]["/api/connectors"]["status"] in (401, 403)
 
 
-def test_managed_declares_library_unavailable_and_the_route_is_absent(tmp_path):
+def test_managed_serves_library_routes_behind_login(tmp_path):
     out = _boot(tmp_path, "managed", {"subject": "m", "org_ids": ["a"]})
     assert out["mode"] == "managed"
-    assert out["flags"]["documents"]["read"] is False
+    # 资料库按部署方决定对邀请制工作区开放（LIBRARY_API 白名单）：声明与
+    # 路由必须一致——成员可用，匿名访问 401 要登录，而不是 404 消失。
+    # owner-only / 组织空间校验由 user_docs._scope/_access 逐行把守。
+    assert out["flags"]["documents"]["read"] is True
+    assert out["flags"]["documents"]["write"] is True
     assert out["flags"]["attachments"] is False
     assert out["flags"]["personal_chat"] is True
     assert all(out["flags"][name] is False for name in
                ("shared_chat", "local_skill_tools", "activity", "connectors"))
-    # In a managed workspace the route does not exist at all for anyone,
-    # including the deployment admin token — stronger than "unauthorized".
-    assert out["routes"]["/api/docs"]["status"] == 404
-    assert out["routes"]["/api/docs"]["reason_code"] == "workspace_route_not_found"
+    # The route exists for members; an anonymous probe must be told to log in
+    # (the deployment admin token is no exception — it is also anonymous here).
+    assert out["routes"]["/api/docs"]["status"] == 401
+    assert out["routes"]["/api/docs"]["reason_code"] == "workspace_login_required"
 
 
 def test_demo_never_advertises_writes_or_identity():

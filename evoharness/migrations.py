@@ -470,6 +470,12 @@ def migrate(engine: Engine, *, backup_dir: str | Path | None = None, context: Mi
                  "VARCHAR(64) NOT NULL DEFAULT ''")
             _add(conn, "user_documents", "kind",
                  "VARCHAR(16) NOT NULL DEFAULT 'document'")
+            # v18（资料库上传本地文件）：kind='file' 的行记录真实 MIME 与字节数；
+            # 存量行保持 text/markdown / 0 的历史口径，_view 会兜底。
+            _add(conn, "user_documents", "content_type",
+                 "VARCHAR(128) NOT NULL DEFAULT 'text/markdown'")
+            _add(conn, "user_documents", "size_bytes",
+                 "INTEGER NOT NULL DEFAULT 0")
         conn.execute(
             text(
                 "INSERT OR REPLACE INTO system_state (key, value, updated_at) "

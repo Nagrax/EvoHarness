@@ -3,7 +3,9 @@ workspace.example.com {
     redir /workspace /workspace/ 303
     handle_path /workspace/* {
         request_body {
-            max_size 128KB
+            # 128KB 只够 JSON API；资料库上传本地文件走原始字节（服务端
+            # /api/docs/upload 自己再卡 50 MiB），这里必须放大到能放行它
+            max_size 64MB
         }
         reverse_proxy 127.0.0.1:8880
     }

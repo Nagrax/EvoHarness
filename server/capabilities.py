@@ -15,8 +15,12 @@ def runtime_capabilities(*, hosted: bool, managed: bool, demo: bool, principal=N
         'version': 1,
         'mode': mode,
         'work': {'read': True, 'write': not demo},
-        'documents': {'read': not managed and not demo,
-                      'write': not managed and not demo,
+        # 资料库对邀请制工作区按部署方决定开放（server.workspace 的 LIBRARY_API
+        # 白名单）；访问控制不变：user_docs._scope 卡组织/空间，_access 卡
+        # owner-only（管理员也不互读）。声明必须与路由一致——能力测试会实启
+        # 应用对拍（tests/test_capability_route_agreement.py）。
+        'documents': {'read': not demo,
+                      'write': not demo,
                       'scope': 'principal-org-space' if authenticated else 'local'},
         'shared_chat': host_runtime,
         'personal_chat': bool(managed and authenticated and not demo),

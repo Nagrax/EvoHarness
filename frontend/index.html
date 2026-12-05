@@ -2595,6 +2595,12 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .alignment-menu{position:fixed;z-index:1000;min-width:148px;padding:4px;border:1px solid var(--app-border);border-radius:10px;background:var(--app-surface);box-shadow:var(--town-shadow-lg)}
 .alignment-menu button{display:block;width:100%;padding:8px 10px;border-radius:6px;text-align:left;font-size:13px}
 .alignment-menu button:hover,.alignment-menu button:focus-visible{background:var(--app-hover)}
+/* 资料库上传进度面板（右下角轻量浮层，变量沿用既有浮层菜单） */
+#knUploadPanel{position:fixed;right:16px;bottom:16px;z-index:1100;min-width:240px;max-width:320px;padding:6px;border:1px solid var(--app-border);border-radius:10px;background:var(--app-surface);box-shadow:var(--town-shadow-lg)}
+.kn-upload-row{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:6px 8px;font-size:12px;color:var(--app-ink)}
+.kn-upload-row .kn-upload-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kn-upload-row.failed .kn-upload-pct{color:#c0392b}
+.kn-upload-row.done .kn-upload-pct{color:#2e7d32}
 /* Document surface: unified-document-body.tsx:165-204; blocknote.css:85-98. */
 .app[data-libdoc="1"] #knowledgeView .scroll{padding:0;scrollbar-gutter:auto}
 .app[data-libdoc="1"] #knPage{max-width:none;padding:0;width:100%;margin:0}
@@ -3000,6 +3006,7 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
               <select hidden class="select btn-sm" id="knSpace" aria-label="空间"></select>
               <button class="btn kn-new" id="knSkillsLink" type="button"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></svg>技能</button>
               <button class="btn btn-pri kn-new" id="docNew" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="在“我的页面”中新建"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>新建</button>
+              <input type="file" id="knUploadInput" multiple hidden>
             </div>
           </div>
           <div class="kn-recent" id="knRecent"></div>
@@ -3222,6 +3229,25 @@ function apiFetch(input,init={}){
     if(managedWorkspace&&response.status===409&&response.headers.get('X-Workspace-Reload')==='1'){location.reload();throw new Error('账号已更换，正在重新加载')}
     return response;
   });
+}
+/* apiXhr：apiFetch 的 XHR 版（fetch 拿不到上传进度）。鉴权/路径规则与
+   apiFetch 完全一致：workspace 模式加前缀与 X-Workspace-Subject，
+   local 模式带 Bearer token。注意 setRequestHeader 必须在 open 之后。 */
+function apiXhr(method,path){
+  const url=new URL(path,location.href);
+  const isApi=url.origin===location.origin&&url.pathname.startsWith('/api/');
+  if(isApi&&workspacePrefix)url.pathname=workspacePrefix+url.pathname;
+  const xhr=new XMLHttpRequest();
+  xhr.open(method,url.href);
+  if(isApi){
+    if(workspacePrefix==='/workspace'&&managedWorkspace?.subject)
+      xhr.setRequestHeader('X-Workspace-Subject',managedWorkspace.subject);
+    if(!workspacePrefix){
+      const token=sessionStore.getItem('evo.accessToken')||'';
+      if(token)xhr.setRequestHeader('Authorization','Bearer '+token);
+    }
+  }
+  return xhr;
 }
 
 
@@ -7155,7 +7181,9 @@ function pickerPeopleItems(query){
 }
 
 async function pickerDocItems(query){
-  const docs=(await loadDocsData()).filter(d=>d&&d.kind!=='folder');
+  /* 只列人写文档：上传文件（kind='file'）的 content_text 为空，
+     拼进聊天 prompt 没有意义（Wiki 侧栏同口径见 wikiSidePaint） */
+  const docs=(await loadDocsData()).filter(d=>d&&d.kind==='document');
   const q=String(query||'').toLowerCase();
   return docs.filter(d=>!q||String(d.title||'').toLowerCase().includes(q)).slice(0,50)
     .map(d=>({kind:'doc',name:d.title||'未命名文档',sub:'文档',doc_id:d.doc_id}));
@@ -9149,6 +9177,17 @@ function knFileKind(item){
   };
   return types[mime]||(['image','audio','video'].find(kind=>mime.startsWith(kind+'/')))||'others';
 }
+/* 类型筛选下拉的中文标签（renderLibNodes 的文件行 meta 用） */
+const KN_TYPE_LABEL={markdown:'Markdown',pdf:'PDF',word:'Word',spreadsheet:'表格',
+  presentation:'演示文稿',html:'HTML',text:'纯文本',image:'图片',audio:'音频',
+  video:'视频',archive:'压缩包',code:'代码',others:'文件'};
+function fmtBytes(n){
+  n=Number(n||0);
+  if(!n)return'0 B';
+  const units=['B','KB','MB','GB'];let i=0;
+  while(n>=1024&&i<units.length-1){n/=1024;i++}
+  return (i?n.toFixed(1):n)+' '+units[i];
+}
 function knApplyView(items){
   const typeSel=$('#knFileType');
   const sortSel=$('#knSortBy');
@@ -9177,7 +9216,8 @@ async function loadDocsTree(force){
 function flattenTree(tree){
   const out=[];
   const walk=nodes=>nodes.forEach(n=>{
-    if((n.kind||'document')==='document')out.push(n);
+    /* 文件也进「最近」：只要不是文件夹就是一张可打开的行 */
+    if((n.kind||'document')!=='folder')out.push(n);
     if(n.children&&n.children.length)walk(n.children);
   });
   walk((tree&&tree.items)||[]);
@@ -9260,9 +9300,12 @@ function renderLibNodes(nodes){
         +'<span class="chev">'+ICONS.chevron+'</span></button>'
         +libRowActions(n)+'</div>';
     }
+    const isFile=(n.kind||'document')==='file';
     return '<div class="lib-node"><button class="lib-row" data-doc-id="'+esc(n.doc_id)+'">'
       +libNodeIcon(n,false)
-      +'<span class="lib-row-main"><span class="lib-row-title">'+esc(n.title||'未命名文档')+'</span>'
+      +'<span class="lib-row-main"><span class="lib-row-title">'+esc(n.title||(isFile?'未命名文件':'未命名文档'))+'</span>'
+      /* 上传文件的第二行显示 类型 · 大小（类型筛选自此真正生效） */
+      +(isFile?'<span class="lib-row-meta">'+esc(KN_TYPE_LABEL[knFileKind(n)]||'文件')+' · '+fmtBytes(n.size)+'</span>':'')
       +'</span></button><span class="lib-row-metadata">'+(n.created_by?'<span class="lib-row-owner">'+esc(n.created_by)+'</span>':'')+'<time class="lib-row-date" datetime="'+esc(n.updated_at||'')+'">'+esc(fmtRel(Date.parse(n.updated_at))||'刚刚')+'</time></span>'
       +libRowActions(n)+'</div>';
   }).join('');
@@ -9493,6 +9536,10 @@ function libFail(code){
     doc_not_found:'这个条目已经不在了',
     unknown_action:'未知操作',
     database_unavailable:'服务端数据库没就绪',
+    file_too_large:'文件超过 50 MiB 上限',
+    not_a_file:'这不是一个可下载的文件',
+    file_not_found:'文件内容已丢失',
+    file_write_failed:'服务端写入文件失败',
   };
   return map[code]||('操作失败：'+(code||'未知原因'));
 }
@@ -9553,6 +9600,13 @@ async function openDoc(docId){
   const d=await fetchJson('/api/docs/item?doc_id='+encodeURIComponent(docId));
   if(scope!==libraryScopeKey()||request!==libraryRenderSequence)return;
   if(!d||!d.ok){box.innerHTML='<div class="lib-empty">文档不存在或已删除</div>';return}
+  /* 上传文件没有 Markdown 正文：恢复列表并直接下载（同附件的 window.open 口径），
+     千万不能落进 docEditor——空编辑器一保存就会把行改坏（后端另有 not_a_document 防线）。 */
+  if((d.data.kind||'document')==='file'){
+    renderLibrary();
+    window.open('/api/docs/file?doc_id='+encodeURIComponent(docId),'_blank');
+    return;
+  }
   docEditing=d.data;
   box.innerHTML=docEditor(d.data.title,d.data.content);
   wireDocEditor();
@@ -9773,7 +9827,8 @@ async function newDoc(){
   $('#docTitle').focus();
 }
 /* FE-10：「＋新建」是菜单触发（Linger ActionMenu：新建文件/新建文件夹/导入/上传文件夹；
-   EvoHarness 无导入与上传通道，菜单只列真实可用的两项，bottom-end 对齐触发钮）。 */
+   EvoHarness 菜单列真实可用的三项：新建文件/新建文件夹/上传本地文件，
+   上传通道为 POST /api/docs/upload，bottom-end 对齐触发钮）。 */
 let knNewMenuBound=false;
 function knNewMenuClose(){const m=$('#knNewMenu');if(m)m.remove()}
 $('#docNew').onclick=()=>{
@@ -9782,8 +9837,14 @@ $('#docNew').onclick=()=>{
   knNewMenuClose();
   const m=document.createElement('div');
   m.id='knNewMenu';
-  m.innerHTML='<button type="button" class="kn-menu-item" data-kn-new="file">新建文件</button>'
-    +'<button type="button" class="kn-menu-item" data-kn-new="folder">新建文件夹</button>';
+  /* alignment-menu 是本文件三个既有浮层菜单共用的样式（#libActionMenu 等）；
+     没有它就没有 position:fixed，下面设置的 left/top 完全无效——
+     菜单以透明背景渲染在 body 末尾，表现为「点了没反应」。 */
+  m.className='alignment-menu';
+  m.setAttribute('role','menu');
+  m.innerHTML='<button type="button" class="kn-menu-item" role="menuitem" data-kn-new="file">新建文件</button>'
+    +'<button type="button" class="kn-menu-item" role="menuitem" data-kn-new="folder">新建文件夹</button>'
+    +'<button type="button" class="kn-menu-item" role="menuitem" data-kn-new="upload">上传本地文件</button>';
   document.body.appendChild(m);
   const r=btn.getBoundingClientRect();
   m.style.left=Math.max(8,Math.round(r.right-m.offsetWidth))+'px';
@@ -9791,6 +9852,7 @@ $('#docNew').onclick=()=>{
   btn.setAttribute('aria-expanded','true');
   m.querySelectorAll('[data-kn-new]').forEach(b=>{
     b.onclick=()=>{knNewMenuClose();btn.setAttribute('aria-expanded','false');
+      if(b.dataset.knNew==='upload'){$('#knUploadInput').click();return}
       if(b.dataset.knNew==='folder')libCreateFolder(libCurrentFolder);else newDoc()};
   });
   if(!knNewMenuBound){
@@ -9801,6 +9863,72 @@ $('#docNew').onclick=()=>{
     });
   }
 };
+/* ── 上传本地文件（三段式与聊天附件 attachUpload 同款：XHR 逐文件、onprogress）──
+   字节落 data/library_files/<doc_id>/，行 kind='file'；上传进当前文件夹。 */
+const KN_UPLOAD_MAX_BYTES=50*1024*1024;   /* 与服务端 _ATTACHMENT_MAX_BYTES 一致 */
+let knUploads=[];
+function knUploadsPaint(){
+  let box=$('#knUploadPanel');
+  if(!knUploads.length){if(box)box.remove();return}
+  if(!box){box=document.createElement('div');box.id='knUploadPanel';
+    box.setAttribute('role','status');document.body.appendChild(box)}
+  box.innerHTML=knUploads.map(u=>
+    '<div class="kn-upload-row'+(u.status==='failed'?' failed':u.status==='ready'?' done':'')+'">'
+    +'<span class="kn-upload-name">'+esc(u.name)+'</span>'
+    +'<span class="kn-upload-pct">'+(u.status==='uploading'
+        ?Math.round((u.progress||0)*100)+'%'
+        :u.status==='failed'?'失败':u.status==='ready'?'完成':'')+'</span>'
+    +'</div>').join('');
+}
+function knUploadOne(entry){
+  return new Promise(resolve=>{
+    if(entry.file.size>KN_UPLOAD_MAX_BYTES){
+      entry.status='failed';entry.error='超过 50 MiB';knUploadsPaint();resolve(false);return;
+    }
+    entry.status='uploading';entry.progress=0;knUploadsPaint();
+    /* org/space/actor 与 docEditorFlush 的保存 payload 同源（见 docEditorFlush） */
+    const qs='name='+encodeURIComponent(entry.file.name)
+      +'&org='+encodeURIComponent(orgId())
+      +'&space='+encodeURIComponent($('#knSpace').value||'')
+      +'&parent_id='+encodeURIComponent(libCurrentFolder||'')
+      +'&actor='+encodeURIComponent((workIdentity()||{}).owner||'');
+    const xhr=apiXhr('POST','/api/docs/upload?'+qs);
+    xhr.setRequestHeader('Content-Type','application/octet-stream');
+    xhr.upload.onprogress=ev=>{if(ev.lengthComputable){entry.progress=ev.loaded/ev.total;knUploadsPaint()}};
+    xhr.onload=()=>{
+      let j=null;try{j=JSON.parse(xhr.responseText||'{}')}catch{}
+      if(xhr.status===200&&j&&j.ok)entry.status='ready';
+      else{entry.status='failed';entry.error=(j&&j.reason_code)||('HTTP '+xhr.status)}
+      knUploadsPaint();resolve(xhr.status===200&&!!(j&&j.ok));
+    };
+    xhr.onerror=()=>{entry.status='failed';entry.error='网络错误';knUploadsPaint();resolve(false)};
+    xhr.send(entry.file);
+  });
+}
+async function knUploadFiles(files){
+  if(!files||!files.length)return;
+  /* 编辑器开着先落盘离开（同 newDoc 的守卫），并保证落在「我的页面」页签 */
+  if(!await docEditorLeave())return;
+  docEditing=null;
+  if(knMode!=='docs'){
+    knMode='docs';
+    document.querySelectorAll('#libraryTabs .board-tab').forEach(t=>{
+      t.setAttribute('aria-selected',String(t.dataset.doc==='docs'));
+    });
+  }
+  knUploads=[...files].map(f=>({name:f.name,file:f,status:'pending',progress:0}));
+  knUploadsPaint();
+  const results=await Promise.all(knUploads.map(u=>knUploadOne(u)));
+  const okCount=results.filter(Boolean).length;
+  const fails=knUploads.filter(u=>u.status==='failed');
+  /* 缓存失效口径与 libCreateFolder 一致，不动当前文件夹 */
+  knTree=null;knDocs=null;
+  await renderLibrary();
+  setTimeout(()=>{knUploads=[];knUploadsPaint()},2500);
+  if(!fails.length)toast('已上传 '+okCount+' 个文件');
+  else toast('上传完成：成功 '+okCount+' 个，失败 '+fails.length+' 个（'
+    +fails.map(f=>f.name).slice(0,3).join('、')+(fails.length>3?' 等':'')+'）');
+}
 $('#libraryTabs').addEventListener('click',async e=>{
   const tab=e.target.closest('[data-doc]');
   if(!tab)return;
@@ -9814,6 +9942,11 @@ $('#libraryTabs').addEventListener('click',async e=>{
 $('#knSpace').addEventListener('change',()=>{invalidateLibrary();renderLibrary()});
 $('#knFileType').addEventListener('change',()=>renderLibrary());
 $('#knSortBy').addEventListener('change',()=>renderLibrary());
+$('#knUploadInput').addEventListener('change',e=>{
+  const files=[...e.target.files];
+  e.target.value='';   /* 清掉选择，允许连续两次选同一个文件 */
+  if(files.length)void knUploadFiles(files);
+});
 async function enterLibrary(){await renderLibrary()}
 
 

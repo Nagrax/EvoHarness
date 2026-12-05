@@ -449,6 +449,70 @@ def main() -> int:
             record("docs_save_empty_title_defaults", "POST /api/docs", "negative",
                    False, {}, str(error))
 
+        # ── ⑤c5 资料库上传本地文件：与 /api/attachments 同款三段式 ──────
+        # 固定四件事：①正常上传登记 kind=file 行并拿回 file_ 前缀 id；
+        # ②下载字节与上传内容一致（幂等 doc_id 派生自内容哈希）；
+        # ③空 body 可读失败；④对 Markdown 文档请求下载必须拒（not_a_file）。
+        uploaded_file_id = ""
+        try:
+            file_payload = "契约用例文件内容\n".encode("utf-8") * 8
+            r = client.post("/api/docs/upload",
+                            params={"name": "contract-file.txt", "org": "org-demo",
+                                    "actor": "contract-test"},
+                            content=file_payload,
+                            headers={"content-type": "application/octet-stream"})
+            body = r.json() if r.status_code == 200 else {}
+            data = body.get("data") or {}
+            uploaded_file_id = str(data.get("doc_id") or "")
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and uploaded_file_id.startswith("file_")
+                  and data.get("kind") == "file"
+                  and data.get("size") == len(file_payload)
+                  and data.get("content_type") == "text/plain")
+            record("docs_upload_contract", "POST /api/docs/upload", "happy", ok,
+                   {"status": r.status_code, "doc_id_prefix": uploaded_file_id[:5],
+                    "kind": data.get("kind"), "size": data.get("size")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_upload_contract", "POST /api/docs/upload", "happy",
+                   False, {}, str(error))
+        try:
+            r = client.get("/api/docs/file", params={"doc_id": uploaded_file_id or "no-such-file"})
+            # 正常路径是二进制下载（FileResponse），断言字节与上传内容一致；
+            # 找不到时是可读失败信封。两者都不得 5xx。
+            if r.status_code == 200 and not (r.headers.get("content-type", "").startswith("application/json")):
+                ok = r.content == ("契约用例文件内容\n".encode("utf-8") * 8)
+                detail = {"status": r.status_code, "bytes": len(r.content),
+                          "bytes_match": ok}
+            else:
+                body = r.json() if r.status_code == 200 else {}
+                ok = r.status_code == 200 and body.get("ok") is False
+                detail = {"status": r.status_code, "reason": body.get("reason_code")}
+            record("docs_file_contract", "GET /api/docs/file", "happy", ok, detail)
+        except Exception as error:  # noqa: BLE001
+            record("docs_file_contract", "GET /api/docs/file", "happy", False, {}, str(error))
+        try:
+            empty = client.post("/api/docs/upload", content=b"",
+                                headers={"content-type": "application/octet-stream"})
+            body = empty.json() if empty.status_code == 200 else {}
+            ok = body.get("ok") is False and body.get("reason_code") == "empty_body"
+            record("docs_upload_rejects_empty", "POST /api/docs/upload",
+                   "negative", ok, {"reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_upload_rejects_empty", "POST /api/docs/upload",
+                   "negative", False, {}, str(error))
+        # 安全：资料库下载只认 kind=file 的行；对 Markdown 文档必须拒绝，
+        # 不能把人写文档的正文当文件字节吐出去
+        try:
+            r = client.get("/api/docs/file", params={"doc_id": saved_id or "no-such-doc"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "not_a_file")
+            record("docs_file_rejects_document", "GET /api/docs/file",
+                   "security", ok, {"reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_file_rejects_document", "GET /api/docs/file",
+                   "security", False, {}, str(error))
+
         # ── ⑤d /api/work/* 组织契约：无库时也必须是可读信封（不 5xx）──
         work_gets = [
             ("work_skills_envelope", "/api/work/skills", {}),
