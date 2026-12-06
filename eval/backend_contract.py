@@ -676,6 +676,30 @@ def main() -> int:
         except Exception as error:  # noqa: BLE001
             record("agent_runtime_models_unavailable_envelope",
                    "GET /api/agent/runtime/models", "negative", False, {}, str(error))
+        # 安全防线：这两个端点会回用户内容与模型信息，绝不能把服务端密钥/绝对路径带出去。
+        try:
+            r = client.get("/api/agent/instructions")
+            raw_text = r.text if r.status_code == 200 else ""
+            lowered = raw_text.lower()
+            ok = (r.status_code == 200 and "api_key" not in lowered
+                  and "apikey" not in lowered and "sk-" not in lowered
+                  and "c:\\" not in lowered and "/home/" not in lowered
+                  and "/root/" not in lowered)
+            record("agent_instructions_get_no_secret_leak", "GET /api/agent/instructions", "security", ok, {"status": r.status_code})
+        except Exception as error:  # noqa: BLE001
+            record("agent_instructions_get_no_secret_leak", "GET /api/agent/instructions", "security", False, {}, str(error))
+        try:
+            r = client.get("/api/agent/runtime")
+            raw_text = r.text if r.status_code == 200 else ""
+            lowered = raw_text.lower()
+            ok = (r.status_code == 200 and "api_key" not in lowered
+                  and "apikey" not in lowered and "sk-" not in lowered
+                  and "c:\\" not in lowered and "/home/" not in lowered
+                  and "/root/" not in lowered)
+            record("agent_runtime_get_no_secret_leak", "GET /api/agent/runtime", "security", ok, {"status": r.status_code})
+        except Exception as error:  # noqa: BLE001
+            record("agent_runtime_get_no_secret_leak", "GET /api/agent/runtime", "security", False, {}, str(error))
+
         # 文档活动（导入 / 评论 / 版本）要一篇「此刻仍存在」的文档：
         # docs_save_contract 建的那篇已被 docs_delete_contract 删掉，这里另建一篇。
         activity_doc_id = ""
@@ -799,6 +823,56 @@ def main() -> int:
                     "count": len(data.get("items") or [])})
         except Exception as error:  # noqa: BLE001
             record("docs_revisions_list_contract", "GET /api/docs/revisions", "happy", False, {}, str(error))
+        try:
+            r = client.get("/api/docs/comments")
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "doc_id_required")
+            record("docs_comments_list_requires_doc", "GET /api/docs/comments", "negative", ok, {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_comments_list_requires_doc", "GET /api/docs/comments", "negative", False, {}, str(error))
+        try:
+            r = client.get("/api/docs/comments", params={"doc_id": "doc_missing_for_contract"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "doc_not_found")
+            record("docs_comments_list_unknown_doc", "GET /api/docs/comments", "negative", ok, {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_comments_list_unknown_doc", "GET /api/docs/comments", "negative", False, {}, str(error))
+        try:
+            r = client.post("/api/docs/comments/delete",
+                            json={"doc_id": activity_doc_id or "no-such-doc", "comment_id": ""})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "comment_ref_required")
+            record("docs_comments_delete_requires_ref", "POST /api/docs/comments/delete", "negative", ok, {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_comments_delete_requires_ref", "POST /api/docs/comments/delete", "negative", False, {}, str(error))
+        try:
+            r = client.post("/api/docs/comments/delete", json={
+                "doc_id": activity_doc_id or "no-such-doc", "comment_id": "cmt_missing_for_contract"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "comment_not_found")
+            record("docs_comments_delete_unknown", "POST /api/docs/comments/delete", "negative", ok, {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_comments_delete_unknown", "POST /api/docs/comments/delete", "negative", False, {}, str(error))
+        try:
+            r = client.get("/api/docs/revisions")
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "doc_id_required")
+            record("docs_revisions_requires_doc", "GET /api/docs/revisions", "negative", ok, {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_revisions_requires_doc", "GET /api/docs/revisions", "negative", False, {}, str(error))
+        try:
+            r = client.get("/api/docs/revisions", params={"doc_id": "doc_missing_for_contract"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "doc_not_found")
+            record("docs_revisions_unknown_doc", "GET /api/docs/revisions", "negative", ok, {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_revisions_unknown_doc", "GET /api/docs/revisions", "negative", False, {}, str(error))
         try:
             # 空用户名由 Pydantic 的 min_length=1 直接拒绝（422），不会进业务层。
             r = client.post("/api/account/rename", json={"old": "nobody", "new": ""})
