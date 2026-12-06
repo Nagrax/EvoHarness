@@ -95,3 +95,43 @@ def test_actual_exposed_bind_cannot_bypass_auth_with_local_configuration(web_env
     client = TestClient(web_env.app, base_url="http://203.0.113.20")
     assert client.get(path).status_code == 401
     assert client.get(path, headers={"Authorization": "Bearer audit-root-token"}).status_code == 200
+
+
+def test_api_fetch_declares_json_for_string_bodies():
+    """工作区边界要求写请求带 JSON Content-Type，否则 403 workspace_same_origin_required。
+
+    2026-12-06 实测：模型切换（POST /api/agent/runtime）与会议读取在工作区里
+    全部失败，根因就是调用方只传了 body 字符串、没传 Content-Type。apiFetch 是
+    所有同源 API 的唯一出口，必须在这里兜底，而不是指望每个调用点自己记得写。
+    """
+    html = (Path(__file__).resolve().parents[1] / "frontend/index.html").read_text(encoding="utf-8")
+    helper = html.split("/* ═════════ 同源 API 认证 ═════════ */", 1)[1].split(
+        "/* ═════════ icons ═════════ */", 1)[0]
+    script = r"""
+const assert=require('node:assert/strict');
+const vm=require('node:vm');
+const calls=[];
+const context={Headers, URL,
+  location:{href:'https://work.example/workspace/',origin:'https://work.example'},
+  sessionStorage:{getItem:()=>null}, localStorage:{getItem:()=>null,removeItem:()=>{},setItem:()=>{}},
+  fetch:(url,init)=>{calls.push({url,init});return Promise.resolve({ok:true,status:200,headers:{get:()=>null}})}};
+context.localStorage=context.sessionStorage;
+vm.createContext(context);
+vm.runInContext(HELPER,context);
+context.managedWorkspace={tenant:'t',subject:'u'};
+context.apiFetch('/api/agent/runtime',{method:'POST',body:'{"model":"a"}'});
+context.apiFetch('/api/agent/runtime',{method:'POST',body:'{"model":"b"}',
+  headers:{'Content-Type':'application/json;charset=utf-8'}});
+context.apiFetch('/api/attachments?name=x',{method:'POST',body:new Uint8Array([1,2])});
+assert.equal(calls[0].init.headers.get('Content-Type'),'application/json',
+  'string body must declare JSON for the workspace boundary');
+assert.equal(calls[1].init.headers.get('Content-Type'),'application/json;charset=utf-8',
+  'explicit content type must not be overwritten');
+assert.equal(calls[2].init.headers.get('Content-Type'),null,
+  'binary bodies keep their own type');
+assert.ok(String(calls[0].url).includes('/workspace/api/agent/runtime'),'workspace prefix still applied: '+String(calls[0].url));
+"""
+    import json
+    proc = subprocess.run(["node", "-e", script.replace("HELPER", json.dumps(helper))],
+                          capture_output=True, text=True, encoding="utf-8", timeout=20)
+    assert proc.returncode == 0, proc.stderr

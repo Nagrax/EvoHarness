@@ -99,6 +99,77 @@ def test_agent_instructions_are_appended_to_the_system_prompt():
     assert Agent._compose_system_prompt(holder, base) == composed
 
 
+# ── Runtime 设置（模型 / 思考强度，对应 Linger runtime-settings-dialog） ──
+
+def test_agent_runtime_preference_round_trip_per_subject(space):
+    """工作区的「模型 / 思考强度」必须真的能存能读，而不是只在界面上摆着。
+
+    此前工作区把模型写死成宿主 .env 的 MODEL，点开 Runtime 设置两行都是
+    disabled —— 用户点了没有任何反应。这里锁住：偏好按主体隔离，空串等于
+    回到服务端默认，超长如实拒绝。
+    """
+    empty = space.get(space.owner, "/api/agent/runtime").json()
+    assert empty["ok"] is True
+    data = empty["data"]
+    assert data["model"] == web.MODEL, "没设置时应回落到宿主默认模型"
+    assert data["effort"] == ""
+    assert data["overridden"] == {"model": False, "effort": False}
+    assert "high" in data["efforts"]
+
+    saved = space.post(space.owner, "/api/agent/runtime", model="aggregate/auto", effort="high").json()
+    assert saved["ok"] is True
+    assert saved["data"]["model"] == "aggregate/auto" and saved["data"]["effort"] == "high"
+    assert saved["data"]["overridden"] == {"model": True, "effort": True}
+    reread = space.get(space.owner, "/api/agent/runtime").json()["data"]
+    assert reread["model"] == "aggregate/auto" and reread["effort"] == "high"
+
+    # 按主体隔离：同组织成员仍是默认
+    member = space.get(space.member, "/api/agent/runtime").json()["data"]
+    assert member["model"] == web.MODEL and member["overridden"] == {"model": False, "effort": False}
+
+    # 空串 = 回到服务端默认（不是把空模型写死）
+    reset = space.post(space.owner, "/api/agent/runtime", model="", effort="").json()
+    assert reset["data"]["model"] == web.MODEL
+    assert reset["data"]["overridden"] == {"model": False, "effort": False}
+
+    too_long = space.post(space.owner, "/api/agent/runtime", model="m" * 121, effort="").json()
+    assert too_long["ok"] is False and too_long["reason_code"] == "runtime_model_too_long"
+
+
+def test_personal_chat_config_uses_the_saved_runtime_preference(space, monkeypatch):
+    """保存的偏好必须真的进到聊天配置里，否则「保存了但没生效」就是假功能。"""
+    monkeypatch.setenv("EVOHARNESS_PERSONAL_CHAT_ENABLED", "1")
+    monkeypatch.setattr(web, "USE_OPENAI", True)
+    monkeypatch.setattr(web, "API_BASE", "http://127.0.0.1:8326/v1")
+    monkeypatch.setattr(web, "API_KEY", "test-key")
+    monkeypatch.setattr(web, "MODEL", "aggregate/glm-5-3-flash")
+
+    default_config = workspace.personal_chat_config({"subject": space.lead["subject"]})
+    assert default_config.model == "aggregate/glm-5-3-flash"
+    assert default_config.reasoning_effort == ""
+
+    space.post(space.owner, "/api/agent/runtime", model="aggregate/auto", effort="high")
+    tuned = workspace.personal_chat_config({"subject": space.lead["subject"]})
+    assert tuned.model == "aggregate/auto"
+    assert tuned.reasoning_effort == "high"
+
+
+def test_agent_runtime_model_catalog_reports_failure_instead_of_500(space, monkeypatch):
+    """网关读不到时如实报原因码，不抛 500、也不编造模型清单。"""
+    monkeypatch.setattr(web, "API_BASE", "http://127.0.0.1:9/v1")
+    monkeypatch.setattr(web, "API_KEY", "test-key")
+    web._model_catalog_cache["data"] = None
+    web._model_catalog_cache["at"] = 0.0
+    try:
+        payload = space.get(space.owner, "/api/agent/runtime/models").json()
+        assert payload["ok"] is False
+        assert payload["reason_code"] == "model_catalog_unavailable"
+        assert payload["data"]["models"] == []
+    finally:
+        web._model_catalog_cache["data"] = None
+        web._model_catalog_cache["at"] = 0.0
+
+
 # ── 资料库导入（新建菜单的第 3、4 项） ──
 
 def test_library_import_turns_text_files_into_documents(space):
@@ -302,10 +373,31 @@ def test_workspace_boundary_allows_account_settings_and_library_activity(space):
 
     # 宿主专属接口依旧被边界拦成 404（放行名单不能顺手放宽）
     space.stranger()
-    for path in ("/api/skills", "/api/meetings", "/api/daily/latest"):
+    for path in ("/api/skills", "/api/daily/latest"):
         response = space.get(space.outsider, path)
         assert response.status_code == 404, (path, response.text)
         assert response.json()["reason_code"] == "workspace_route_not_found"
+
+
+def test_workspace_boundary_allows_meetings_for_library_meetings_tab(space):
+    """资料库「会议」页签的数据源：Linger 里会议是资料库一等公民。
+
+    此前 /api/meetings 被边界拦成 404，前端只能把页签和侧栏会议组隐藏起来，
+    用户看到的就是「工作区没有会议」。现在放行，但请求仍然必须带登录：
+    匿名访问要先被边界拒掉，不能因为放行而变成公开接口。
+    """
+    anonymous = space.outsider.get("/api/meetings", params={"days": 7})
+    assert anonymous.status_code == 401
+    assert anonymous.json()["reason_code"] == "workspace_login_required"
+
+    listed = space.get(space.owner, "/api/meetings", days=7)
+    assert listed.status_code == 200, listed.text
+    payload = listed.json()
+    # 没有飞书凭据时如实报原因；有凭据时给列表。两种都不能是 404。
+    assert payload["ok"] is True or payload.get("error") in {
+        "feishu_credentials_missing", "feishu_call_failed", "lark_sdk_missing"}
+    if payload["ok"]:
+        assert isinstance(payload["data"]["meetings"], list)
 
 
 def test_workspace_attachments_are_isolated_per_account(space):
@@ -339,3 +431,48 @@ def test_workspace_attachment_upload_requires_the_declared_content_type(space):
         **cookie(space.owner)})
     assert cross_site.status_code == 403
     assert cross_site.json()["reason_code"] == "workspace_same_origin_required"
+
+
+def test_meetings_endpoint_does_not_block_the_event_loop(monkeypatch):
+    """飞书 vc 列表是同步阻塞 SDK（实测冷启动十几秒）。
+
+    2026-12-06 实测：资料库「会议」页签点开后一直停在「正在读取会议…」，
+    根因是 async 端点里直接调 lark 的同步 HTTP，把整个事件循环堵住。
+    这里把底层实现换成一个真的会 sleep 的同步函数，然后在同一个事件循环里
+    跑一个每 10ms 记一次的计时器：如果端点阻塞循环，计时器会被饿死。
+    """
+    import asyncio
+    import time as _time
+
+    import server.app as web
+
+    def slow_meetings(days=7, meeting_id=0):
+        _time.sleep(0.4)
+        return {"ok": True, "data": {"days": days, "meetings": []}}
+
+    monkeypatch.setattr(web, "_meetings_sync", slow_meetings)
+    web._meetings_cache.clear()
+
+    async def scenario():
+        ticks = []
+
+        async def ticker():
+            while True:
+                ticks.append(_time.monotonic())
+                await asyncio.sleep(0.01)
+
+        task = asyncio.create_task(ticker())
+        started = _time.monotonic()
+        payload = await web.meetings(days=7)
+        elapsed = _time.monotonic() - started
+        task.cancel()
+        gaps = [b - a for a, b in zip(ticks, ticks[1:])]
+        return payload, elapsed, (max(gaps) if gaps else 0.0), len(ticks)
+
+    payload, elapsed, worst_gap, beats = asyncio.run(scenario())
+    assert payload["ok"] is True
+    assert elapsed >= 0.35, "假实现应当真的耗时，否则测试无意义"
+    assert beats >= 20, (
+        "计时器只跑了 %d 次：事件循环被端点堵住，心跳饿死" % beats)
+    assert worst_gap < 0.2, (
+        "会议接口把事件循环堵住了：最长一次心跳间隔 %.2fs" % worst_gap)

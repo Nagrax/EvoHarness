@@ -2162,6 +2162,13 @@ margin-bottom:8px;border-radius:6px;border:1px solid var(--app-border);backgroun
 font-size:14px;text-align:left}
 .runtime-row:last-of-type{margin-bottom:0}
 .runtime-row[disabled]{opacity:1;color:var(--app-ink);background:hsl(var(--town-muted)/.45)}
+.runtime-row[data-runtime-row]:not([disabled]){cursor:pointer}
+.runtime-row[data-runtime-row]:not([disabled]):hover{background:hsl(var(--town-muted))}
+.runtime-pick{flex-wrap:wrap;gap:4px;justify-content:flex-start;max-height:220px;overflow-y:auto}
+.runtime-opt{height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--app-border);
+background:transparent;font-size:12px;line-height:18px;font-weight:470;color:var(--app-muted)}
+.runtime-opt:hover{background:var(--app-hover);color:var(--app-ink)}
+.runtime-opt.on{background:hsl(var(--town-sidebar-muted));color:var(--app-ink);border-color:transparent}
 .runtime-l{flex:none;width:76px;font-weight:470;color:var(--app-muted)}
 .runtime-v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .runtime-row svg{width:14px;height:14px;flex:none;color:var(--app-muted)}
@@ -3645,6 +3652,10 @@ function apiPath(path){
 function apiFetch(input,init={}){
   const url=new URL(input,location.href);
   const headers=new Headers(init.headers||{});
+  /* 工作区边界要求非 GET 请求带 JSON/octet-stream 的 Content-Type（否则 403
+     workspace_same_origin_required）。调用方传字符串 body 时按 JSON 补齐，
+     附件走 Blob/ArrayBuffer 不受影响。 */
+  if(typeof init.body==='string'&&!headers.has('Content-Type'))headers.set('Content-Type','application/json');
   if(url.origin===location.origin&&url.pathname.startsWith('/api/')){
     if(workspacePrefix==='/workspace'){
       const routes={'/api/chat':'/api/access/chat','/api/history':'/api/access/chat/history','/api/stop':'/api/access/chat/stop'};
@@ -8117,63 +8128,138 @@ function runtimesFromServer(){
   if(!list.length)list.push({computer:'LAPTOP',runtime:'Codex',model:window._serverModel||'服务模型',thinking:'中'});
   return list;
 }
+function runtimeEffortLabel(value){
+  const hit=RUNTIME_THINKING.find(x=>x[0]===value);
+  return hit?hit[1]:'默认';
+}
+function runtimeCatalogModels(){
+  return Array.isArray(window._runtimeModels)?window._runtimeModels:[];
+}
+/* Runtime 设置（Linger runtime-settings-dialog.tsx）：电脑 / Runtime / 模型 / 思考强度。
+   电脑与 Runtime 是运行环境事实（只读）；模型与思考强度是可选项——
+   本机账号存本地，工作区账号存服务端（POST /api/agent/runtime），
+   保存后下一轮对话真的换模型，而不是只改显示。 */
 function openRuntimeDialog(){
   const old=$('#runtimeDialogMask');if(old)old.remove();
   const managed=Boolean(managedWorkspace);
   const cfg=loadApiCfg()||{};
   const opts=runtimesFromServer();
   const cur=opts[0]||{};
-  const model=(cfg.model||window._serverModel||'未配置');
-  const thinking=cfg.effort||window._serverReasoningEffort||'';
+  const sel={
+    model:managed?(window._serverModel||''):((cfg.model||window._serverModel||'')),
+    effort:managed?(window._serverReasoningEffort||''):(cfg.effort||window._serverReasoningEffort||'')
+  };
   const avail=!!(window._online!==false);
-  const row=(label,value,disabled)=>'<button class="runtime-row" type="button" aria-label="'+esc(label)+'"'
-    +(disabled?' disabled':'')+'><span class="runtime-l">'+esc(label)+'</span>'
-    +'<span class="runtime-v">'+esc(value)+'</span>'
-    +'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>';
   const mask=document.createElement('div');
   mask.id='runtimeDialogMask';mask.className='conn-dialog-mask';
-  mask.innerHTML='<div class="conn-dialog runtime-dialog" role="dialog" aria-modal="true" aria-label="Runtime 设置">'
-    +'<div class="conn-dialog-head"><b>Runtime 设置</b><span class="spacer"></span>'
-    +'<button class="x" id="runtimeClose" aria-label="关闭">×</button></div>'
-    +'<div class="conn-dialog-body">'
-    +row('电脑',cur.computer||'LAPTOP',true)
-    +row('Runtime',cur.runtime||'Codex',true)
-    +row('模型',managed?model:(model||'未配置'),managed)
-    +row('思考强度',managed?(thinking||'中'):((RUNTIME_THINKING.find(x=>x[0]===thinking)||['','默认'])[1]),managed)
-    +(avail?'':'<p class="conn-dialog-note" role="alert">当前模型不可用，请检查服务端配置。</p>')
-    +'</div>'
-    +'<div class="conn-dialog-foot">'
-    +(managed?'':'<label class="runtime-field"><span>模型 ID</span>'
-      +'<input class="rp-input" id="runtimeModelInput" placeholder="例如 DeepSeek-V3.2" value="'+esc(model==='未配置'?'':model)+'"></label>')
-    +'</div>'
-    +'<div class="conn-dialog-foot"><span class="spacer"></span>'
-    +'<button class="btn btn-sm" type="button" id="runtimeCancel">取消</button>'
-    +'<button class="btn btn-pri btn-sm" type="button" id="runtimeSave">'+(managed?'保存 Runtime':'保存')+'</button></div>'
-    +'</div>';
   document.body.appendChild(mask);
   const opener=document.activeElement;
   const close=()=>{mask.remove();document.removeEventListener('keydown',onKey);
     if(opener&&opener.focus)opener.focus()};
   const onKey=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
   document.addEventListener('keydown',onKey);
-  mask.addEventListener('click',e=>{if(e.target===mask)close()});
-  $('#runtimeClose').onclick=close;
-  $('#runtimeCancel').onclick=close;
-  $('#runtimeSave').onclick=()=>{
-    if(managed){
-      close();
-      toast('当前模型由服务端统一提供：'+(window._serverModel||'未配置'));
-      return;
+  const paint=()=>{
+    const row=(label,value,disabled,act)=>'<button class="runtime-row" type="button" aria-label="'+esc(label)+'"'
+      +(disabled?' disabled':'')+(act?' data-runtime-row="'+act+'"':'')
+      +'><span class="runtime-l">'+esc(label)+'</span>'
+      +'<span class="runtime-v">'+esc(value)+'</span>'
+      +'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>';
+    const modelText=sel.model||'服务端默认';
+    mask.innerHTML='<div class="conn-dialog runtime-dialog" role="dialog" aria-modal="true" aria-label="Runtime 设置">'
+      +'<div class="conn-dialog-head"><b>Runtime 设置</b><span class="spacer"></span>'
+      +'<button class="x" id="runtimeClose" aria-label="关闭">×</button></div>'
+      +'<div class="conn-dialog-body">'
+      +row('电脑',cur.computer||'LAPTOP',true)
+      +row('Runtime',cur.runtime||'Codex',true)
+      +row('模型',modelText,!managed,'model')
+      +row('思考强度',runtimeEffortLabel(sel.effort),!managed,'effort')
+      +(avail?'':'<p class="conn-dialog-note" role="alert">当前模型不可用，请检查服务端配置。</p>')
+      +'</div>'
+      +'<div class="conn-dialog-foot runtime-pick" id="runtimePick" hidden></div>'
+      +'<div class="conn-dialog-foot"><span class="spacer"></span>'
+      +'<button class="btn btn-sm" type="button" id="runtimeCancel">取消</button>'
+      +'<button class="btn btn-pri btn-sm" type="button" id="runtimeSave">'+(managed?'保存 Runtime':'保存')+'</button></div>'
+      +'</div>';
+    $('#runtimeClose').onclick=close;
+    $('#runtimeCancel').onclick=close;
+    const pick=$('#runtimePick');
+    const hidePick=()=>{pick.hidden=true;pick.innerHTML=''};
+    const showPick=(items,current,onPick)=>{
+      pick.innerHTML=items.map(it=>'<button class="runtime-opt'+(it.value===current?' on':'')+'" type="button" data-runtime-opt="'+esc(it.value)+'">'+esc(it.label)+'</button>').join('');
+      pick.hidden=false;
+      pick.querySelectorAll('[data-runtime-opt]').forEach(b=>{
+        b.onclick=()=>{onPick(b.dataset.runtimeOpt);paint()};
+      });
+    };
+    const modelRow=mask.querySelector('[data-runtime-row="model"]');
+    if(modelRow&&!modelRow.disabled){
+      modelRow.onclick=()=>{
+        const models=runtimeCatalogModels();
+        if(!models.length){
+          toast('模型清单暂时读不到，可以先检查服务端网关。');
+          return;
+        }
+        const items=[{value:'',label:'服务端默认'}].concat(models.map(m=>({value:m.id,label:m.name&&m.name!==m.id?m.name+' · '+m.id:m.id})));
+        showPick(items,sel.model,v=>{sel.model=v});
+      };
     }
-    const input=$('#runtimeModelInput');
-    const next={...(loadApiCfg()||{}),model:((input&&input.value)||'').trim()};
-    localStore.setItem('evo.api',JSON.stringify(next));
-    composerModelPaint();
-    close();
-    toast(next.model?'模型已切换：'+next.model:'已清空模型（用服务端默认）');
+    const effortRow=mask.querySelector('[data-runtime-row="effort"]');
+    if(effortRow&&!effortRow.disabled){
+      effortRow.onclick=()=>{
+        const levels=(Array.isArray(window._runtimeEfforts)&&window._runtimeEfforts.length)
+          ?window._runtimeEfforts.map(v=>({value:v,label:runtimeEffortLabel(v)}))
+          :RUNTIME_THINKING.map(([value,label])=>({value,label}));
+        showPick(levels,sel.effort,v=>{sel.effort=v});
+      };
+    }
+    $('#runtimeSave').onclick=()=>{
+      if(managed){
+        const payload={model:sel.model,effort:sel.effort};
+        void (async()=>{
+          const res=await fetchJson('/api/agent/runtime',{method:'POST',body:JSON.stringify(payload)});
+          if(!res||!res.ok){
+            toast('保存失败：'+(res&&res.reason_code?res.reason_code:'服务端未响应'));
+            return;
+          }
+          const data=res.data||{};
+          window._serverModel=data.model||window._serverModel;
+          window._serverReasoningEffort=data.effort||'';
+          composerModelPaint();
+          close();
+          toast('Runtime 已保存：'+composerModelLabel());
+        })();
+        return;
+      }
+      const next={...(loadApiCfg()||{}),model:sel.model,effort:sel.effort};
+      localStore.setItem('evo.api',JSON.stringify(next));
+      composerModelPaint();
+      close();
+      toast(sel.model?'模型已切换：'+sel.model:'已清空模型（用服务端默认）');
+    };
+    const first=mask.querySelector('.runtime-row')||$('#runtimeClose');
+    if(first&&first.focus)first.focus();
   };
-  const first=mask.querySelector('.runtime-row')||$('#runtimeClose');
-  if(first&&first.focus)first.focus();
+  paint();
+  if(managed){
+    void (async()=>{
+      const [pref,cat]=await Promise.all([
+        fetchJson('/api/agent/runtime'),
+        fetchJson('/api/agent/runtime/models')
+      ]);
+      if(pref&&pref.ok&&pref.data){
+        if(!sel.model)sel.model=pref.data.model||'';
+        if(!sel.effort)sel.effort=pref.data.effort||'';
+        if(Array.isArray(pref.data.efforts)&&pref.data.efforts.length)window._runtimeEfforts=pref.data.efforts;
+        if(pref.data.model)window._serverModel=pref.data.model;
+      }
+      if(cat&&cat.ok&&cat.data&&Array.isArray(cat.data.models)){
+        window._runtimeModels=cat.data.models;
+        const hit=cat.data.models.find(m=>m.id===sel.model);
+        if(hit&&Array.isArray(hit.efforts)&&hit.efforts.length)window._runtimeEfforts=hit.efforts;
+      }
+      if($('#runtimeDialogMask')===mask)paint();
+    })();
+  }
 }
 function openModelPicker(){openRuntimeDialog();}
 function openModelPickerLegacy(){
@@ -10752,7 +10838,7 @@ async function renderLibrary(){
     /* EH-04：读真实 /api/meetings，不再写死"还没有接入"。
        三种情况必须分开：接口不可用 / 请求失败 / 真的这段时间没有会议。 */
     box.innerHTML='<p class="kn-list-empty">正在读取会议…</p>';
-    const res=managedWorkspace?null:await fetchJson('/api/meetings?days=7').catch(()=>null);
+    const res=await fetchJson('/api/meetings?days=7').catch(()=>null);
     if(stale())return;
     if(!res||!res.ok){
       const why=(res&&(res.error||res.reason_code))||'请求失败';
@@ -11688,7 +11774,25 @@ async function renderLibrarySidebar(){
       +'<span class="lib-side-twist" aria-hidden="true">'+(meetOpen?LIB_ARROW_DOWN:LIB_ARROW_RIGHT)+'</span>'
       +'<span class="lib-side-icon">'+ICONS.chat+'</span><span>会议</span></button>'
     +'<button class="lib-side-act" type="button" data-side-goto="meetings" aria-label="打开会议">'+LIB_ARROW_RIGHT+'</button></div>'
-    +(meetOpen?'<p class="rp-muted" style="padding:6px 12px 10px 38px;font-size:12px">'+(managedWorkspace?'当前工作区读不到会议列表。':'还没有会议。')+'</p>':'');
+    +(meetOpen?'<p class="rp-muted" data-side-meet style="padding:6px 12px 10px 38px;font-size:12px">正在读取会议…</p>':'');
+  const meetSlot=box.querySelector('[data-side-meet]');
+  if(meetSlot){
+    /* 侧栏会议组：与资料库「会议」页签同一个数据源，不再按工作区编造「读不到」。 */
+    void (async()=>{
+      const res=await fetchJson('/api/meetings?days=7').catch(()=>null);
+      if(!meetSlot.isConnected)return;
+      if(!res||!res.ok){meetSlot.textContent='读取会议失败';return}
+      const list=(res.data&&res.data.meetings)||[];
+      if(!list.length){meetSlot.textContent='最近 7 天没有会议记录';return}
+      meetSlot.outerHTML=list.slice(0,8).map(m=>{
+        const t=m.start_time?new Date(Number(m.start_time)*1000):null;
+        const when=t&&!Number.isNaN(t.getTime())?t.toLocaleDateString('zh-CN',{month:'short',day:'numeric'}):'—';
+        return '<div class="lib-side-meet" style="display:flex;align-items:center;gap:6px;padding:4px 12px 4px 38px;font-size:12px;color:var(--app-muted)">'
+          +'<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(m.topic||m.meeting_id||'未命名会议')+'</span>'
+          +'<span style="flex:none;margin-left:auto">'+esc(when)+'</span></div>';
+      }).join('');
+    })();
+  }
   const toggle=(key)=>{if(libSideExpanded.has(key))libSideExpanded.delete(key);else libSideExpanded.add(key);void renderLibrarySidebar()};
   box.querySelector('[data-side-root]').onclick=()=>toggle('$root-closed');
   box.querySelector('[data-side-create]').onclick=()=>{void newDoc()};
@@ -11862,11 +11966,12 @@ async function initManagedWorkspace(){
   const mode=$('#modeRow');if(mode)mode.hidden=true;
   /* 技能页：组织由账号决定，不需要手填组织 ID，也不需要手动刷新；给一颗「导入技能」 */
   $('#skOrg').hidden=true;$('#skRefresh').hidden=true;$('#skImport').hidden=false;
-  /* 会议入口：工作区模式没有 /api/meetings（宿主专属路由，404），没有数据源就不给入口。
-     #libraryTabs 是静态标记，侧栏入口在 renderLibrarySidebar() 里已按模式隐藏。 */
-  document.querySelectorAll('#libraryTabs [data-doc="meetings"]').forEach(b=>{b.hidden=true});
+  /* 会议入口：/api/meetings 已放进工作区白名单（server/workspace.py 的 LIBRARY_API），
+     工作区账号也有自己的会议列表，所以不再隐藏页签。 */
+  document.querySelectorAll('#libraryTabs [data-doc="meetings"]').forEach(b=>{b.hidden=false});
   $('#skImport').onclick=()=>openSkillImport();
-  const attach=$('#chatAttach');if(attach)attach.title='当前个人对话暂不支持附件';
+  /* 附件：工作区与本地都走 /api/attachments（后端已具备），tooltip 与行为保持一致。 */
+  const attach=$('#chatAttach');if(attach)attach.title='添加附件';
   $('#taskNew').onclick=async()=>{
     const draft=$('#taskDraft'),form=$('#taskForm');
     const result=await fetchJson('/api/work/org?org='+encodeURIComponent(org.id));
@@ -11951,6 +12056,17 @@ async function loadManagedSessions(){
     window._online=true;
     if(j.server_key_default){const srv=$('#srv');if(srv)srv.classList.add('up');}
   }catch{window._serverModel='离线';window._online=false}
+  /* 工作区账号的真实模型来自 /api/agent/runtime（按主体存偏好），
+     /api/health 只报宿主默认值；启动时同步一次，模型胶囊才不会显示错。 */
+  if(managedWorkspace){
+    const pref=await fetchJson('/api/agent/runtime').catch(()=>null);
+    if(pref&&pref.ok&&pref.data){
+      if(pref.data.model)window._serverModel=pref.data.model;
+      window._serverReasoningEffort=pref.data.effort||'';
+      if(Array.isArray(pref.data.efforts)&&pref.data.efforts.length)window._runtimeEfforts=pref.data.efforts;
+      composerModelPaint();
+    }
+  }
   const idot=$('#idDot');
   if(idot)idot.className='dot '+(window._online?'up':'down');
   const idState=$('#idState');

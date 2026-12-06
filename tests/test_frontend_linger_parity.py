@@ -305,9 +305,10 @@ def test_meeting_button_only_opens_the_recording_window():
     assert "meeting:'会议'" not in t
     assert "data-meeting=" not in t
     assert "renderRpMeetingPane" not in t
-    # 宿主专属的 /api/meetings 只剩资料库「会议」页签一处，且带工作区守卫
-    assert t.count("fetchJson('/api/meetings?days=7')") == 1
-    assert "const res=managedWorkspace?null:await fetchJson('/api/meetings?days=7').catch(()=>null);" in t
+    # /api/meetings 现在在工作区白名单里：资料库「会议」页签与侧栏会议组都读真实数据
+    assert t.count("fetchJson('/api/meetings?days=7')") == 2
+    assert "managedWorkspace?null:await fetchJson('/api/meetings" not in t, (
+        "工作区已经放行 /api/meetings，不能再按模式返回 null 假装没有数据源")
     # 资料库侧栏与页签：工作区模式没有数据源就不给入口
     assert """<button class="lib-side-heading'+(knMode==='meetings'?' on':'')+'" type="button" data-side-section="meetings" aria-expanded="'+meetOpen+'">""" in t
 

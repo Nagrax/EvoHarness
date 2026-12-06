@@ -112,12 +112,15 @@ def test_library_routes_exist_but_refuse_anonymous_reads(space):
         response = space.outsider.get(path)
         assert response.status_code == 401, (path, response.text)
         assert response.json()["reason_code"] == "workspace_login_required"
-    # 宿主专属接口不在放行名单里：登录了也还是 404
+    # 宿主专属接口不在放行名单里：登录了也还是 404（/api/meetings 例外：资料库「会议」
+    # 页签与侧栏会议组是 Linger 的一等公民，已在白名单里，匿名 401 / 登录 200）
     space.stranger()
-    for path in ("/api/skills", "/api/meetings", "/api/daily/latest", "/api/voice/transcribe"):
+    for path in ("/api/skills", "/api/daily/latest", "/api/voice/transcribe"):
         response = space.get(space.outsider, path)
         assert response.status_code == 404, (path, response.text)
         assert response.json()["reason_code"] == "workspace_route_not_found"
+    meetings = space.get(space.outsider, "/api/meetings", days=7)
+    assert meetings.status_code == 200, meetings.text
 
 
 def test_account_without_an_organization_still_has_a_personal_library(space):

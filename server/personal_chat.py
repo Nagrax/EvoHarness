@@ -28,6 +28,9 @@ class PersonalChatConfig:
     max_output_tokens: int = 2048
     default_token_limit: int = 0
     provider: object = field(default=None, repr=False)
+    # 「思考强度」档位（Linger Runtime 设置的第四行）。空串 = 不传该参数，
+    # 沿用网关默认；只有用户在 Runtime 设置里真的选了才带上。
+    reasoning_effort: str = ""
 
 
 @dataclass(frozen=True)
@@ -43,9 +46,14 @@ class OpenAIProvider:
         # Explicit key/base, no SDK environment fallback, automatic retries or tools.
         async with AsyncOpenAI(api_key=config.api_key, base_url=config.api_base,
                                timeout=config.timeout_seconds, max_retries=0) as client:
+            kwargs = {}
+            effort = (getattr(config, "reasoning_effort", "") or "").strip()
+            if effort:
+                # 只有用户显式选过档位才带上；不选就不传，避免替网关做主。
+                kwargs["reasoning_effort"] = effort
             response = await client.chat.completions.create(
                 model=config.model, messages=messages, max_tokens=config.max_output_tokens,
-                stream=False)
+                stream=False, **kwargs)
             message = response.choices[0].message
             if message.tool_calls or not isinstance(message.content, str) or not message.content.strip():
                 raise ChatError("personal_chat_invalid_response")

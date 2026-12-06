@@ -28,7 +28,10 @@ PUBLIC_REDIRECT_API = {"/api/auth/feishu/callback"}
 LIBRARY_API = {"/api/docs", "/api/docs/tree", "/api/docs/item", "/api/docs/delete",
                "/api/docs/import", "/api/docs/comments",
                "/api/docs/comments/resolve", "/api/docs/comments/delete",
-               "/api/docs/revisions", "/api/connectors"}
+               "/api/docs/revisions", "/api/connectors",
+               # 会议列表：资料库「会议」页签与侧栏会议组的数据源。Linger 里
+               # 会议是资料库的一等公民；此前边界把它拦成 404，前端只能隐藏。
+               "/api/meetings"}
 # 消息附件：上传/下载/元数据都按主体隔离（owner 写在 .meta.json，读取时校验），
 # 工作区账号也有自己的对话附件，所以边界放行；请求体是原始字节而非 JSON。
 ATTACHMENT_API = {"/api/attachments", "/api/attachments/item", "/api/attachments/list"}
@@ -41,6 +44,9 @@ ACCOUNT_SETTINGS_API = {"/api/auth/feishu/status", "/api/auth/feishu/start",
                         "/api/auth/feishu/callback",
                         "/api/credentials", "/api/credentials/revoke",
                         "/api/agent/instructions",
+                        # Runtime 设置：模型清单与「模型 / 思考强度」偏好。
+                        # Linger 的 Runtime 设置对每个账号开放，工作区不能只读。
+                        "/api/agent/runtime", "/api/agent/runtime/models",
                         "/api/connectors/composio/key", "/api/connectors/composio/connect"}
 ACCOUNT_API = {"/api/access/me", "/api/access/logout", "/api/access/organization",
                "/api/access/invitation", "/api/access/employee", "/api/access/delegate",
@@ -56,10 +62,15 @@ def personal_chat_config(principal):
 
     if os.environ.get("EVOHARNESS_PERSONAL_CHAT_ENABLED") != "1" or not web.USE_OPENAI:
         return None
+    # 账号在 Runtime 设置里选过的模型 / 思考强度优先；没选就沿用宿主 .env。
+    preference = web.read_runtime_preference(principal)
+    model = (preference.get("model") or "").strip() or web.MODEL
+    effort = (preference.get("effort") or "").strip()
     return PersonalChatConfig(
-        api_base=web.API_BASE, api_key=web.API_KEY, model=web.MODEL,
+        api_base=web.API_BASE, api_key=web.API_KEY, model=model,
         timeout_seconds=float(os.environ.get("EVOHARNESS_PERSONAL_CHAT_TIMEOUT", "600")),
         default_token_limit=int(os.environ.get("EVOHARNESS_PERSONAL_CHAT_TOKEN_LIMIT", "0")),
+        reasoning_effort=effort,
     )
 
 

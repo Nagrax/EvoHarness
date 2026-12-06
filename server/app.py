@@ -17,6 +17,7 @@ import secrets
 import os
 import urllib.parse
 import sqlite3
+import threading
 import time
 from pathlib import Path
 import hashlib
@@ -848,6 +849,21 @@ def read_agent_instructions(principal) -> str:
         return ""
 
 
+def read_runtime_preference(principal) -> dict:
+    """读这个主体的 Runtime 偏好（模型 / 思考强度）；读不到按「沿用宿主默认」处理。
+
+    与 ``read_agent_instructions`` 同样的容错口径：Runtime 设置是增强项，
+    库不可用时聊天必须照常跑（回落到 .env 的 MODEL）。
+    """
+    from evoharness.work.agent_runtime import read_preference
+
+    try:
+        with _docs_session() as session:
+            return read_preference(session, subject=_agent_instructions_subject(principal))
+    except Exception:  # noqa: BLE001 — 偏好读失败不能挡住对话
+        return {"model": "", "effort": ""}
+
+
 def _get_agent(session_id: str, permission_mode: str, api_base: str | None = None,
                api_key: str | None = None, model: str | None = None,
                auto_confirm_enabled: bool | None = None,
@@ -1307,7 +1323,42 @@ async def meetings(days: int = 7, meeting_id: int = 0):
     用户明确要求「靠接入飞书会议来实现」，不自建语音会议。这里只做读取：
     会议列表、该场的录制文件与纪要入口。拉不到就如实报原因（权限未开、
     企业未开通、凭据缺失），不假装空列表。
+
+    ``lark_oapi`` 是同步阻塞的 SDK（实测一次列表请求 18 秒），在 async 端点里
+    直接调用会把整个事件循环堵住：同进程的其它请求（含资料库「会议」页签之外
+    的并发请求）全部排队。因此这里统一下沉到线程池执行。
     """
+    return await asyncio.get_running_loop().run_in_executor(
+        None, _meetings_sync, int(days or 7), int(meeting_id or 0))
+
+
+_MEETINGS_CACHE_TTL_SECONDS = 60.0
+_meetings_cache: dict[tuple[int, int], tuple[float, dict]] = {}
+_meetings_cache_lock = threading.Lock()
+
+
+def _meetings_sync(days: int = 7, meeting_id: int = 0) -> dict:
+    """``/api/meetings`` 的同步实现（只在线程池里跑）。
+
+    飞书 vc 列表是慢接口（冷启动一次可到十几秒），而资料库「会议」页签、
+    侧栏会议组、会议录音窗口都会读它。加 60 秒 TTL 缓存，避免切一次页签
+    就重新打一次飞书；失败结果不缓存，下次仍会重试。
+    """
+    key = (int(days or 7), int(meeting_id or 0))
+    now_ts = time.time()
+    with _meetings_cache_lock:
+        hit = _meetings_cache.get(key)
+    if hit and now_ts - hit[0] < _MEETINGS_CACHE_TTL_SECONDS:
+        return hit[1]
+    payload = _meetings_fetch(days, meeting_id)
+    if payload.get("ok"):
+        with _meetings_cache_lock:
+            _meetings_cache[key] = (now_ts, payload)
+    return payload
+
+
+def _meetings_fetch(days: int = 7, meeting_id: int = 0) -> dict:
+    """真正打飞书 vc 接口的那一层。"""
     cfg = _feishu_config()
     if not (cfg["app_id"] and cfg["app_secret"]):
         return {"ok": False, "error": "feishu_credentials_missing",
@@ -2962,6 +3013,155 @@ async def agent_instructions_save(request: Request, payload: AgentInstructionsWr
     except _WorkUnavailable as exc:
         return {"ok": False, "reason_code": exc.code, "data": None}
     return {"ok": True, "data": {"text": text}}
+
+
+class AgentRuntimeWrite(BaseModel):
+    model: str = ""
+    effort: str = ""
+
+
+def _runtime_defaults() -> dict:
+    """服务端默认 Runtime（宿主 .env 的 MODEL）；空串表示沿用宿主默认。"""
+    return {"model": MODEL, "effort": ""}
+
+
+@app.get("/api/agent/runtime")
+async def agent_runtime_get(request: Request):
+    """读这个主体的 Runtime 偏好（模型 / 思考强度），对应 Linger 的 Runtime 设置。"""
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    from evoharness.work.agent_runtime import read_preference
+
+    subject = _agent_instructions_subject(principal)
+    defaults = _runtime_defaults()
+    try:
+        with _docs_session() as session:
+            pref = read_preference(session, subject=subject)
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    return {
+        "ok": True,
+        "data": {
+            "model": pref["model"] or defaults["model"],
+            "effort": pref["effort"] or defaults["effort"],
+            "overridden": {"model": bool(pref["model"]), "effort": bool(pref["effort"])},
+            "defaults": defaults,
+            "efforts": [level for level in REASONING_EFFORT_LEVELS],
+        },
+    }
+
+
+@app.post("/api/agent/runtime")
+async def agent_runtime_save(request: Request, payload: AgentRuntimeWrite):
+    """写 Runtime 偏好：下一轮对话起生效（个人对话按主体取用）。"""
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    from evoharness.work.agent_runtime import (
+        RuntimePreferenceError,
+        read_preference,
+        write_preference,
+    )
+
+    subject = _agent_instructions_subject(principal)
+    try:
+        with _docs_session() as session:
+            pref = write_preference(
+                session, subject=subject, model=payload.model, effort=payload.effort
+            )
+    except RuntimePreferenceError as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    defaults = _runtime_defaults()
+    return {
+        "ok": True,
+        "data": {
+            "model": pref["model"] or defaults["model"],
+            "effort": pref["effort"] or defaults["effort"],
+            "overridden": {"model": bool(pref["model"]), "effort": bool(pref["effort"])},
+            "defaults": defaults,
+        },
+    }
+
+
+_MODEL_CATALOG_TTL_SECONDS = 300.0
+_model_catalog_cache: dict = {"at": 0.0, "data": None}
+
+
+def _normalize_model_entry(raw: dict) -> dict:
+    """把网关 /v1/models 的一项归一成前端需要的形状；缺字段如实留空。"""
+    model_id = str(raw.get("id") or "").strip()
+    efforts: list[str] = []
+    reasoning = raw.get("reasoning")
+    if isinstance(reasoning, dict):
+        for item in reasoning.get("efforts") or []:
+            value = str((item or {}).get("id") or "").strip() if isinstance(item, dict) else ""
+            if value:
+                efforts.append(value)
+        default_effort = str(reasoning.get("default") or "").strip()
+    else:
+        default_effort = ""
+    return {
+        "id": model_id,
+        "name": str(raw.get("name") or "").strip() or model_id,
+        "context_window": int(raw.get("context_window") or 0),
+        "efforts": efforts,
+        "default_effort": default_effort,
+    }
+
+
+def _fetch_model_catalog() -> dict:
+    """从配置的 OpenAI 兼容网关拉模型清单；失败如实上报，不抛 500。"""
+    import urllib.error
+    import urllib.request
+
+    now = time.time()
+    cached = _model_catalog_cache.get("data")
+    if cached is not None and now - float(_model_catalog_cache.get("at") or 0) < _MODEL_CATALOG_TTL_SECONDS:
+        return cached
+    base = (API_BASE or "").strip()
+    if not base:
+        return {"ok": False, "reason_code": "model_catalog_unavailable", "models": []}
+    url = base.rstrip("/") + "/models"
+    headers = {"Accept": "application/json"}
+    if API_KEY:
+        headers["Authorization"] = f"Bearer {API_KEY}"
+    try:
+        request = urllib.request.Request(url, headers=headers, method="GET")
+        with urllib.request.urlopen(request, timeout=5) as response:  # noqa: S310 — 配置内的可信网关
+            body = response.read().decode("utf-8", "replace")
+        payload = json.loads(body)
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        return {"ok": False, "reason_code": "model_catalog_unavailable", "models": []}
+    rows = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(rows, list):
+        return {"ok": False, "reason_code": "model_catalog_unavailable", "models": []}
+    models = [
+        _normalize_model_entry(row) for row in rows if isinstance(row, dict)
+    ]
+    models = [item for item in models if item["id"]]
+    models.sort(key=lambda item: (item["id"] != MODEL, item["id"]))
+    result = {"ok": True, "models": models}
+    _model_catalog_cache["at"] = now
+    _model_catalog_cache["data"] = result
+    return result
+
+
+@app.get("/api/agent/runtime/models")
+async def agent_runtime_models(request: Request):
+    """可选模型清单（供 Runtime 设置里的模型下拉）；网关不可达时如实返回原因码。"""
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    catalog = _fetch_model_catalog()
+    if not catalog.get("ok"):
+        return {"ok": False, "reason_code": catalog["reason_code"], "data": {"models": []}}
+    return {
+        "ok": True,
+        "data": {"models": catalog["models"], "current": MODEL},
+    }
 
 
 class DocWrite(BaseModel):
