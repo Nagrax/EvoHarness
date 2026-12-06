@@ -34,6 +34,18 @@ def _utc(value):
     return value.astimezone(timezone.utc).replace(tzinfo=None) if value.tzinfo else value
 
 
+_WEEKDAY_NAMES = ('monday', 'tuesday', 'wednesday', 'thursday', 'friday',
+                  'saturday', 'sunday')
+
+
+def _parse_hhmm(value):
+    h, m = str(value).split(':')
+    h, m = int(h), int(m)
+    if not 0 <= h <= 23 or not 0 <= m <= 59:
+        raise ValueError()
+    return h, m
+
+
 def _next(rule, now):
     if 'every_min' in rule:
         try:
@@ -43,18 +55,35 @@ def _next(rule, now):
         if not 5 <= mins <= 525600:
             raise TimerError('timer_interval_too_short')
         return now + timedelta(minutes=mins)
-    if 'daily' in rule:
+    if 'daily' in rule or 'weekly' in rule:
         try:
-            h, m = str(rule['daily']).split(':')
-            h, m = int(h), int(m)
-            if not 0 <= h <= 23 or not 0 <= m <= 59:
-                raise ValueError()
+            h, m = _parse_hhmm(rule['daily'] if 'daily' in rule else rule['weekly'])
             zone = ZoneInfo(str(rule.get('timezone') or 'Asia/Shanghai'))
             local = now.replace(tzinfo=timezone.utc).astimezone(zone)
             due = local.replace(hour=h, minute=m, second=0, microsecond=0)
-            if due <= local:
-                due += timedelta(days=1)
-            return due.astimezone(timezone.utc).replace(tzinfo=None)
+            if 'daily' in rule:
+                if due <= local:
+                    due += timedelta(days=1)
+                return due.astimezone(timezone.utc).replace(tzinfo=None)
+            # weekly: 星期列表按 Linger cadence 的 weekdays（monday..sunday）表达。
+            days = rule.get('weekdays')
+            if not isinstance(days, list) or not days:
+                raise ValueError()
+            wanted = set()
+            for day in days:
+                if not isinstance(day, str) or day not in _WEEKDAY_NAMES:
+                    raise ValueError()
+                wanted.add(_WEEKDAY_NAMES.index(day))
+            if not wanted:
+                raise ValueError()
+            # 0=周一，与 Linger WEEKDAYS 顺序一致；datetime.weekday() 也是 0=周一。
+            for offset in range(0, 8):
+                candidate = due + timedelta(days=offset)
+                if candidate <= local:
+                    continue
+                if candidate.weekday() in wanted:
+                    return candidate.astimezone(timezone.utc).replace(tzinfo=None)
+            raise ValueError()
         except (ValueError, KeyError) as exc:
             raise TimerError('timer_rule_invalid') from exc
     raise TimerError('timer_rule_invalid')

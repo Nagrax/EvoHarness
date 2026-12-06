@@ -129,3 +129,30 @@ def test_replayed_run_timer_operation_never_recreates_or_revives(session, finish
     assert replay[0]['reason_code'] == 'replayed'
     assert row.status == finish
     assert len(list(s.scalars(select(WorkTimer)))) == 1
+
+def test_weekly_schedule_picks_next_listed_weekday(session):
+    """Linger Routine 的「每周/工作日」两档要落到真实 rule 上，不能假装支持。"""
+    s, task = session
+    # NOW = 2026-12-02 01:00 UTC = 周三 09:00 Asia/Shanghai
+    row = put(s, task, kind='schedule',
+              rule={'weekly': '09:00', 'timezone': 'Asia/Shanghai', 'weekdays': ['monday']})
+    assert row.due_at == NOW + timedelta(days=5)          # 下周一 09:00 CST
+    assert len(timers.fire_due(s, now=row.due_at)) == 1
+    assert row.due_at == NOW + timedelta(days=12)         # 再下一个周一
+    weekdays = put(s, task, kind='schedule',
+                   rule={'weekly': '09:00', 'timezone': 'Asia/Shanghai',
+                         'weekdays': ['monday', 'tuesday', 'wednesday', 'thursday', 'friday']})
+    assert weekdays.due_at == NOW + timedelta(days=1)     # 次日周四 09:00 CST
+
+
+@pytest.mark.parametrize('rule', [
+    {'weekly': '09:00'},
+    {'weekly': '09:00', 'weekdays': []},
+    {'weekly': '09:00', 'weekdays': ['funday']},
+    {'weekly': '25:00', 'weekdays': ['monday']},
+])
+def test_weekly_rule_rejects_invalid_shape(session, rule):
+    s, task = session
+    with pytest.raises(timers.TimerError, match='timer_rule_invalid'):
+        put(s, task, kind='schedule', rule=rule)
+    assert list(s.scalars(select(WorkTimer))) == []
