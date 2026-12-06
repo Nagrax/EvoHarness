@@ -308,8 +308,13 @@ def test_meeting_button_only_opens_the_recording_window():
     assert "meeting:'会议'" not in t
     assert "data-meeting=" not in t
     assert "renderRpMeetingPane" not in t
-    # /api/meetings 现在在工作区白名单里：资料库「会议」页签与侧栏会议组都读真实数据
-    assert t.count("fetchJson('/api/meetings?days=7')") == 2
+    # /api/meetings 现在在工作区白名单里：资料库「会议」页签与侧栏会议组都读真实数据。
+    # 资料库页签按 Linger 的三档范围（今天 / 过去 7 天 / 全部会议）动态取 days，
+    # 侧栏会议组固定取 7 天 —— 两处都必须真的打到 /api/meetings。
+    assert t.count("fetchJson('/api/meetings?days=") == 2
+    assert "fetchJson('/api/meetings?days=7')" in t, "侧栏会议组仍要固定查 7 天"
+    assert "const mtDays=mtRange==='today'?1:(mtRange==='all'?365:7);" in t, (
+        "资料库会议页签要按范围换算 days")
     assert "managedWorkspace?null:await fetchJson('/api/meetings" not in t, (
         "工作区已经放行 /api/meetings，不能再按模式返回 null 假装没有数据源")
     # 资料库侧栏与页签：工作区模式没有数据源就不给入口

@@ -1357,6 +1357,47 @@ def _meetings_sync(days: int = 7, meeting_id: int = 0) -> dict:
     return payload
 
 
+def _normalize_meeting(item) -> dict:
+    """把飞书 ``MeetingInfo`` 压成前端要用的稳定形状。
+
+    飞书 vc 的字段名是 ``meeting_id`` / ``meeting_topic`` / ``meeting_start_time``
+    （Unix 秒的**字符串**）/ ``number_of_participants``，而资料库「会议」页签按
+    Linger 的日历+列表渲染，需要 ``topic`` / ``start_time``（整数秒）/
+    ``participant_count``。以前前端直接读 ``m.topic`` 与 ``m.start_time``，
+    真拿到会议时只会显示「未命名会议」和「—」—— 这里做一次显式归一，
+    原始字段仍然保留，避免丢信息。
+    """
+    def pick(name: str, *fallbacks):
+        for key in (name, *fallbacks):
+            value = getattr(item, key, None)
+            if value not in (None, ""):
+                return value
+        return None
+
+    def as_int(value):
+        try:
+            return int(float(value))
+        except (TypeError, ValueError):
+            return None
+
+    start = as_int(pick("meeting_start_time", "start_time"))
+    end = as_int(pick("meeting_end_time", "end_time"))
+    payload = _jsonable(item)
+    if not isinstance(payload, dict):
+        payload = {"raw": payload}
+    payload.update({
+        "meeting_id": pick("meeting_id", "id"),
+        "topic": pick("meeting_topic", "topic"),
+        "start_time": start,
+        "end_time": end,
+        "participant_count": as_int(
+            pick("number_of_participants", "participant_count")),
+        "organizer": pick("organizer", "host_user"),
+        "recording": bool(getattr(item, "recording", False)),
+    })
+    return payload
+
+
 def _meetings_fetch(days: int = 7, meeting_id: int = 0) -> dict:
     """真正打飞书 vc 接口的那一层。"""
     cfg = _feishu_config()
@@ -1391,7 +1432,7 @@ def _meetings_fetch(days: int = 7, meeting_id: int = 0) -> dict:
             return {"ok": False, "error": "feishu_call_failed",
                     "message": f"{type(error).__name__}: {error}"}
 
-    days = max(1, min(int(days or 7), 30))
+    days = max(1, min(int(days or 7), 365))
     now = int(time.time())
     try:
         req = (GetMeetingListRequest.builder()
@@ -1403,7 +1444,8 @@ def _meetings_fetch(days: int = 7, meeting_id: int = 0) -> dict:
         if not resp.success():
             return _feishu_error_payload(
                 resp, "确认应用已开通 vc:meeting:readonly 并由管理员审核。")
-        items = _jsonable(getattr(resp.data, "meeting_list", None) or [])
+        raw = getattr(resp.data, "meeting_list", None) or []
+        items = [_normalize_meeting(item) for item in raw]
         return {"ok": True, "data": {"days": days, "meetings": items}}
     except Exception as error:  # noqa: BLE001
         return {"ok": False, "error": "feishu_call_failed",

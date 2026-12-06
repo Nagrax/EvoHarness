@@ -708,6 +708,48 @@ transition:background-color .15s ease,border-color .15s ease,transform .2s ease}
 #knFileType{width:87px}
 #knSortBy{width:148px}
 .kn-list-empty{margin:0;padding:64px 0;text-align:center;font-size:14px;line-height:21px;color:var(--app-muted);border-top:1px solid var(--app-border);border-bottom:1px solid var(--app-border)}
+/* 资料库「会议」页签：照 Linger meetings-panel.tsx（范围分段 + 日历 + 搜索 + 按日分组） */
+.mt-panel{display:flex;flex-direction:column;gap:16px}
+.mt-range{display:inline-flex;width:fit-content;gap:2px;padding:2px;border-radius:8px;background:hsl(var(--town-muted))}
+.mt-range-b{height:28px;padding:0 12px;border:0;border-radius:6px;background:transparent;font-size:12px;font-weight:470;line-height:18px;color:var(--app-muted);cursor:pointer}
+.mt-range-b:hover{color:var(--app-ink)}
+.mt-range-b.on{background:var(--app-surface);color:var(--app-ink);box-shadow:var(--town-shadow-outline)}
+.mt-cal{border:1px solid var(--app-border);border-radius:12px;background:var(--app-surface);padding:20px}
+.mt-cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;max-width:672px;margin:0 auto;font-size:12px;color:var(--app-muted)}
+.mt-day{display:flex;min-width:0;flex-direction:column;align-items:center;gap:6px}
+.mt-cell{display:flex;aspect-ratio:1;width:100%;align-items:center;justify-content:center;border:0;border-radius:8px;font-size:15px;font-weight:580;line-height:1;color:var(--app-ink);background:#f1f0ec;cursor:pointer;transition:transform .25s cubic-bezier(.34,1.56,.64,1),background-color .3s}
+.mt-cell:hover{transform:scale(1.12)}
+.mt-cell.l1{background:#dedcd1}
+.mt-cell.l2{background:#b5b3a5}
+.mt-cell.l3{background:#7d7b6e;color:var(--app-surface)}
+.mt-cell.l4{background:var(--app-ink);color:var(--app-surface)}
+.mt-cell.today{outline:2px solid var(--app-ink);outline-offset:2px}
+.mt-day-tx{text-align:center;line-height:16px}
+.mt-day-tx b{display:block;font-weight:500;color:var(--app-ink)}
+.mt-heat-scroll{overflow-x:auto;padding-bottom:4px}
+.mt-heat{display:flex;gap:12px;min-width:860px;align-items:flex-start;font-size:12px}
+.mt-month{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1 1 0;min-width:0}
+.mt-month-grid{display:grid;width:100%;grid-auto-flow:column;grid-template-rows:repeat(7,auto);gap:3px}
+.mt-hcell{aspect-ratio:1;width:100%;min-width:8px;border:0;border-radius:4px;background:#f1f0ec;cursor:pointer}
+.mt-hcell.l1{background:#dedcd1}.mt-hcell.l2{background:#b5b3a5}.mt-hcell.l3{background:#7d7b6e}.mt-hcell.l4{background:var(--app-ink)}
+.mt-month-label{line-height:12px;color:var(--app-muted)}
+.mt-events{display:flex;flex-direction:column}
+.mt-events-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 0}
+.mt-search{display:flex;height:36px;width:100%;max-width:256px;align-items:center;gap:8px;border:1px solid var(--app-border);border-radius:8px;background:var(--app-surface);padding:0 12px;color:var(--app-muted)}
+.mt-search svg{width:16px;height:16px;flex:none}
+.mt-search input{flex:1;min-width:0;border:0;background:transparent;outline:none;font-size:14px;line-height:21px;color:var(--app-ink)}
+.mt-empty{margin:0;padding:12px 20px;font-size:14px;line-height:21px;color:var(--app-muted)}
+.mt-date{display:flex;flex-direction:column}
+.mt-date-h{display:flex;width:100%;align-items:center;gap:6px;padding:10px 0 6px;border:0;background:none;font-size:12px;font-weight:500;text-align:left;color:var(--app-muted);cursor:pointer}
+.mt-date-h:hover{color:var(--app-ink)}
+.mt-date-h svg{width:14px;height:14px;flex:none;transition:transform .22s ease}
+.mt-date.collapsed .mt-date-h svg{transform:rotate(-90deg)}
+.mt-date.collapsed .mt-list{display:none}
+.mt-list{list-style:none;margin:0;padding:0 0 8px}
+.mt-item{display:flex;align-items:center;gap:12px;border-radius:6px}
+.mt-item:hover{background:hsl(var(--town-muted)/.7)}
+.mt-link{display:block;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:8px 0;font-size:14px;line-height:21px;color:var(--app-ink);text-decoration:none}
+.mt-link:hover{text-decoration:none}
 /* Linger 的 ActionMenu popover：232 宽 / p4 / r6 / 项 min-h33 pad 6px 8px / 14px 400 / 图标 14px */
 .kn-menu-ic{width:16px;height:16px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--app-muted)}
 .kn-menu-ic svg{width:14px;height:14px}
@@ -11374,30 +11416,15 @@ async function renderLibrary(){
   if(filters)filters.hidden=(knMode==='meetings');
 
   if(knMode==='meetings'){
-    /* EH-04：读真实 /api/meetings，不再写死"还没有接入"。
-       三种情况必须分开：接口不可用 / 请求失败 / 真的这段时间没有会议。 */
-    box.innerHTML='<p class="kn-list-empty">正在读取会议…</p>';
-    const res=await fetchJson('/api/meetings?days=7').catch(()=>null);
+    /* 资料库「会议」页签：照 Linger meetings-panel.tsx 同构。
+       今天档查 1 天、过去 7 天查 7 天、全部会议查一年；/api/meetings 已把飞书
+       vc 字段归一成 topic / start_time / participant_count，这里不再猜字段名。 */
+    const mtRange=knMeetingRange||'week';
+    const mtDays=mtRange==='today'?1:(mtRange==='all'?365:7);
+    const res=await fetchJson('/api/meetings?days='+mtDays).catch(()=>null);
     if(stale())return;
-    if(!res||!res.ok){
-      const why=(res&&(res.error||res.reason_code))||'请求失败';
-      box.innerHTML='<p class="kn-list-empty">读取会议失败（'+esc(why)+'）</p>';
-      return;
-    }
-    const meetings=(res.data&&res.data.meetings)||[];
-    if(!meetings.length){
-      box.innerHTML='<p class="kn-list-empty">最近 7 天没有会议记录</p>';
-      return;
-    }
-    box.innerHTML='<div class="card"><table class="sk-table"><thead><tr>'
-      +'<th>会议</th><th>开始时间</th><th>参与人</th></tr></thead><tbody>'
-      +meetings.slice(0,50).map(m=>{
-        const t=m.start_time?new Date(Number(m.start_time)*1000):null;
-        const when=t&&!Number.isNaN(t.getTime())?t.toLocaleString('zh-CN'):'—';
-        return '<tr><td class="sk-name"><b>'+esc(m.topic||m.meeting_id||'未命名会议')
-          +'</b></td><td>'+esc(when)+'</td><td class="num">'
-          +esc(String(m.participant_count!=null?m.participant_count:'—'))+'</td></tr>';
-      }).join('')+'</tbody></table></div>';
+    box.innerHTML=meetingPanelHtml(mtRange,res);
+    if(typeof box.querySelectorAll==='function')bindMeetingPanel(box,mtRange);
     return;
   }
   if(knMode==='shared'){
@@ -11447,6 +11474,174 @@ async function renderLibrary(){
 
 /* FE-10：页首「最近」区块（Linger library-document-results.tsx RecentDocumentCards：
    最近更新的文档最多四张卡片，单行裁剪；无文档时显示「最近没有更新过的文档」）。 */
+/* ── 资料库「会议」页签（Linger meetings-panel.tsx 同构）──────────────────
+   三档范围：今天 / 过去 7 天 / 全部会议；7 天档画 7 格日历、全部档画 12 个月
+   热力图；搜索框按「日期 时间」过滤；会议按日分组，组头可折叠。 */
+let knMeetingRange='week';
+const knMeetingCollapsed=new Set();
+function mtPad2(n){return n<10?'0'+n:''+n}
+function mtDayKey(d){return d.getFullYear()+'-'+mtPad2(d.getMonth()+1)+'-'+mtPad2(d.getDate())}
+function mtStart(m){const v=Number(m&&m.start_time);return Number.isFinite(v)&&v>0?new Date(v*1000):null}
+function mtLevel(n){return n<=0?0:(n===1?1:(n<=2?2:(n<=4?3:4)))}
+function mtWeekday(d){return ['周日','周一','周二','周三','周四','周五','周六'][d.getDay()]}
+function mtMonthDay(d){return (d.getMonth()+1)+'月'+d.getDate()+'日'}
+function mtClock(d){return mtPad2(d.getHours())+':'+mtPad2(d.getMinutes())}
+function mtWhenText(d){return mtWeekday(d)+' '+mtMonthDay(d)+' '+mtClock(d)}
+function mtDayText(d){return mtMonthDay(d)+mtWeekday(d)}
+function mtMeetingRows(meetings){
+  const byKey=new Map();
+  (meetings||[]).forEach((m,idx)=>{
+    const at=mtStart(m);
+    if(!at)return;
+    const key=mtDayKey(at);
+    if(!byKey.has(key))byKey.set(key,{key,at,items:[]});
+    const topic=(m&&(m.topic||m.meeting_topic))||'';
+    byKey.get(key).items.push({id:String((m&&m.meeting_id)||idx),topic:topic||'未命名会议',when:mtClock(at),at});
+  });
+  const rows=[...byKey.values()].sort((a,b)=>b.at-a.at);
+  rows.forEach(r=>r.items.sort((a,b)=>b.at-a.at));
+  return rows;
+}
+function mtCounts(meetings){
+  const counts={};
+  (meetings||[]).forEach(m=>{const at=mtStart(m);if(!at)return;const k=mtDayKey(at);counts[k]=(counts[k]||0)+1});
+  return counts;
+}
+function mtWeekCalendar(counts){
+  const today=new Date();today.setHours(0,0,0,0);
+  const days=[];
+  for(let i=6;i>=0;i--){const d=new Date(today);d.setDate(today.getDate()-i);days.push(d)}
+  return '<section class="mt-cal" aria-label="会议日历"><div class="mt-cal-week">'
+    +days.map(d=>{
+      const key=mtDayKey(d);const n=counts[key]||0;const lv=mtLevel(n);
+      const isToday=key===mtDayKey(today);
+      return '<div class="mt-day">'
+        +'<button type="button" class="mt-cell'+(lv?' l'+lv:'')+(isToday?' today':'')+'"'
+        +' data-mt-day="'+key+'" aria-label="'+esc(mtMonthDay(d))+'：'+n+' 场会议"'
+        +' title="'+esc(mtMonthDay(d))+' · '+n+' 场会议">'+(n||'')+'</button>'
+        +'<span class="mt-day-tx"><b>'+(isToday?'今天':esc(mtWeekday(d)))+'</b>'+esc(mtMonthDay(d))+'</span>'
+        +'</div>';
+    }).join('')+'</div></section>';
+}
+function mtYearHeatmap(counts){
+  const today=new Date();today.setHours(0,0,0,0);
+  const year=today.getFullYear();
+  const months=[];
+  for(let m=0;m<12;m++)months.push(new Date(year,m,1));
+  return '<section class="mt-cal" aria-label="会议日历"><div class="mt-heat-scroll"><div class="mt-heat">'
+    +months.map(first=>{
+      const total=new Date(year,first.getMonth()+1,0).getDate();
+      const lead=(first.getDay()+6)%7;
+      const cols=Math.ceil((lead+total)/7);
+      let cells='';
+      for(let i=0;i<lead;i++)cells+='<span class="mt-hcell" style="background:transparent"></span>';
+      for(let d=1;d<=total;d++){
+        const day=new Date(year,first.getMonth(),d);
+        const key=mtDayKey(day);const n=counts[key]||0;const lv=mtLevel(n);
+        cells+='<button type="button" class="mt-hcell'+(lv?' l'+lv:'')+'" data-mt-day="'+key+'"'
+          +' aria-label="'+esc(mtMonthDay(day))+'：'+n+' 场会议" title="'+esc(mtMonthDay(day))+' · '+n+' 场会议"></button>';
+      }
+      return '<div class="mt-month" style="flex:'+cols+' 1 0"><div class="mt-month-grid" '
+        +'style="grid-template-columns:repeat('+cols+',minmax(0,1fr))">'+cells+'</div>'
+        +'<span class="mt-month-label">'+(first.getMonth()+1)+'月</span></div>';
+    }).join('')+'</div></div></section>';
+}
+function mtEmptyText(range,query){
+  if(query)return '没有与“'+query+'”匹配的会议。';
+  if(range==='today')return '今天没有会议。';
+  if(range==='week')return '过去 7 天没有会议。';
+  return '还没有会议。';
+}
+function meetingPanelHtml(range,res){
+  const rangeLabel=range==='today'?'今天':(range==='all'?'全部会议':'过去 7 天');
+  const ok=Boolean(res&&res.ok);
+  const meetings=ok?((res.data&&res.data.meetings)||[]):[];
+  const counts=mtCounts(meetings);
+  const rows=mtMeetingRows(meetings);
+  const head='<div class="mt-range" role="radiogroup" aria-label="会议范围">'
+    +[['today','今天'],['week','过去 7 天'],['all','全部会议']].map(([id,label])=>
+      '<button type="button" class="mt-range-b'+(range===id?' on':'')+'" role="radio"'
+      +' aria-checked="'+(range===id?'true':'false')+'" data-mt-range="'+id+'">'+label+'</button>').join('')
+    +'</div>';
+  const calendar=range==='today'?'':(range==='all'?mtYearHeatmap(counts):mtWeekCalendar(counts));
+  let listHtml='';
+  if(!ok){
+    const why=(res&&(res.error||res.reason_code))||'读取失败';
+    listHtml='<p class="mt-empty" role="alert">无法加载会议（'+esc(why)+'）。</p>';
+  }else if(!rows.length){
+    listHtml='<p class="mt-empty" data-mt-empty>'+mtEmptyText(range,'')+'</p>';
+  }else{
+    listHtml=rows.map(row=>{
+      const key=row.key;
+      const collapsed=knMeetingCollapsed.has(key);
+      const isToday=key===mtDayKey(new Date());
+      const dayText=mtDayText(row.at);
+      const head=isToday?(dayText+' · 今天'):dayText;
+      return '<section class="mt-date'+(collapsed?' collapsed':'')+'" data-mt-group="'+key+'" aria-label="'+esc(key)+' 的会议">'
+        +'<button type="button" class="mt-date-h" data-mt-toggle="'+key+'" aria-expanded="'+(collapsed?'false':'true')+'">'
+        +esc(head)
+        +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>'
+        +'</button><ul class="mt-list">'
+        +row.items.map(it=>'<li class="mt-item" data-mt-search="'+esc((it.topic+' '+mtWhenText(it.at)+' '+mtDayText(it.at)).toLowerCase())+'">'
+          +'<a class="mt-link" href="javascript:void(0)" data-mt-meeting="'+esc(it.id)+'" title="'+esc(it.topic)+'">会议 '+esc(mtMonthDay(it.at)+' '+mtClock(it.at))+'</a></li>').join('')
+        +'</ul></section>';
+    }).join('');
+  }
+  return '<div class="mt-panel">'+head+calendar
+    +'<section class="mt-events" aria-label="'+esc(rangeLabel)+'">'
+    +'<div class="mt-events-head"><label class="mt-search">'
+    +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'
+    +'<input type="search" aria-label="搜索会议" placeholder="按标题、日期或时间搜索"></label></div>'
+    +'<div class="mt-listwrap">'+listHtml+'</div></section></div>';
+}
+function bindMeetingPanel(box,range){
+  const rerender=()=>{void renderLibrary()};
+  box.querySelectorAll('[data-mt-range]').forEach(btn=>{
+    btn.onclick=()=>{knMeetingRange=btn.dataset.mtRange||'week';rerender()};
+  });
+  box.querySelectorAll('[data-mt-toggle]').forEach(btn=>{
+    btn.onclick=()=>{
+      const key=btn.dataset.mtToggle||'';
+      if(knMeetingCollapsed.has(key))knMeetingCollapsed.delete(key);else knMeetingCollapsed.add(key);
+      const group=box.querySelector('[data-mt-group="'+key+'"]');
+      if(group){const collapsed=knMeetingCollapsed.has(key);group.classList.toggle('collapsed',collapsed);btn.setAttribute('aria-expanded',collapsed?'false':'true')}
+    };
+  });
+  const search=box.querySelector('input[aria-label="搜索会议"]');
+  if(search){
+    search.oninput=()=>{
+      const needle=(search.value||'').trim().toLowerCase();
+      const items=box.querySelectorAll('.mt-item');
+      let shown=0;
+      items.forEach(li=>{
+        const hit=!needle||String(li.dataset.mtSearch||'').includes(needle);
+        li.style.display=hit?'':'none';
+        if(hit)shown++;
+      });
+      box.querySelectorAll('.mt-date').forEach(group=>{
+        const any=[...group.querySelectorAll('.mt-item')].some(li=>li.style.display!=='none');
+        group.style.display=any?'':'none';
+      });
+      const wrap=box.querySelector('.mt-listwrap');
+      if(!wrap)return;
+      let tip=wrap.querySelector('[data-mt-filter]');
+      const native=wrap.querySelector('[data-mt-empty]');
+      if(shown){
+        if(tip)tip.remove();
+        if(native)native.style.display='';
+      }else{
+        if(native)native.style.display='none';
+        if(!tip){
+          tip=document.createElement('p');
+          tip.className='mt-empty';
+          tip.setAttribute('data-mt-filter','1');
+          wrap.appendChild(tip);
+        }
+        tip.textContent=mtEmptyText(range,needle);
+      }
+    };
+  }
+}
 function renderKnRecent(tree){
   const rec=$('#knRecent');
   if(!rec)return;
