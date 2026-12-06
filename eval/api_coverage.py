@@ -17,10 +17,16 @@ CONTRACT = REPO / "eval" / "backend_contract.py"
 ROUTE_RE = re.compile(r'@app\.(get|post|delete|put|patch)\(\s*["\']([^"\']+)["\']')
 
 
+# 静态资源（字体、图标等 FileResponse）不是 API，不需要 HTTP 契约用例。
+STATIC_PREFIXES = ("/assets/",)
+
+
 def routes() -> list[dict]:
     text = APP.read_text(encoding="utf-8")
     out = []
     for method, path in ROUTE_RE.findall(text):
+        if any(path.startswith(prefix) for prefix in STATIC_PREFIXES):
+            continue
         out.append({"method": method.upper(), "path": path})
     return out
 

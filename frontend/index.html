@@ -9,11 +9,12 @@
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- Linger loads the Geist variable font (wght axis 100..900) via
-     @fontsource-variable/geist (linger-src apps/web/src/main.tsx:14) and names
-     "Geist Variable" in --app-font-sans (apps/web/src/app/globals.css:144);
-     the range form keeps non-hundred weights such as 470/580 real. -->
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap">
+<!-- 字体与 Linger 完全同源：Linger 把 @fontsource-variable/geist 与
+     @fontsource-variable/noto-sans-sc 打包进构建产物（apps/web/src/main.tsx:14、
+     apps/web/src/app/globals.css:144 里的 "Geist Variable"），这里直接加载
+     assets/fonts.css 引用同一批 woff2 分片，字形与字宽才逐像素一致；
+     不再走 Google Fonts（它只提供静态名 "Geist"，且中文没有覆盖）。 -->
+<link rel="stylesheet" href="assets/fonts.css">
 <style>
 /* ─────────────────────────────────────────────────────────────
    Linger 设计复刻
@@ -71,11 +72,14 @@ color-scheme:light;
 --app-success:hsl(var(--town-success));
 --app-warning:hsl(var(--town-warning));
 --app-info:hsl(var(--town-info));
-/* name order mirrors Linger --app-font-sans (globals.css:144, "Geist Variable"
-     from @fontsource-variable/geist, main.tsx:14); "Geist" stays second because
-     the Google Fonts css2 link above registers the variable file as "Geist" */ --app-font-sans:"Geist Variable","Geist",var(--app-font-han,ui-sans-serif),ui-sans-serif,system-ui,-apple-system,"Segoe UI",Helvetica,Arial,"PingFang SC","Microsoft YaHei",sans-serif;
+/* 与 Linger globals.css:144 的 --app-font-sans 逐字一致：Geist Variable 来自
+     @fontsource-variable/geist，Noto Sans SC Variable 来自 @fontsource-variable/noto-sans-sc，
+     两者都由 assets/fonts.css 加载（与 Linger 构建产物同一批 woff2）。 */
+--app-font-sans:"Geist Variable","PingFang SC","Noto Sans SC Variable",ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
 --app-font-mono:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
---app-font-han:"PingFang SC","Noto Sans SC";
+/* Linger globals.css: --app-room-font 与 --app-font-sans 同值；设置内容列宽 832px */
+--app-room-font:var(--app-font-sans);
+--app-settings-width:832px;
 --text-2xs:10px;--text-xs:12px;--text-sm:14px;--text-base:16px;
 --text-lg:18px;--text-xl:20px;--text-2xl:24px;
 --radius-sm:4px;--radius-md:6px;--radius-lg:8px;--radius-xl:12px;--radius-2xl:16px;--radius-pill:999px;
@@ -704,10 +708,11 @@ transition:background-color .15s ease,border-color .15s ease,transform .2s ease}
 #knFileType{width:87px}
 #knSortBy{width:148px}
 .kn-list-empty{margin:0;padding:64px 0;text-align:center;font-size:14px;line-height:21px;color:var(--app-muted);border-top:1px solid var(--app-border);border-bottom:1px solid var(--app-border)}
-.kn-menu-ic{width:16px;height:16px;flex:none;display:grid;place-items:center;color:var(--app-muted)}
-.kn-menu-ic svg{width:16px;height:16px}
-.kn-menu{position:fixed;z-index:60;min-width:140px;padding:4px;display:flex;flex-direction:column;gap:2px;background:var(--app-surface);border-radius:10px;box-shadow:var(--town-shadow-md)}
-.kn-menu-item{display:block;width:100%;text-align:left;padding:8px 10px;border:0;border-radius:7px;background:transparent;font-size:13px;color:var(--app-ink);cursor:pointer}
+/* Linger 的 ActionMenu popover：232 宽 / p4 / r6 / 项 min-h33 pad 6px 8px / 14px 400 / 图标 14px */
+.kn-menu-ic{width:16px;height:16px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--app-muted)}
+.kn-menu-ic svg{width:14px;height:14px}
+.kn-menu{position:fixed;z-index:60;width:232px;min-width:232px;padding:4px;display:flex;flex-direction:column;background:var(--app-surface);border-radius:6px;box-shadow:rgba(26,25,26,.05) 0 0 0 1px,rgba(0,0,0,.06) 0 2px 8px,rgba(0,0,0,.04) 0 0 2px}
+.kn-menu-item{display:flex;align-items:center;gap:8px;width:100%;min-height:33px;text-align:left;padding:6px 8px;border:0;border-radius:4px;background:transparent;font-size:14px;font-weight:400;line-height:21px;color:var(--app-ink);cursor:pointer}
 .kn-menu-item:hover{background:var(--app-hover)}
 .input,.select{
 height:32px;border-radius:8px;background:var(--app-surface);box-shadow:var(--town-shadow-outline);
@@ -1153,9 +1158,9 @@ transition:background .14s var(--ease-town);
 }
 .lib-row:last-child{border-bottom:0}
 .lib-row:hover{background:var(--app-hover)}
-.lib-row .lib-card-icon{width:30px;height:30px;border-radius:8px}
+.lib-row .lib-card-icon{width:32px;height:32px;border-radius:6px;margin:0;flex:none}
 .lib-row .lib-card-icon svg{width:16px;height:16px}
-.lib-row-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.lib-row-main{display:flex;flex-direction:column;gap:0;min-width:0;flex:1}
 .lib-row-title{
 font-size:13.5px;font-weight:500;color:var(--app-ink);line-height:1.4;
 overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
@@ -1257,9 +1262,9 @@ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:180px}
 .lib-crumb:last-of-type{color:var(--app-ink);font-weight:550}
 .lib-crumb-sep{color:var(--app-placeholder);font-size:12px}
 /* 每个节点是一行主按钮 + 右侧动作，动作只在 hover/聚焦时出现（不干扰阅读） */
-.lib-node{display:flex;align-items:center;gap:0;border-bottom:1px solid var(--app-border)}
-.lib-node:last-child{border-bottom:0}
-.lib-node .lib-row{flex:1;border-bottom:0;min-width:0}
+.lib-node{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;min-height:56px;box-sizing:border-box}
+.lib-node:hover{background:hsl(var(--town-muted)/.5)}
+.lib-node .lib-row{flex:1;border-bottom:0;min-width:0;display:flex;align-items:center;gap:16px;padding:0;background:none;border:0;text-align:left;font-family:inherit;color:inherit;cursor:pointer}
 .lib-node-acts{display:flex;align-items:center;gap:2px;flex:none;padding-right:10px;
 opacity:0;transition:opacity .14s var(--ease-town)}
 .lib-node:hover .lib-node-acts,.lib-node:focus-within .lib-node-acts{opacity:1}
@@ -1775,26 +1780,38 @@ padding:7px 8px;border-radius:8px;font-size:12.5px;color:var(--app-ink)}
    chrome 头 px-3 py-2.5 + border-b；列表 px-1.5 py-2；行 grid minmax(0,1fr) auto 28px 28px
    min-height 52、padding 6px 8px、r8、hover 浅色；图标 32×32 绝对定位 left 8px。 */
 .rpanel-file-wrap{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--app-surface)}
-.rpanel-file-chrome{flex:none;padding:10px 12px;border-bottom:1px solid var(--app-border)}
-.rpanel-file-title{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;font-weight:580;line-height:20px;color:var(--app-ink)}
+.rpanel-file-chrome{flex:none;padding:10px 12px}
+.rpanel-file-title{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;font-weight:580;line-height:21px;color:var(--app-ink)}
 .rpanel-file-title svg{width:14px;height:14px;color:var(--app-muted)}
 .rpanel-file-sub{margin:2px 0 0 22px;font-size:12px;line-height:16px;color:var(--app-muted)}
 .rpanel-file-list{flex:1;min-height:0;overflow-y:auto;padding:8px 6px}
+/* 照 Linger globals.css:5007 .workspace-file-row 基础规则（右栏 room-file-library 用的就是它，
+   只有 .workspace-file-list 里的资料库列表才升到 56px/8px 12px）：
+   grid minmax(0,1fr) auto 28px 28px、gap 8、min-height 52、padding 6px 8px、r8。 */
 .rp-file-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 28px 28px;align-items:center;gap:8px;min-height:52px;padding:6px 8px;border-radius:8px}
 .rp-file-row:hover,.rp-file-row:focus-within{background:hsl(var(--town-accent)/.5)}
-.rp-file-name{position:relative;display:flex;align-items:center;gap:16px;min-width:0;padding:0 0 0 48px;border:0;background:none;text-align:left;font-size:14px;font-weight:470;line-height:18px;letter-spacing:.02em;color:var(--app-ink)}
-.rp-file-name .lib-card-icon{position:absolute;left:-40px;top:50%;transform:translateY(-50%)}
-.rp-file-name .rp-file-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Linger .workspace-file-row：name 链接 gap16（32×32 图标 + 标题/上下文两行），
+   metadata 列 gap12（owner 胶囊 + 时间），行尾两个 28×28 操作钮。 */
+/* Linger globals.css:5089 右栏覆盖：图标绝对定位在 left:8px 垂直居中，
+   文字用 padding-left:48px 保持原位（图标不参与文字流，行高才稳）。 */
+.rp-file-name{display:flex;align-items:center;gap:16px;width:100%;min-width:0;height:auto;padding:0 0 0 48px;border:0;background:none;text-align:left;font-size:14px;font-weight:470;line-height:18px;letter-spacing:.02em;color:var(--app-ink)}
+.rp-file-name .lib-card-icon{position:absolute;top:50%;left:8px;transform:translateY(-50%);width:32px;height:32px;border-radius:6px;flex:none;margin:0}
+.rp-file-name .rp-file-tx{display:flex;flex:1;flex-direction:column;min-width:0;gap:0}
+.rp-file-name .rp-file-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:470;line-height:18px;letter-spacing:.02em}
+.rp-file-name .rp-file-sub2{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:16px;color:var(--app-muted)}
 .rp-file-meta{display:flex;align-items:center;gap:12px;min-width:0}
 .rp-file-owner{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:2px 6px 2px 4px;border-radius:999px;font-size:12px;line-height:18px;color:hsl(var(--town-secondary-foreground));background:hsl(var(--town-muted))}
 .rp-file-owner .avo{font-size:7px}
+/* owner 名过长时（工作区 subject 可能是 web-localworkspacetest）必须截断，
+   否则 auto 列会吃掉 1fr，文件名被挤成 36px。Linger 的胶囊同样 max-width 收口。 */
+.rp-file-owner>span:last-child{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rp-file-time{font-size:12px;line-height:18px;color:hsl(var(--town-muted-foreground));white-space:nowrap}
 .rp-file-action{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex:none;padding:0;border:0;border-radius:6px;background:transparent;color:var(--app-muted)}
 .rp-file-action svg{width:16px;height:16px}
 .rp-file-action:hover{background:hsl(var(--town-accent));color:var(--app-ink)}
 .rpanel-file-empty{display:flex;flex:1;min-height:160px;flex-direction:column;align-items:center;justify-content:center;padding:0 16px;text-align:center}
 .rpanel-file-empty svg{width:20px;height:20px;color:var(--app-muted);opacity:.6}
-.rpanel-file-empty-t{margin:8px 0 0;font-size:14px;font-weight:470;line-height:20px;color:var(--app-ink)}
+.rpanel-file-empty-t{margin:8px 0 0;font-size:14px;font-weight:470;line-height:21px;color:var(--app-ink)}
 .rpanel-file-empty-b{margin:4px 0 0;max-width:208px;font-size:12px;line-height:20px;color:var(--app-muted)}
 /* 成员行 */
 .rp-member{width:22px;height:22px;border-radius:7px;flex:none;display:grid;place-items:center;
@@ -2732,13 +2749,42 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lib-row .lib-card-icon[data-file-kind="archive"]{background:rgb(160 142 0/.15);color:#5f5302}
 .lib-row-title{font-size:14px;font-weight:470;line-height:18px;letter-spacing:.02em}
 .lib-row-date{font-size:12px;color:var(--app-muted);white-space:nowrap}
-.lib-row-metadata{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--app-muted)}
+.lib-row-metadata{display:flex;align-items:center;gap:12px;font-size:12px;line-height:18px;color:var(--app-muted)}
+/* Linger workspace-file-owner（实测 [895,433,66,22]）：胶囊 pad 2px 6px 2px 4px、r999、bg rgb(244,244,240)、gap4 */
+.lib-row-owner{display:inline-flex;align-items:center;gap:4px;padding:2px 6px 2px 4px;border-radius:999px;
+background:rgb(244,244,240);color:var(--app-muted);font-size:12px;line-height:18px;white-space:nowrap}
+.lib-row-owner .avatar,.lib-row-owner>span:first-child{width:16px;height:16px;border-radius:20%;font-size:7px;font-weight:580}
+/* Linger workspace-recent-card：235×139、pad16、r16、1px 边框、白底；hover bg accent/40 */
+.lib-card{display:flex;align-items:flex-start;gap:14px;padding:16px;border:1px solid var(--app-border);
+border-radius:16px;background:var(--app-surface);min-width:0;position:relative}
+.lib-card:hover{background:rgb(244,244,245)}
+.lib-card-link{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1;text-align:left;color:inherit;text-decoration:none}
+.lib-card-icon{width:16px;height:16px;margin-bottom:10px;display:block;color:hsl(262 60% 60%)}
+.lib-card-icon svg{width:16px;height:16px;display:block}
+.lib-card-title{font-size:14px;font-weight:500;line-height:21px;color:var(--app-ink);
+overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-card-meta{font-size:12px;line-height:18px;color:var(--app-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-card-time{margin-top:10px;font-size:12px;line-height:18px;color:var(--app-muted)}
+.lib-card-more{position:absolute;right:16px;top:16px;width:28px;height:28px;border-radius:6px;border:0;
+background:transparent;color:var(--app-muted);display:grid;place-items:center;cursor:pointer;font-family:inherit}
+.lib-card-more:hover{background:var(--app-hover)}
+/* Linger collaboration-panel.tsx 实测：工具行 46 高（pad 14px 16px 0、gap 8）、
+   刷新钮 32×32；空态 pad 48px 24px 居中、24px 图标、h3 14px/470、p 12px/lh20 muted。 */
+.rp-collab-wrap{display:flex;flex-direction:column;height:100%;min-height:0}
+.rp-collab-head{display:flex;align-items:center;gap:8px;padding:14px 16px 0;flex:none}
+.rp-collab-refresh{margin-left:auto;width:32px;height:32px;border-radius:8px;border:1px solid transparent;
+background:transparent;color:var(--app-muted);display:grid;place-items:center;cursor:pointer}
+.rp-collab-refresh:hover{background:var(--app-hover);color:var(--app-ink)}
+.rp-collab-empty{padding:48px 24px;text-align:center;color:var(--app-muted)}
+.rp-collab-empty svg{display:block;margin:0 auto;color:var(--app-muted);opacity:.8}
+.rp-collab-empty h3{margin:16px 0 0;font-size:14px;font-weight:470;line-height:21px;color:var(--app-ink)}
+.rp-collab-empty p{margin:8px 0 0;font-size:12px;line-height:20px;color:var(--app-muted)}
 .lib-row-owner{display:inline-flex;align-items:center;gap:4px;padding:2px 6px 2px 4px;line-height:18px;border-radius:999px;background:var(--app-hover);max-width:180px}
 .lib-row-owner>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lib-row-owner .avo{font-size:7px}
 .lib-row-context{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:400;line-height:16px;color:var(--app-muted)}
 @container(min-width:621px){.lib-row-metadata:has(.lib-row-owner){display:grid;grid-template-columns:180px 96px;justify-items:start}}
-.lib-node-acts{opacity:1;padding:0}
+.lib-node-acts{opacity:1;padding:0;display:flex;align-items:center;gap:2px;flex:none}
 .lib-actions-toggle{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border-radius:6px;font-size:14px;line-height:21px;color:var(--app-muted);background:transparent}
 .lib-actions-toggle:hover{background:hsl(var(--town-accent));color:var(--app-ink)}
 .lib-side-node{display:flex;align-items:center;gap:8px;height:33px;width:100%;padding:0 8px;border-radius:8px;font-size:14px;line-height:18px;text-align:left;color:var(--app-muted);min-width:0}
@@ -2773,8 +2819,13 @@ font-size:14px;line-height:1;color:hsl(var(--town-muted-foreground)/.75)}
 .rpanel-body[data-kind="agentInfo"]{display:flex;flex-direction:column;overflow:hidden;padding:0}
 .rpanel-body[data-kind="agentInfo"] .agent-fixed-head{flex:none}
 .rpanel-body[data-kind="agentInfo"] .agent-pane{flex:1;min-height:0;overflow-y:auto;scrollbar-gutter:stable both-edges;padding:0 0 24px;display:flex;flex-direction:column}
-.alignment-menu{position:fixed;z-index:1000;min-width:148px;padding:4px;border:1px solid var(--app-border);border-radius:10px;background:var(--app-surface);box-shadow:var(--town-shadow-lg)}
+.alignment-menu{position:fixed;z-index:1000;min-width:148px;padding:4px;border:0;border-radius:6px;background:var(--app-surface);box-shadow:rgba(26,25,26,.05) 0 0 0 1px,rgba(0,0,0,.06) 0 2px 8px,rgba(0,0,0,.04) 0 0 2px}
 .alignment-menu button{display:block;width:100%;padding:8px 10px;border-radius:6px;text-align:left;font-size:13px}
+/* Linger「添加面板视图」popover：232 宽、项 33 高、14px/400、14px 图标 */
+.rp-add-menu{width:232px;min-width:232px}
+.rp-add-menu button[role="menuitem"]{display:flex;align-items:center;gap:8px;min-height:33px;padding:6px 8px;border-radius:4px;font-size:14px;font-weight:400;line-height:21px;color:var(--app-ink)}
+.rp-add-menu button[role="menuitem"] .rp-add-ic{display:flex;width:16px;height:16px;flex:none;align-items:center;justify-content:center;color:var(--app-muted)}
+.rp-add-menu button[role="menuitem"] .rp-add-ic svg{width:14px;height:14px}
 .alignment-menu button:hover,.alignment-menu button:focus-visible{background:var(--app-hover)}
 /* Document surface: unified-document-body.tsx:165-204; blocknote.css:85-98. */
 .app[data-libdoc="1"] #knPage{max-width:none;padding:0;width:100%;margin:0}
@@ -6822,9 +6873,16 @@ function rpAddViewClose(){
 function rpAddViewOpen(){
   if($('#rpAddMenu')){rpAddViewClose();return}
   const btn=$('#rpAddView'),m=document.createElement('div');
-  m.id='rpAddMenu';m.className='alignment-menu';m.setAttribute('role','menu');
+  m.id='rpAddMenu';m.className='alignment-menu rp-add-menu';m.setAttribute('role','menu');
+  m.setAttribute('aria-label','添加面板视图');
+  /* Linger panel-create-items.ts：file=File01Icon、agentInfo=RoboticIcon、collaboration=HierarchyIcon，14px */
+  const createIcon={
+    file:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v5h5"/><path d="M15 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/></svg>',
+    agentInfo:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 4h6"/><circle cx="9" cy="13" r="1" fill="currentColor"/><circle cx="15" cy="13" r="1" fill="currentColor"/></svg>',
+    collaboration:'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M5 16v-2a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v2"/></svg>',
+  };
   m.innerHTML=[['file','文档'],['agentInfo','Agent 信息'],['collaboration','协作']].map(([kind,label])=>
-    '<button type="button" role="menuitem" data-rpadd="'+kind+'">'+label+'</button>').join('');
+    '<button type="button" role="menuitem" data-rpadd="'+kind+'"><span class="rp-add-ic">'+(createIcon[kind]||createIcon.file)+'</span>'+label+'</button>').join('');
   document.body.appendChild(m);
   const r=btn.getBoundingClientRect();m.style.left=Math.max(8,r.right-m.offsetWidth)+'px';m.style.top=(r.bottom+4)+'px';
   btn.setAttribute('aria-expanded','true');
@@ -7436,6 +7494,7 @@ document.addEventListener('click',e=>{
   if(t.id==='rpAgentInstrEdit'){rpOpenAgentInstr();return}
   if(t.id==='rpAgentSkillAdd'){openSkillImport();return}
   if(t.id==='rpAgentRoutineNew'){openRoutineDialog();return}
+  if(t.id==='rpCollabRefresh'){rpShow();toast('已刷新协作');return}
   const infoTab=t.closest&&t.closest('[data-rpinfo]');
   if(infoTab){rpInfoView=infoTab.dataset.rpinfo;rpShow();return}
   const infoDoc=t.closest&&t.closest('[data-rpinfodoc]');
@@ -7656,13 +7715,13 @@ async function rpRenderFile(){
     .slice().sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')));
   const chrome='<header class="rpanel-file-chrome">'
     +'<p class="rpanel-file-title">'+ICONS.folder+'<span>文件</span></p>'
-    +'<p class="rpanel-file-sub">'+esc(list.length?list.length+' 个文件':'资料库还没有文件')+'</p>'
+    +'<p class="rpanel-file-sub">'+esc(list.length?list.length+' 个文件':'这个 Room 还没有文档')+'</p>'
     +'</header>';
   if(!list.length){
     return '<div class="rpanel-file-wrap">'+chrome
       +'<div class="rpanel-file-empty">'+ICONS.file
-      +'<p class="rpanel-file-empty-t">还没有文件</p>'
-      +'<p class="rpanel-file-empty-b">在资料库中创建的文件会显示在这里。</p></div></div>';
+      +'<p class="rpanel-file-empty-t">还没有 Room 文档</p>'
+      +'<p class="rpanel-file-empty-b">在这个 Room 中共享的文档会显示在这里。</p></div></div>';
   }
   const rows=list.slice(0,60).map(d=>{
     const id=String(d.doc_id||d.id||'');
@@ -7670,7 +7729,7 @@ async function rpRenderFile(){
     return '<div class="rp-file-row">'
       +'<button class="rp-file-name" type="button" data-rpdoc="'+esc(id)+'"'
       +' title="打开 '+esc(d.title||'未命名')+'">'+libNodeIcon(d,false)
-      +'<span class="rp-file-t">'+esc(d.title||'未命名')+'</span></button>'
+      +'<span class="rp-file-tx"><span class="rp-file-t">'+esc(d.title||'未命名')+'</span></span></button>'
       +'<span class="rp-file-meta">'
       +(d.created_by?'<span class="rp-file-owner" title="'+esc(d.created_by)+'">'
           +avatarHtml(d.created_by,'human',16)+'<span>'+esc(d.created_by)+'</span></span>':'')
@@ -7792,22 +7851,17 @@ function rpRenderRoomInfo(){
    Linger 讲「如何与 Agent 协作」：谁发起、谁批准、Agent 能自己做什么。
    这里照 EvoHarness 真实的权限语义给，不是空话。 */
 function rpRenderCollab(){
-  const mode=state.mode;
-  const rows=[
-    ['plan','只读分析','Agent 只调研与读文件，改动前停下来问你'],
-    ['acceptEdits','自动编辑','文件改动直接应用，执行命令仍需确认'],
-    ['bypassPermissions','完全放行','不再逐条确认，全部直接执行'],
-  ];
-  return '<div class="rp-sec"><h4>当前模式</h4>'
-    +rows.map(([m,label,desc])=>{
-      const on=mode===m;
-      return '<div class="rp-collab'+(on?' on':'')+'">'
-        +'<div class="rp-collab-h"><b>'+label+'</b>'+(on?'<span class="rp-badge run"><i></i>使用中</span>':'')+'</div>'
-        +'<div class="rp-collab-d">'+desc+'</div></div>';
-    }).join('')+'</div>'
-    +'<div class="rp-sec"><h4>边界</h4>'
-    +'<div class="rp-kv"><span>会话串行</span><span>同会话同时只跑一轮</span></div>'
-    +'<div class="rp-kv"><span>可中断</span><span>发送键变停止即可中止</span></div></div>';
+  /* Linger collaboration-panel.tsx：读 Room 的 team.md 渲染协作图。
+     EvoHarness 没有 team.md 概念（Agent 协作走 WorkItem/Run），所以这里如实给空态，
+     不编造团队图；头部保留 Linger 的刷新按钮与 46px 高的工具行。 */
+  return '<div class="rp-collab-wrap">'
+    +'<div class="rp-collab-head"><button class="rp-collab-refresh" type="button" id="rpCollabRefresh" aria-label="刷新协作">'
+    +'<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4h-4"/></svg></button></div>'
+    +'<div class="rp-collab-empty">'
+    +'<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M12 7.5v5M12 12.5 6.5 16M12 12.5 17.5 16"/></svg>'
+    +'<h3>还没有协作计划</h3>'
+    +'<p>当 Agent 为这个 Room 发布 team.md 后，团队和关系会显示在这里。</p>'
+    +'</div></div>';
 }
 
 /* ── 面板 10：链接预览（Linger UrlPreviewPanel）──
@@ -11399,12 +11453,15 @@ function renderKnRecent(tree){
   const docs=flattenTree(tree).slice(0,4);
   rec.innerHTML='<h3 class="kn-recent-title">最近</h3>'
     +(docs.length
-      ? '<div class="lib-recent">'+docs.map(d=>'<button class="lib-card" data-doc-id="'+esc(d.doc_id)+'">'
-          +'<span class="lib-card-link">'
+      ? '<div class="lib-recent">'+docs.map(d=>'<article class="lib-card">'
+          +'<a class="lib-card-link" href="javascript:void(0)" data-doc-id="'+esc(d.doc_id)+'">'
           +'<span class="lib-card-icon">'+ICONS.file+'</span>'
           +'<span class="lib-card-title">'+esc(d.title||'未命名文档')+'</span>'
+          +'<span class="lib-card-meta">'+(d.created_by?esc(d.created_by)+' · ':'')+'可见于 个人 Wiki</span>'
           +'<time class="lib-card-time" datetime="'+esc(String(d.updated_at||''))+'">'
-            +esc(fmtRel(Date.parse(d.updated_at))||'刚刚')+'</time></span></button>').join('')+'</div>'
+            +esc(fmtRel(Date.parse(d.updated_at))||'刚刚')+'</time></a>'
+          +'<button class="lib-card-more" type="button" data-lib-menu="'+esc(d.doc_id)+'" aria-label="'+esc(d.title||'未命名文档')+' 的操作" aria-haspopup="menu" aria-expanded="false">'+ICONS.more+'</button>'
+          +'</article>').join('')+'</div>'
       : '<p class="kn-recent-empty">最近没有更新过的文档</p>');
   bindDocRows(rec);
 }
@@ -11785,6 +11842,7 @@ function libFail(code){
   return map[code]||('操作失败：'+(code||'未知原因'));
 }
 function bindDocRows(box){
+  /* 卡片里的「更多」按钮用 data-lib-menu，走 lib-actions-toggle 的全局委托，不触发 openDoc。 */
   box.querySelectorAll('[data-doc-id]').forEach(b=>b.onclick=()=>openDoc(b.dataset.docId));
 }
 function renderSearchTab(){

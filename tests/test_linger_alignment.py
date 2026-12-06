@@ -146,6 +146,7 @@ CONNECTORS = r'''
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const html=fs.readFileSync(process.argv[1],'utf8');
 const transport=html.slice(html.indexOf('async function loadApps(force){'),html.indexOf('/* 应用管理对话框',html.indexOf('async function loadApps(force){')));
+const logoSource=html.slice(html.indexOf('const APP_LOGO_SLUG={'),html.indexOf('const APP_LOGO={'));
 let scope='org-a',calls=0,skeletons=0,pending=null;
 const category={dataset:{connFilter:'mail'}};
 const box={innerHTML:'',querySelectorAll(selector){return selector==='[data-conn-filter]'?[category]:[]}};
@@ -155,7 +156,7 @@ const ctx={console,window:{},$:sel=>sel==='#appsBody'?box:only,libraryScopeKey:(
  APP_GROUPS:[['mail','Mail'],['other','Other']],APP_SUMMARY:{},APP_LOGO:{},esc:String,openConnManage(){},
  skCards(){skeletons++;return '<skeleton>'},
  async apiFetch(){calls++;if(pending)return pending;return {json:async()=>({ok:true,data})}}};
-vm.createContext(ctx);vm.runInContext("let appsLoaded=false,appsScope='',appsRead=0,appsFilter='all',appsConnectedOnly=false;"+transport,ctx);
+vm.createContext(ctx);vm.runInContext(logoSource,ctx);vm.runInContext("let appsLoaded=false,appsScope='',appsRead=0,appsFilter='all',appsConnectedOnly=false;"+transport,ctx);
 '''
 
 

@@ -43,6 +43,7 @@ def test_connector_details_show_only_verified_states_without_fake_actions():
     script = r"""
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const html=fs.readFileSync(process.argv[1],'utf8');
+const logoSource=html.slice(html.indexOf('const APP_LOGO_SLUG={'),html.indexOf('const APP_LOGO={'));
 const source=html.slice(html.indexOf('function openConnManage('),html.indexOf('/* ── 工作区账号的显示名'));
 const appended=[], listeners=[], els={};
 let currentDialog=null;
@@ -64,7 +65,7 @@ const ctx={window:{__connCatalog:[{id:'feishu',name:'飞书',state:'configured_u
  fetchJson:async()=>({ok:false}),toast(){},loadApps(){},localStore:{getItem(){return null}},
  CONN_EYE:'<svg></svg>',CONN_EYE_OFF:'<svg></svg>',
  setInterval:()=>0,clearInterval:()=>{}};
-vm.createContext(ctx);vm.runInContext(source,ctx);
+vm.createContext(ctx);vm.runInContext(logoSource,ctx);vm.runInContext(source,ctx);
 ctx.openConnManage('feishu');
 const first=appended[0].innerHTML;
 assert.equal(appended[0].className,'conn-dialog-mask');
@@ -104,6 +105,7 @@ def test_feishu_authorize_button_runs_the_real_oauth_flow():
     script = r"""
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const html=fs.readFileSync(process.argv[1],'utf8');
+const logoSource=html.slice(html.indexOf('const APP_LOGO_SLUG={'),html.indexOf('const APP_LOGO={'));
 const source=html.slice(html.indexOf('function openConnManage('),html.indexOf('/* ── 工作区账号的显示名'));
 const appended=[], els={}, calls=[], toasts=[], reloads=[], opened=[];
 let messageListener=null;
@@ -123,7 +125,7 @@ const ctx={window:{__connCatalog:[{id:'feishu',name:'飞书',state:'configured_u
    throw new Error('unexpected '+u)},
  toast(m){toasts.push(m)},loadApps(force){reloads.push(force)},localStore:{getItem(){return null}},
  setInterval:()=>0,clearInterval:()=>{}};
-vm.createContext(ctx);vm.runInContext(source,ctx);
+vm.createContext(ctx);vm.runInContext(logoSource,ctx);vm.runInContext(source,ctx);
 (async()=>{
   ctx.openConnManage('feishu');
   assert(els.connAuthorize,'authorize button element must be resolved');

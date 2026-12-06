@@ -2583,6 +2583,25 @@ async def index():
     return FileResponse(ROOT / "frontend" / "index.html")
 
 
+# 前端静态资源：字体（Geist Variable / Noto Sans SC Variable 的 woff2 分片）
+# 与 css。Linger 把这两套可变字体打包进构建产物（@fontsource-variable/geist、
+# @fontsource-variable/noto-sans-sc），EvoHarness 直接沿用同一批文件，
+# 否则中文会回落到系统字体，与 Linger 的字形和字宽对不上。
+_FRONTEND_ASSETS = ROOT / "frontend" / "assets"
+
+
+@app.get("/assets/{asset_path:path}", include_in_schema=False)
+async def frontend_asset(asset_path: str):
+    target = (_FRONTEND_ASSETS / asset_path).resolve()
+    try:
+        target.relative_to(_FRONTEND_ASSETS.resolve())
+    except ValueError:
+        raise HTTPException(status_code=404, detail="asset_not_found") from None
+    if not target.is_file():
+        raise HTTPException(status_code=404, detail="asset_not_found")
+    return FileResponse(target)
+
+
 WORKSPACE_MANAGED = bool(os.getenv("EVOHARNESS_WORKSPACE_ORIGIN", "").strip())
 if WORKSPACE_MANAGED:
     if PUBLIC_DEMO:

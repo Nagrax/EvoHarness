@@ -570,7 +570,7 @@ function harness(){
     querySelectorAll:()=>[],querySelector:()=>null,focus(){},click(){},removeChild(){}});
   const ctx={};vm.createContext(ctx);
   ctx.window={__connCatalog:[]};
-  ctx.esc=(s)=>String(s);ctx.APP_LOGO={};ctx.toast=()=>{};
+  ctx.esc=(s)=>String(s);ctx.APP_LOGO={};ctx.APP_LOGO_SLUG={};ctx.toast=()=>{};
   ctx.CONN_EYE='<svg></svg>';ctx.CONN_EYE_OFF='<svg></svg>';
   ctx.VOICE_MODES=[['local','本机运行 (推荐)'],['xai','xAI'],['soniox','Soniox']];
   ctx.voiceMode='local';ctx.voiceModeAvailable=()=>true;ctx.localStore={getItem:()=>null,setItem:()=>{}};
@@ -589,6 +589,10 @@ function harness(){
 }
 function closeByEscape(name,args){
   const h=harness();
+  /* openConnManage 现在调用 appLogoHtml（连接器真 logo）；把真实实现一起装进沙箱，
+     不替它写桩，避免测试与产品行为脱节。 */
+  vm.runInContext(fnOf('appLogoUrl'),h.ctx);
+  vm.runInContext(fnOf('appLogoHtml'),h.ctx);
   vm.runInContext(fnOf(name),h.ctx);
   h.ctx[name](...args);
   assert.equal(h.listeners.size,1,name+' must register exactly one keydown listener');

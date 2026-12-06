@@ -26,8 +26,21 @@ API_REF_RE = re.compile(r'["\'`](/api/[A-Za-z0-9/_-]+)')
 FETCH_RE = re.compile(r'(?:apiFetch|fetch)\(\s*[\'"`]([^\'"`?]+)')
 
 
+# 静态资源（字体、图标等 FileResponse）不是 API：它们由 <link>/<img> 加载，
+# 既不该要求前端 fetch 引用，也不该进 API 契约覆盖表。
+STATIC_PREFIXES = ("/assets/",)
+
+
+def _is_static_route(path: str) -> bool:
+    return any(path.startswith(prefix) for prefix in STATIC_PREFIXES)
+
+
 def backend_routes() -> dict[str, str]:
-    routes = {path: method.upper() for method, path in ROUTE_RE.findall(APP.read_text(encoding="utf-8"))}
+    routes = {
+        path: method.upper()
+        for method, path in ROUTE_RE.findall(APP.read_text(encoding="utf-8"))
+        if not _is_static_route(path)
+    }
     routes.update({
         path: method.upper()
         for method, path in ROUTE_RE.findall((WORKSPACE.read_text(encoding="utf-8") + (REPO / "server" / "personal_chat.py").read_text(encoding="utf-8")))

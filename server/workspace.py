@@ -153,7 +153,9 @@ def install(app, get_api, frontend: Path):
     @app.middleware("http")
     async def workspace_boundary(request: Request, call_next):
         path, method = request.url.path, request.method
-        if path not in {"/", "/access", "/api/health"} | PUBLIC_ASSETS | PUBLIC_API | PUBLIC_REDIRECT_API | ACCOUNT_SETTINGS_API | ACCOUNT_API | LIBRARY_API | ATTACHMENT_API and not path.startswith("/api/work/"):
+        if (path not in {"/", "/access", "/api/health"} | PUBLIC_ASSETS | PUBLIC_API | PUBLIC_REDIRECT_API | ACCOUNT_SETTINGS_API | ACCOUNT_API | LIBRARY_API | ATTACHMENT_API
+                and not path.startswith("/api/work/")
+                and not path.startswith("/assets/")):
             return error("workspace_route_not_found", 404)
         if method != "GET" and method != "HEAD" and (
             request.headers.get("origin") != ORIGIN
@@ -162,7 +164,8 @@ def install(app, get_api, frontend: Path):
                 and request.headers.get("content-type", "").split(";", 1)[0] != "application/octet-stream")
         ):
             return error("workspace_same_origin_required", 403)
-        if path not in PUBLIC_API | PUBLIC_ASSETS | PUBLIC_REDIRECT_API and path != "/api/health":
+        if (path not in PUBLIC_API | PUBLIC_ASSETS | PUBLIC_REDIRECT_API and path != "/api/health"
+                and not path.startswith("/assets/")):
             request.state.workspace_principal = await run_in_threadpool(identity, request.cookies.get(access.COOKIE))
             if request.state.workspace_principal is None:
                 if path == "/":
