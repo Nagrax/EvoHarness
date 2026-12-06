@@ -40,10 +40,11 @@ KNOWN_UNWIRED = {
     # EH-11 员工身份投影：后端已实现并有契约断言，但右栏改用它需要界面变化；
     # 用户 2026-12-01 明确答复「先别改这块」，故前端仍不引用。
     "/api/work/identity",
-    # 2026-12-05 技能导入：宿主模式入口 POST /api/skills/import（server/app.py），
-    # 工作区模式前端走 /api/access/skills/import（server/workspace.py 的等价实现）。
-    # 两条路径共用同一套校验与错误码，宿主入口服务于 CLI / 本地单用户，故不算死按钮。
-    "/api/skills/import",
+    # 2026-12-06 评论 resolve：Linger 的评论线程支持「已解决」（
+    # document-comments-panel.tsx 里 !thread.resolved 才渲染回复框），后端已实现
+    # POST /api/docs/comments/resolve 且工作区白名单已放行，但前端评论面板当前只做
+    # 读/增/删，尚未接 resolve 开关——属「后端有、前端未接」，登记在此而不是假装接线。
+    "/api/docs/comments/resolve",
     # EH-12 凭据管理：用户 2026-12-01 批准后前端已接线（openSettings 保存/撤销），
     # 不再属于未接线集合。
 }

@@ -1882,7 +1882,7 @@ transition:background-color .15s,border-color .15s,transform .15s}
 /* 应用管理对话框（Linger 0.2.0 实测：400px、水平垂直居中、背景模糊；头部 = logo + 标题 + ×） */
 .conn-dialog-mask{position:fixed;inset:0;z-index:80;display:grid;place-items:center;
 background:hsl(var(--town-foreground)/.14);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:20px}
-.conn-dialog{width:min(400px,calc(100vw - 40px));max-height:84vh;overflow:auto;border-radius:14px;
+.conn-dialog{width:min(400px,calc(100vw - 40px));max-width:calc(100vw - 48px);max-height:84vh;overflow:auto;border-radius:14px;
 background:var(--app-surface);box-shadow:var(--town-shadow-xl);padding:18px 20px}
 .conn-dialog-head{display:flex;align-items:center;gap:10px;font-size:15px;
 font-weight:500;color:var(--app-ink)}
@@ -9651,7 +9651,7 @@ function openConnManage(appId){
     +'<span class="app-manage-logo">'+logoHtml+'</span>'
     +'<span class="app-manage-title" id="appManageTitle"></span>'
     +'<button class="app-manage-x" type="button" id="connDialogClose" aria-label="关闭">×</button></div>';
-  dialog.innerHTML='<div class="conn-dialog app-manage-dialog" role="dialog" aria-modal="true">'
+  dialog.innerHTML='<div class="conn-dialog app-manage-dialog" role="dialog" aria-modal="true" aria-label="连接 '+esc(app.name)+'">'
     +head+'<div class="app-manage-body" id="appManageBody"></div>'
     +'<div class="app-manage-foot" id="appManageFoot"></div></div>';
   document.body.appendChild(dialog);
@@ -9695,7 +9695,9 @@ function openConnManage(appId){
       title.textContent='连接 '+app.name;
       const note=app.state==='configured_unverified'
         ?'飞书凭据已配置，尚未验证授权。'
-        :'飞书用机器人凭据直接授权，不需要 Composio 密钥。';
+        :(app.state==='connected'
+          ?'飞书已连接，不需要 Composio 密钥。'
+          :'服务端还没配置飞书机器人凭据（FEISHU_APP_ID / FEISHU_APP_SECRET），配上后刷新即可。');
       body.innerHTML='<p class="conn-dialog-note">'+esc(note)+'</p>';
       foot.innerHTML=(app.state!=='connected'?'<button class="btn btn-pri btn-sm" id="connAuthorize" type="button">去飞书授权</button>':'')
         +'<button class="btn btn-sm" id="connDialogCancel">取消</button>';
@@ -9786,7 +9788,7 @@ function openConnManage(appId){
     const noteEl=$('#appManageBody .conn-dialog-note');
     const say=msg=>{if(noteEl)noteEl.textContent=msg};
     auth.disabled=true;
-    (async()=>{
+    return (async()=>{
       try{
         const st=await fetchJson('/api/auth/feishu/status');
         const sd=(st&&st.ok&&st.data)||{};
@@ -9907,7 +9909,7 @@ function setPageHead(title,desc){
 function setDialog(html,width){
   const mask=document.createElement('div');
   mask.className='conn-dialog-mask';
-  mask.innerHTML='<div class="conn-dialog" role="dialog" aria-modal="true" style="width:min('+(width||460)+'px,calc(100vw - 48px))">'+html+'</div>';
+  mask.innerHTML='<div class="conn-dialog" role="dialog" aria-modal="true" style="width:'+(width||460)+'px">'+html+'</div>';
   document.body.appendChild(mask);
   const opener=document.activeElement;
   const close=()=>{mask.remove();document.removeEventListener('keydown',onKey,true);try{opener&&opener.focus()}catch{}};

@@ -45,16 +45,24 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const html=fs.readFileSync(process.argv[1],'utf8');
 const source=html.slice(html.indexOf('function openConnManage('),html.indexOf('/* ── 工作区账号的显示名'));
 const appended=[], listeners=[], els={};
-function el(id){return {id:id,className:'',innerHTML:'',disabled:false,textContent:'',onclick:null,
- addEventListener(){},remove(){this.removed=true},setAttribute(){},focus(){this.focused=true},querySelector(){return null}}}
-function $(sel){if(!sel||sel[0]!=='#')return null;const id=sel.slice(1);if(!els[id])els[id]=el(id);return els[id]}
-const document={createElement:()=>el('dialog'),body:{appendChild(x){appended.push(x)}},
+let currentDialog=null;
+function el(id){const o={id:id,className:'',_html:'',disabled:false,textContent:'',onclick:null,
+ addEventListener(){},remove(){this.removed=true},setAttribute(){},focus(){this.focused=true},querySelector(){return null}};
+ Object.defineProperty(o,'innerHTML',{get(){return o._html+(o.parts?o.parts.map(p=>p._html).join(''):'')},set(v){o._html=v}});
+ return o}
+function $(sel){if(!sel||sel[0]!=='#')return null;const id=sel.slice(1);if(!els[id]){
+  els[id]=el(id);
+  if(currentDialog&&(id==='appManageBody'||id==='appManageFoot'||id==='appManageTitle'))currentDialog.parts.push(els[id]);
+ }return els[id]}
+const document={createElement:()=>{const d=el('dialog');d.parts=[];
+ currentDialog=d;for(const k in els)delete els[k];return d},body:{appendChild(x){appended.push(x)}},
  addEventListener(t,f){listeners.push(f)},
  removeEventListener(t,f){const i=listeners.indexOf(f);if(i>=0)listeners.splice(i,1)},
  activeElement:{focus(){this.focused=true}}};
 const ctx={window:{__connCatalog:[{id:'feishu',name:'飞书',state:'configured_unverified',connected:false}]},
  document,APP_LOGO:{},APP_SUMMARY:{feishu:'群消息与会议'},esc:String,$:$,
  fetchJson:async()=>({ok:false}),toast(){},loadApps(){},localStore:{getItem(){return null}},
+ CONN_EYE:'<svg></svg>',CONN_EYE_OFF:'<svg></svg>',
  setInterval:()=>0,clearInterval:()=>{}};
 vm.createContext(ctx);vm.runInContext(source,ctx);
 ctx.openConnManage('feishu');
@@ -70,14 +78,16 @@ assert.equal(listeners.length,0,'Escape must remove the listener');
 assert(document.activeElement.focused,'focus must return to the opener');
 assert(appended[0].removed,'Escape must close the dialog');
 ctx.window.__connCatalog[0].state='not_configured';ctx.openConnManage('feishu');
-assert.match(appended[1].innerHTML,/飞书 还没有接入这台服务器，接入后可以在这里连接账号。/);
+assert.match(appended[1].innerHTML,/FEISHU_APP_ID/,'missing credentials must be named truthfully');
 assert.match(appended[1].innerHTML,/id="connAuthorize"/);
 ctx.window.__connCatalog[0].state='connected';ctx.window.__connCatalog[0].connected=true;ctx.openConnManage('feishu');
 assert.doesNotMatch(appended[2].innerHTML,/connAuthorize/,'connected feishu has nothing left to authorize');
 ctx.window.__connCatalog.push({id:'gmail',name:'Gmail',state:'not_configured',connected:false});
 ctx.openConnManage('gmail');
-assert.doesNotMatch(appended[3].innerHTML,/connAuthorize/,'apps without OAuth must not show an authorize entry');
-assert.match(appended[3].innerHTML,/Gmail 还没有接入这台服务器/);
+assert.doesNotMatch(appended[3].innerHTML,/connAuthorize/,'only feishu has a non-Composio authorize entry');
+assert.match(appended[3].innerHTML,/Composio API 密钥/,'non-feishu apps must offer the Composio key form');
+assert.match(appended[3].innerHTML,/id="connKeyInput"/);
+assert.doesNotMatch(appended[3].innerHTML,/还没有接入这台服务器/,'Composio apps are connectable, so that copy is a lie');
 """
     result = subprocess.run(['node', '-e', script, str(frontend)], capture_output=True,
                             encoding='utf-8', timeout=30)

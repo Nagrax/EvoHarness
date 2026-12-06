@@ -579,6 +579,291 @@ def main() -> int:
             record("credentials_save_returns_reference_only", "POST /api/credentials",
                    "security", False, {}, str(error))
 
+        # ── ⑤d2 Agent 指令 / Runtime 偏好 / 文档活动 / 账号 / Composio 契约 ──
+        # 2026-12-06 补齐：这些端点此前没有任何契约用例（tests/test_api_coverage.py
+        # 会点名），逐条断言真实功能而不是只看 200。
+        try:
+            r = client.get("/api/agent/instructions")
+            body = r.json() if r.status_code == 200 else {}
+            data = body.get("data") or {}
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and isinstance(data.get("text"), str)
+                  and isinstance(data.get("max_length"), int))
+            record("agent_instructions_get_contract", "GET /api/agent/instructions",
+                   "happy", ok, {"status": r.status_code})
+        except Exception as error:  # noqa: BLE001
+            record("agent_instructions_get_contract", "GET /api/agent/instructions",
+                   "happy", False, {}, str(error))
+        try:
+            r = client.post("/api/agent/instructions", json={"text": "契约用例指令"})
+            body = r.json() if r.status_code == 200 else {}
+            data = body.get("data") or {}
+            reread = client.get("/api/agent/instructions").json()
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and data.get("text") == "契约用例指令"
+                  and (reread.get("data") or {}).get("text") == "契约用例指令")
+            record("agent_instructions_save_contract", "POST /api/agent/instructions",
+                   "happy", ok, {"status": r.status_code})
+        except Exception as error:  # noqa: BLE001
+            record("agent_instructions_save_contract", "POST /api/agent/instructions",
+                   "happy", False, {}, str(error))
+        try:
+            # 超长指令必须被拒（不静默截断，也不 5xx）
+            r = client.post("/api/agent/instructions", json={"text": "x" * 20001})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "instructions_too_long")
+            record("agent_instructions_too_long_rejected", "POST /api/agent/instructions",
+                   "negative", ok,
+                   {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("agent_instructions_too_long_rejected", "POST /api/agent/instructions",
+                   "negative", False, {}, str(error))
+        try:
+            r = client.get("/api/agent/runtime")
+            body = r.json() if r.status_code == 200 else {}
+            data = body.get("data") or {}
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and isinstance(data.get("model"), str) and bool(data.get("model"))
+                  and isinstance(data.get("efforts"), list) and data["efforts"])
+            record("agent_runtime_get_contract", "GET /api/agent/runtime",
+                   "happy", ok, {"status": r.status_code, "model": data.get("model", "")})
+        except Exception as error:  # noqa: BLE001
+            record("agent_runtime_get_contract", "GET /api/agent/runtime",
+                   "happy", False, {}, str(error))
+        try:
+            r = client.post("/api/agent/runtime", json={"model": "aggregate/auto", "effort": "high"})
+            body = r.json() if r.status_code == 200 else {}
+            data = body.get("data") or {}
+            reread = (client.get("/api/agent/runtime").json().get("data") or {})
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and data.get("model") == "aggregate/auto" and data.get("effort") == "high"
+                  and reread.get("model") == "aggregate/auto"
+                  and (reread.get("overridden") or {}).get("model") is True)
+            record("agent_runtime_save_contract", "POST /api/agent/runtime",
+                   "happy", ok, {"status": r.status_code, "model": data.get("model", "")})
+        except Exception as error:  # noqa: BLE001
+            record("agent_runtime_save_contract", "POST /api/agent/runtime",
+                   "happy", False, {}, str(error))
+        try:
+            # 超长模型名必须被拒，不能写进偏好表
+            r = client.post("/api/agent/runtime", json={"model": "m" * 121, "effort": ""})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "runtime_model_too_long")
+            record("agent_runtime_model_too_long_rejected", "POST /api/agent/runtime",
+                   "negative", ok,
+                   {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("agent_runtime_model_too_long_rejected", "POST /api/agent/runtime",
+                   "negative", False, {}, str(error))
+        try:
+            # 网关不可达时必须如实报 model_catalog_unavailable，不得 5xx
+            original_base, original_cache = appmod.API_BASE, appmod._model_catalog_cache
+            appmod.API_BASE = "http://127.0.0.1:9/v1"
+            appmod._model_catalog_cache = {"at": 0.0, "data": None}
+            try:
+                r = client.get("/api/agent/runtime/models")
+            finally:
+                appmod.API_BASE = original_base
+                appmod._model_catalog_cache = original_cache
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "model_catalog_unavailable")
+            record("agent_runtime_models_unavailable_envelope",
+                   "GET /api/agent/runtime/models", "negative", ok,
+                   {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("agent_runtime_models_unavailable_envelope",
+                   "GET /api/agent/runtime/models", "negative", False, {}, str(error))
+        # 文档活动（导入 / 评论 / 版本）要一篇「此刻仍存在」的文档：
+        # docs_save_contract 建的那篇已被 docs_delete_contract 删掉，这里另建一篇。
+        activity_doc_id = ""
+        try:
+            r = client.post("/api/docs", json={
+                "title": "活动契约文档", "content": "# 标题\n正文", "org_id": "org-demo",
+                "space_id": "contract", "actor": "contract-test",
+            })
+            body = r.json() if r.status_code == 200 else {}
+            activity_doc_id = str((body.get("data") or {}).get("doc_id") or "")
+            record("docs_activity_fixture_created", "POST /api/docs", "happy",
+                   r.status_code == 200 and body.get("ok") is True and bool(activity_doc_id),
+                   {"status": r.status_code})
+        except Exception as error:  # noqa: BLE001
+            record("docs_activity_fixture_created", "POST /api/docs", "happy", False, {}, str(error))
+        try:
+            payload_text = "# 导入的标题\n\n正文段落".encode("utf-8")
+            import base64 as _b64
+            r = client.post("/api/docs/import", json={
+                "name": "contract-import.md", "content_base64": _b64.b64encode(payload_text).decode("ascii"),
+                "org_id": "org-demo", "space_id": "contract",
+            })
+            body = r.json() if r.status_code == 200 else {}
+            data = body.get("data") or {}
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and bool(data.get("doc_id")) and data.get("source_kind") == "text")
+            record("docs_import_contract", "POST /api/docs/import", "happy", ok,
+                   {"status": r.status_code, "kind": data.get("source_kind", "")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_import_contract", "POST /api/docs/import", "happy", False, {}, str(error))
+        try:
+            r = client.post("/api/docs/import", json={
+                "name": "broken.exe", "content_base64": "not-base64!!", "org_id": "org-demo",
+            })
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "import_base64_invalid")
+            record("docs_import_bad_base64_rejected", "POST /api/docs/import",
+                   "negative", ok,
+                   {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_import_bad_base64_rejected", "POST /api/docs/import",
+                   "negative", False, {}, str(error))
+        try:
+            r = client.get("/api/docs/comments", params={"doc_id": activity_doc_id or "no-such-doc"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = r.status_code == 200 and isinstance(body.get("ok"), bool)
+            record("docs_comments_list_contract", "GET /api/docs/comments", "happy", ok,
+                   {"status": r.status_code})
+        except Exception as error:  # noqa: BLE001
+            record("docs_comments_list_contract", "GET /api/docs/comments", "happy", False, {}, str(error))
+        comment_id = ""
+        try:
+            r = client.post("/api/docs/comments", json={
+                "doc_id": activity_doc_id or "no-such-doc", "body": "契约用例评论"})
+            body = r.json() if r.status_code == 200 else {}
+            data = body.get("data") or {}
+            comment_id = str(data.get("comment_id") or "")
+            ok = (r.status_code == 200 and body.get("ok") is True and bool(comment_id)
+                  and data.get("body") == "契约用例评论")
+            record("docs_comments_add_contract", "POST /api/docs/comments", "happy", ok,
+                   {"status": r.status_code, "comment_id": comment_id})
+        except Exception as error:  # noqa: BLE001
+            record("docs_comments_add_contract", "POST /api/docs/comments", "happy", False, {}, str(error))
+        try:
+            r = client.post("/api/docs/comments", json={
+                "doc_id": activity_doc_id or "no-such-doc", "body": "   "})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "comment_body_required")
+            record("docs_comments_empty_body_rejected", "POST /api/docs/comments",
+                   "negative", ok,
+                   {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_comments_empty_body_rejected", "POST /api/docs/comments",
+                   "negative", False, {}, str(error))
+        try:
+            r = client.post("/api/docs/comments/resolve", json={
+                "doc_id": activity_doc_id or "no-such-doc",
+                "comment_id": comment_id or "cmt_missing", "resolved": True})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and isinstance(body.get("ok"), bool)
+                  and (body.get("ok") is True or body.get("reason_code") == "comment_not_found"))
+            record("docs_comments_resolve_contract", "POST /api/docs/comments/resolve",
+                   "happy", ok, {"status": r.status_code, "ok": body.get("ok")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_comments_resolve_contract", "POST /api/docs/comments/resolve",
+                   "happy", False, {}, str(error))
+        try:
+            r = client.post("/api/docs/comments/resolve",
+                            json={"doc_id": activity_doc_id or "no-such-doc", "comment_id": ""})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "comment_ref_required")
+            record("docs_comments_resolve_requires_ref", "POST /api/docs/comments/resolve",
+                   "negative", ok,
+                   {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_comments_resolve_requires_ref", "POST /api/docs/comments/resolve",
+                   "negative", False, {}, str(error))
+        try:
+            r = client.post("/api/docs/comments/delete", json={
+                "doc_id": activity_doc_id or "no-such-doc",
+                "comment_id": comment_id or "cmt_missing"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and isinstance(body.get("ok"), bool)
+                  and (body.get("ok") is True or body.get("reason_code") == "comment_not_found"))
+            record("docs_comments_delete_contract", "POST /api/docs/comments/delete",
+                   "happy", ok, {"status": r.status_code, "ok": body.get("ok")})
+        except Exception as error:  # noqa: BLE001
+            record("docs_comments_delete_contract", "POST /api/docs/comments/delete",
+                   "happy", False, {}, str(error))
+        try:
+            r = client.get("/api/docs/revisions", params={"doc_id": activity_doc_id or "no-such-doc"})
+            body = r.json() if r.status_code == 200 else {}
+            data = body.get("data") or {}
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and isinstance(data.get("items"), list))
+            record("docs_revisions_list_contract", "GET /api/docs/revisions", "happy", ok,
+                   {"status": r.status_code,
+                    "count": len(data.get("items") or [])})
+        except Exception as error:  # noqa: BLE001
+            record("docs_revisions_list_contract", "GET /api/docs/revisions", "happy", False, {}, str(error))
+        try:
+            # 空用户名由 Pydantic 的 min_length=1 直接拒绝（422），不会进业务层。
+            r = client.post("/api/account/rename", json={"old": "nobody", "new": ""})
+            ok = r.status_code == 422
+            record("account_rename_requires_name", "POST /api/account/rename",
+                   "negative", ok, {"status": r.status_code})
+        except Exception as error:  # noqa: BLE001
+            record("account_rename_requires_name", "POST /api/account/rename",
+                   "negative", False, {}, str(error))
+        try:
+            r = client.post("/api/account/rename", json={"old": "nobody", "new": "newname"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and (body.get("data") or {}).get("name") == "newname")
+            record("account_rename_contract", "POST /api/account/rename", "happy", ok,
+                   {"status": r.status_code, "renamed": (body.get("data") or {}).get("renamed")})
+        except Exception as error:  # noqa: BLE001
+            record("account_rename_contract", "POST /api/account/rename", "happy", False, {}, str(error))
+        try:
+            r = client.post("/api/account/password", json={"name": "nobody", "current": "x", "next": "123"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "password_too_short")
+            record("account_password_min_length", "POST /api/account/password",
+                   "negative", ok,
+                   {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("account_password_min_length", "POST /api/account/password",
+                   "negative", False, {}, str(error))
+        try:
+            r = client.post("/api/account/password", json={
+                "name": "nobody", "current": "x", "next": "longenough1"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "account_not_found")
+            record("account_password_unknown_account", "POST /api/account/password",
+                   "negative", ok,
+                   {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("account_password_unknown_account", "POST /api/account/password",
+                   "negative", False, {}, str(error))
+        try:
+            r = client.post("/api/connectors/composio/key", json={"api_key": "short"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "composio_key_too_short")
+            record("composio_key_too_short_rejected", "POST /api/connectors/composio/key",
+                   "negative", ok,
+                   {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("composio_key_too_short_rejected", "POST /api/connectors/composio/key",
+                   "negative", False, {}, str(error))
+        try:
+            # 没保存过密钥时，连接必须明确报 composio_key_missing，不能 5xx
+            r = client.post("/api/connectors/composio/connect", json={"app_id": "gmail"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "composio_key_missing")
+            record("composio_connect_requires_key", "POST /api/connectors/composio/connect",
+                   "negative", ok,
+                   {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("composio_connect_requires_key", "POST /api/connectors/composio/connect",
+                   "negative", False, {}, str(error))
+
         # ── ⑤e /api/skills/search* 搜索命名空间契约 ──────────
         try:
             r = client.get("/api/skills/search")

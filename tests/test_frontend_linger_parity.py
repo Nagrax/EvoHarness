@@ -177,7 +177,10 @@ def test_connector_cards_open_a_centered_dialog_and_empty_groups_are_not_shown()
     assert "box.querySelectorAll('[data-conn-connect]').forEach(b=>b.onclick=e=>{\n    e.stopPropagation();\n    openConnManage(b.dataset.connConnect);\n  });" in t
     dialog = _block(t, "function openConnManage(appId){", "function orgDisplayName(")
     assert "dialog.className='conn-dialog-mask';" in dialog
-    assert '<div class="conn-dialog app-manage-dialog" role="dialog" aria-modal="true">' in dialog
+    # 2026-12-06：对话框补上可访问名（Linger app-manage-dialog 的标题就是「连接 {app}」），
+    # 原来只有 role/aria-modal，读屏念不出是哪个应用。
+    assert ('<div class="conn-dialog app-manage-dialog" role="dialog" aria-modal="true" '
+            'aria-label="连接 \'+esc(app.name)+\'">') in dialog
     assert 'id="connDialogClose" aria-label="关闭"' in dialog and 'id="connDialogCancel">取消' in dialog
     assert "尚未验证授权" in dialog
     # Linger connect-app-flow.tsx：没配 Composio 密钥时弹的就是「Composio API 密钥」表单，

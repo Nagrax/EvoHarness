@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import gc
+import hashlib
 import json
 import os
 import subprocess
@@ -616,6 +617,10 @@ class _CacheAgent:
         self.confirm_fn = None
         self._plan_approval_fn = None
 
+    def abort(self) -> None:
+        """凭据切换时 _get_agent 会先中止旧会话（server/app.py 的缓存失效路径）。"""
+        self.aborted = True
+
     def set_confirm_fn(self, fn) -> None:
         self.confirm_fn = fn
 
@@ -625,7 +630,9 @@ class _CacheAgent:
 
 # 指纹用产品自己的函数构造（W07 起 key 用完整 SHA-256，不再允许手写旧格式）：
 # 测试关注的是"同指纹命中缓存 + 档位重绑"，指纹格式本身由 test_web_lifecycle 固定。
-_SAME_FP = app_module._config_fingerprint("https://api.example.com/v1", "k", "m1")
+# 2026-12-06：指纹多了「Agent 指令摘要」一维（改指令要重建 Agent），空指令即空串摘要。
+_SAME_FP = app_module._config_fingerprint("https://api.example.com/v1", "k", "m1") + (
+    hashlib.sha256(b"").hexdigest(),)
 
 
 def test_get_agent_cache_hit_reapplies_downgrade_and_confirm_off(monkeypatch):
