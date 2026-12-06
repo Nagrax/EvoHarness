@@ -306,6 +306,7 @@ class Agent:
                  max_turns: int | None=None,
                  confirm_fn:Callable[[str], Awaitable[bool]] | None=None,
                  custom_system_prompt: str | None=None,
+                 append_system_prompt: str | None=None,
                  custom_tools: list[ToolDef] | None=None,
                  is_sub_agent: bool=False,
                  loop_stages: bool=False,
@@ -410,7 +411,12 @@ class Agent:
         self._stage_artifact_paths: list[dict[str, str]] = []
 
         #构建系统提示词
-        self._base_system_prompt = custom_system_prompt or build_system_prompt()
+        self._custom_system_prompt = custom_system_prompt
+        # 用户写的 Agent 指令（Linger Agent Instructions）：追加在基础提示词之后，
+        # 不替换基础提示词——工具协议/权限规则都在基础提示词里。
+        self._append_system_prompt = append_system_prompt or ""
+        self._base_system_prompt = self._compose_system_prompt(
+            custom_system_prompt or build_system_prompt())
 
         if self.permission_mode == "plan":
             self._plan_file_path = self._generate_plan_file_path()
@@ -771,10 +777,25 @@ class Agent:
             "- If you folded very recently and the next step is clear, prefer continuing rather than folding again.\n"
         )
 
+    def _compose_system_prompt(self, base: str) -> str:
+        """基础提示词 + 用户写的 Agent 指令（Linger Agent Instructions 语义）。"""
+        text = (getattr(self, "_append_system_prompt", "") or "").strip()
+        if not text:
+            return base
+        return (
+            base
+            + "\n\n# Agent instructions\n"
+            + "The operator wrote the following instructions for how you should work "
+            + "in this workspace. Follow them when they do not conflict with the tool "
+            + "protocol or safety rules above.\n\n"
+            + text
+            + "\n"
+        )
+
     def _refresh_runtime_system_prompt(self) -> None:
         if self._custom_system_prompt is not None:
             return
-        self._base_system_prompt = build_system_prompt()
+        self._base_system_prompt = self._compose_system_prompt(build_system_prompt())
         if self.permission_mode == "plan":
             self._system_prompt = self._base_system_prompt + self._build_plan_mode_prompt()
         else:

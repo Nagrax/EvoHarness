@@ -12,12 +12,37 @@ const state=html.slice(html.indexOf('let docEditing=null;'),html.indexOf('let kn
 const editor=html.slice(html.indexOf('function docDraftKey('),html.indexOf('async function newDoc('));
 let scope='org-a',calls=[],responses=[],renderCount=0;
 const nodes={};
-const $=key=>nodes[key]||={value:'',textContent:'',style:{},dataset:{},scrollHeight:420,readOnly:false,disabled:false,hidden:false,
- setAttribute(){},remove(){},focus(){},scrollIntoView(){}};
+/* 弹出菜单的查询必须返回 null（否则真实代码以为菜单已存在而直接关闭）。 */
+const NO_AUTO=new Set(['#docModeMenu','#docActionMenu','#libActionMenu']);
+const $=key=>NO_AUTO.has(key)?(nodes[key]||null):(nodes[key]||={value:'',textContent:'',style:{},dataset:{},scrollHeight:420,readOnly:false,disabled:false,hidden:false,
+ attrs:{},setAttribute(k,v){this.attrs[k]=String(v)},getAttribute(k){return this.attrs[k]??null},
+ remove(){},focus(){},scrollIntoView(){},getBoundingClientRect(){return{left:0,top:0,right:0,bottom:0,width:0,height:0}}});
 const ctx={console,setTimeout,clearTimeout,Blob,URL,addEventListener(){},
- document:{addEventListener(){},querySelector(){return null}},$,libraryScopeKey:()=>scope,
+ document:{addEventListener(){},querySelector(){return null},
+   /* 下拉菜单是动态 createElement 出来的：桩要能捕获最后一次建出来的菜单节点，
+      供测试点里面的 menuitem。 */
+   createElement(tag){const el={tagName:tag,style:{},dataset:{},children:[],_items:[],
+     setAttribute(k,v){el[k]=v},getAttribute(k){return el[k]??null},remove(){},
+     appendChild(c){el.children.push(c);return c},
+     /* innerHTML 由真实代码写入菜单项：解析出 data-doc-mode / data-doc-act 节点，
+        这样 querySelectorAll 交给真实代码绑 onclick 时能拿到可点的桩节点。 */
+     set innerHTML(html){el._items=[];
+       for(const re of [/data-doc-mode="([a-z]+)"/g,/data-doc-act="([a-z]+)"/g]){
+         let m2;while((m2=re.exec(html)))el._items.push({dataset:{docMode:m2[1],docAct:m2[1]},remove(){}})}},
+     get innerHTML(){return ''},
+     querySelector(sel){const m3=sel.match(/\[data-doc-mode="([a-z]+)"\]/);
+       return m3?el._items.find(x=>x.dataset.docMode===m3[1])||null:null},
+     querySelectorAll(sel){
+       if(sel==='[data-doc-mode]')return el._items.filter(x=>x.dataset.docMode);
+       if(sel==='[data-doc-act]')return el._items.filter(x=>x.dataset.docAct);
+       return []}};
+     ctx.document.lastMenu=el;return el},
+   body:{appendChild(){}}},$ ,libraryScopeKey:()=>scope,
  orgId:()=>scope,workIdentity:()=>({owner:'alice'}),esc:s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),
  confirm:()=>true,setLibraryDocMode(){},async renderLibrary(){renderCount++},loadDocsTree:async()=>({items:[]}),
+ /* docEditor 的协作者头像（Linger unified-document-header presence）走 avatarHtml；
+    这是 vm 桩缺全局，不是断言问题：按生产签名补一个最小实现。 */
+ avatarHtml:(name,kind,size)=>'<span class="avo" data-avo="'+String(name||'')+'">'+(String(name||'').slice(0,1))+'</span>',
  async apiFetch(url,options){const payload=JSON.parse(options.body);calls.push({url,payload});
    const response=responses.shift()||{ok:true,data:{...payload,doc_id:payload.doc_id||'new-id',revision:(payload.expected_revision||0)+1}};
    return {json:async()=>response};
@@ -101,8 +126,18 @@ assert.equal(calls.length,1);assert.equal(calls[0].payload.org_id,'org-a');asser
 def test_document_metadata_is_truthful_and_read_mode_retains_content():
     run_node(r'''
 const markup=begin();assert(markup.includes('<h1 class="lib-doc-title">'));assert(markup.includes('real-author'));
-await $('#docMode').onclick();assert.equal($('#docBody').readOnly,true);assert.equal($('#docTitle').readOnly,true);
-await $('#docMode').onclick();assert.equal($('#docBody').readOnly,false);assert.equal($('#docBody').value,'Body');
+/* Linger room-document-actions.tsx：编辑/阅读是 ActionMenu 的两项，不是单按钮循环。
+   所以点 #docMode 先开菜单，再点「阅读」/「编辑」项。 */
+await $('#docMode').onclick();
+assert.equal($('#docMode').getAttribute('aria-expanded'),'true');
+const menu=ctx.document.lastMenu;assert(menu,'docMode must open a menu');
+await menu.querySelector('[data-doc-mode="read"]').onclick();
+assert.equal($('#docBody').readOnly,true);assert.equal($('#docTitle').readOnly,true);
+assert.equal($('#docModeLabel').textContent,'阅读模式');
+await $('#docMode').onclick();
+await ctx.document.lastMenu.querySelector('[data-doc-mode="edit"]').onclick();
+assert.equal($('#docBody').readOnly,false);assert.equal($('#docBody').value,'Body');
+assert.equal($('#docModeLabel').textContent,'编辑模式');
 ctx.docEditorDetach();const unknown=begin({doc_id:'a',title:'T',content:'B',revision:1});assert(!unknown.includes('作者：'));
 ''')
 

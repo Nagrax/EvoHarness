@@ -700,9 +700,13 @@ async def _shared_runtime_gate(request: Request, call_next):
         path == prefix or path.startswith(prefix + "/")
         for prefix in ("/api/skills", "/api/eval", "/api/daily", "/api/attachments", "/api/voice"))
     if shared and request.method != "OPTIONS":
-        denied = _require_hosted_admin(request)
-        if denied:
-            return JSONResponse(status_code=_admin_denial_status(denied), content=denied)
+        # 工作区账号走 cookie 身份而不是 Bearer：它已在边界被鉴权过，且下面这些
+        # 端点在 workspace 下都按 subject 隔离（凭据、连接器、附件、语音），
+        # 不需要再借管理 token。
+        if getattr(getattr(request, "state", None), "workspace_principal", None) is None:
+            denied = _require_hosted_admin(request)
+            if denied:
+                return JSONResponse(status_code=_admin_denial_status(denied), content=denied)
     return await call_next(request)
 
 
@@ -829,6 +833,21 @@ def _web_sdk_client(base: str | None, key: str | None, name: str,
             f"budget_gateway_unavailable:{type(error).__name__}:{error}") from None
 
 
+def _agent_instructions_subject(principal) -> str:
+    return str((principal or {}).get("subject") or "").strip() or "local-owner"
+
+
+def read_agent_instructions(principal) -> str:
+    """读这个主体的 Agent 指令；读不到（库未配置等）按空处理，不打断聊天。"""
+    from evoharness.work.agent_instructions import read_instructions
+
+    try:
+        with _docs_session() as session:
+            return read_instructions(session, subject=_agent_instructions_subject(principal))
+    except Exception:  # noqa: BLE001 — 指令是增强项，读失败不能让聊天 500
+        return ""
+
+
 def _get_agent(session_id: str, permission_mode: str, api_base: str | None = None,
                api_key: str | None = None, model: str | None = None,
                auto_confirm_enabled: bool | None = None,
@@ -845,8 +864,11 @@ def _get_agent(session_id: str, permission_mode: str, api_base: str | None = Non
             api_base, api_key, model, secret_ref=secret_ref, principal=principal)
     # 请求期按真实绑定地址修正后的自动批准开关（None → 用全局 AUTO_CONFIRM）
     allow_confirm = AUTO_CONFIRM if auto_confirm_enabled is None else auto_confirm_enabled
+    # Agent 指令（Linger Agent Instructions）：进指纹，改了指令下一次请求就重建 Agent
+    instructions = read_agent_instructions(principal)
     # 配置指纹：用户换 key/模型后，同会话的旧 Agent 不复用（上下文属于旧配置）
-    fingerprint = _config_fingerprint(base, key, name)
+    fingerprint = _config_fingerprint(base, key, name) + (
+        hashlib.sha256(instructions.encode("utf-8")).hexdigest(),)
     existing = AGENTS.get(session_id)
     if existing is not None and getattr(existing, "_web_config", None) == fingerprint:
         # 命中缓存也重绑：键不含 mode/auto_confirm，不重绑会把旧档位泄漏给本请求。
@@ -872,6 +894,7 @@ def _get_agent(session_id: str, permission_mode: str, api_base: str | None = Non
         anthropic_base_url=base if not use_openai else None,
         api_key=key,
         sdk_client=_web_sdk_client(base, key, name, use_openai),
+        append_system_prompt=instructions,
     )
     # Web 会话 id 对齐落盘文件名，重启后可从 ~/.evoharness/sessions/<id>.json 恢复
     agent.session_id = session_id
@@ -2895,6 +2918,52 @@ async def docs_tree_action(request: Request, payload: DocTreeAction):
     return {"ok": True, "data": data}
 
 
+class AgentInstructionsWrite(BaseModel):
+    text: str = ""
+
+
+def _instructions_unset_placeholder() -> str:
+    """没有指令时与 Linger 一致的占位（agent-instruction-text.ts instructionsUnset）。"""
+    return "还没有设置指令。第一次对话后会自动写入。"
+
+
+@app.get("/api/agent/instructions")
+async def agent_instructions_get(request: Request):
+    """读这个主体的 Agent 指令（对应 Linger Agent 详情页的「指令」）。"""
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    from evoharness.work.agent_instructions import read_instructions
+
+    subject = _agent_instructions_subject(principal)
+    try:
+        with _docs_session() as session:
+            text = read_instructions(session, subject=subject)
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    return {"ok": True, "data": {"text": text, "placeholder": _instructions_unset_placeholder(),
+                                 "max_length": 20000}}
+
+
+@app.post("/api/agent/instructions")
+async def agent_instructions_save(request: Request, payload: AgentInstructionsWrite):
+    """写 Agent 指令：下一轮对话起生效（Agent 配置指纹含指令散列）。"""
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    from evoharness.work.agent_instructions import InstructionsError, write_instructions
+
+    subject = _agent_instructions_subject(principal)
+    try:
+        with _docs_session() as session:
+            text = write_instructions(session, subject=subject, text=payload.text)
+    except InstructionsError as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    return {"ok": True, "data": {"text": text}}
+
+
 class DocWrite(BaseModel):
     doc_id: str = ""
     title: str = ""
@@ -2910,14 +2979,27 @@ async def docs_save(request: Request, payload: DocWrite):
     principal, denied = _work_gate(request)
     if denied is not None:
         return denied
-    from evoharness.work.user_docs import save_document, DocumentError
+    from evoharness.work.user_docs import save_document, get_document, DocumentError
     try:
         with _docs_session() as session:
+            # 保存前抓一份旧内容：只有内容真的变了才写历史快照（Linger 的
+            # 「页面历史」是每次保存一版，空保存不该刷出一堆副本）。
+            previous = (get_document(session, doc_id=payload.doc_id.strip(), principal=principal)
+                        if payload.doc_id.strip() else None)
             saved = save_document(
                 session, doc_id=payload.doc_id.strip(), title=payload.title.strip(),
                 content=payload.content, org_id=payload.org_id.strip(),
                 space_id=payload.space_id.strip(), actor=payload.actor.strip(), principal=principal,
                 expected_revision=payload.expected_revision)
+            if saved.get("action") == "updated" and previous is not None:
+                from evoharness.work.user_doc_activity import record_revision
+                author = (str((principal or {}).get("subject") or "").strip()
+                          or payload.actor.strip() or "local-owner")
+                record_revision(
+                    session, revision_id="rev_" + secrets.token_hex(10),
+                    doc_id=saved["doc_id"], revision=int(previous.get("revision") or 0),
+                    title=str(previous.get("title") or ""),
+                    content=str(previous.get("content") or ""), author=author)
     except DocumentError as exc:
         return {"ok": False, "reason_code": exc.code, "data": None}
     except _WorkUnavailable as exc:
@@ -2958,6 +3040,216 @@ async def docs_delete(request: Request, payload: DocWrite):
     except _WorkUnavailable as exc:
         return {"ok": False, "reason_code": exc.code, "data": None}
     return {"ok": True, "data": {"doc_id": payload.doc_id.strip()}}
+
+
+class DocImport(BaseModel):
+    """导入一个文件：前端读成 base64 传上来，服务端抽文本后建文档。"""
+    name: str = Field(default="", max_length=255)
+    content_base64: str = Field(default="", max_length=80_000_000)
+    org_id: str = ""
+    space_id: str = ""
+    parent_id: str = ""
+
+
+@app.post("/api/docs/import")
+async def docs_import(request: Request, payload: DocImport):
+    """把上传的 pdf/docx/pptx/xlsx/html/文本抽成 Markdown 建一篇文档。
+
+    Linger 的「导入」走本地解析后新建文档；这里同理，解析失败如实回
+    reason_code，不用空文档冒充成功。
+    """
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    import base64
+    import binascii
+    from evoharness.work.doc_import import extract_text, ImportError_
+    from evoharness.work.user_docs import save_document, DocumentError
+    try:
+        raw = base64.b64decode((payload.content_base64 or "").encode("ascii"), validate=False)
+    except (binascii.Error, ValueError):
+        return {"ok": False, "reason_code": "import_base64_invalid", "data": None}
+    try:
+        parsed = extract_text(payload.name, raw)
+    except ImportError_ as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    try:
+        with _docs_session() as session:
+            saved = save_document(
+                session, doc_id="", title=parsed["title"], content=parsed["content"],
+                org_id=(payload.org_id or "").strip(), space_id=(payload.space_id or "").strip(),
+                principal=principal)
+            if (payload.parent_id or "").strip() and saved.get("doc_id"):
+                from evoharness.work.user_docs import move_document
+                saved = move_document(
+                    session, doc_id=saved["doc_id"],
+                    parent_id=(payload.parent_id or "").strip(),
+                    principal=principal)
+    except DocumentError as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    return {"ok": True, "data": {**saved, "source_kind": parsed["kind"]}}
+
+
+class DocCommentWrite(BaseModel):
+    doc_id: str = ""
+    comment_id: str = ""
+    body: str = Field(default="", max_length=8000)
+    anchor: str = Field(default="", max_length=200)
+    resolved: bool = False
+
+
+class _DocDenied(Exception):
+    """文档归属校验失败；端点在 catch 里如实回 reason_code（不是 500）。"""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+def _doc_owned_or_error(principal, doc_id: str):
+    """评论/历史都要先证明这篇文档归当前主体，再读写它的活动。
+
+    `get_document()` 对别人的文档抛 `DocumentError`（ValueError 子类），
+    不接住就会变成 500；这里转成带 code 的内部异常，端点统一回 JSON 信封。
+    """
+    from evoharness.work.user_docs import DocumentError, get_document
+    try:
+        with _docs_session() as session:
+            return get_document(session, doc_id=doc_id, principal=principal)
+    except DocumentError as exc:
+        raise _DocDenied(exc.code) from None
+
+
+@app.get("/api/docs/comments")
+async def docs_comments(request: Request, doc_id: str = ""):
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    token = (doc_id or "").strip()
+    if not token:
+        return {"ok": False, "reason_code": "doc_id_required", "data": None}
+    try:
+        if _doc_owned_or_error(principal, token) is None:
+            return {"ok": False, "reason_code": "doc_not_found", "data": None}
+        from evoharness.work.user_doc_activity import list_comments
+        with _docs_session() as session:
+            rows = list_comments(session, doc_id=token)
+    except _DocDenied as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    return {"ok": True, "data": {"items": rows, "total": len(rows)}}
+
+
+@app.post("/api/docs/comments")
+async def docs_comment_add(request: Request, payload: DocCommentWrite):
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    token = (payload.doc_id or "").strip()
+    body = (payload.body or "").strip()
+    if not token:
+        return {"ok": False, "reason_code": "doc_id_required", "data": None}
+    if not body:
+        return {"ok": False, "reason_code": "comment_body_required", "data": None}
+    try:
+        item = _doc_owned_or_error(principal, token)
+        if item is None:
+            return {"ok": False, "reason_code": "doc_not_found", "data": None}
+        from evoharness.work.user_doc_activity import add_comment
+        author = str((principal or {}).get("subject") or "").strip() or "local-owner"
+        with _docs_session() as session:
+            row = add_comment(
+                session, comment_id="cmt_" + secrets.token_hex(10), doc_id=token,
+                author=author, body=body, anchor=(payload.anchor or ""),
+                org_id=str(item.get("org_id") or ""), space_id=str(item.get("space_id") or ""))
+    except _DocDenied as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    return {"ok": True, "data": row}
+
+
+@app.post("/api/docs/comments/resolve")
+async def docs_comment_resolve(request: Request, payload: DocCommentWrite):
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    token = (payload.doc_id or "").strip()
+    comment_id = (payload.comment_id or "").strip()
+    if not token or not comment_id:
+        return {"ok": False, "reason_code": "comment_ref_required", "data": None}
+    try:
+        if _doc_owned_or_error(principal, token) is None:
+            return {"ok": False, "reason_code": "doc_not_found", "data": None}
+        from evoharness.work.user_doc_activity import set_comment_resolved
+        with _docs_session() as session:
+            row = set_comment_resolved(
+                session, doc_id=token, comment_id=comment_id, resolved=payload.resolved)
+    except _DocDenied as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    if row is None:
+        return {"ok": False, "reason_code": "comment_not_found", "data": None}
+    return {"ok": True, "data": row}
+
+
+@app.post("/api/docs/comments/delete")
+async def docs_comment_delete(request: Request, payload: DocCommentWrite):
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    token = (payload.doc_id or "").strip()
+    comment_id = (payload.comment_id or "").strip()
+    if not token or not comment_id:
+        return {"ok": False, "reason_code": "comment_ref_required", "data": None}
+    try:
+        if _doc_owned_or_error(principal, token) is None:
+            return {"ok": False, "reason_code": "doc_not_found", "data": None}
+        from evoharness.work.user_doc_activity import delete_comment
+        with _docs_session() as session:
+            ok = delete_comment(session, doc_id=token, comment_id=comment_id)
+    except _DocDenied as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    if not ok:
+        return {"ok": False, "reason_code": "comment_not_found", "data": None}
+    return {"ok": True, "data": {"comment_id": comment_id}}
+
+
+@app.get("/api/docs/revisions")
+async def docs_revisions(request: Request, doc_id: str = "", revision_id: str = "",
+                         limit: int = 30):
+    """版本历史：列表只回元数据，取单条时回正文。"""
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    token = (doc_id or "").strip()
+    if not token:
+        return {"ok": False, "reason_code": "doc_id_required", "data": None}
+    try:
+        if _doc_owned_or_error(principal, token) is None:
+            return {"ok": False, "reason_code": "doc_not_found", "data": None}
+        from evoharness.work.user_doc_activity import get_revision, list_revisions
+        with _docs_session() as session:
+            rev = (revision_id or "").strip()
+            if rev:
+                row = get_revision(session, doc_id=token, revision_id=rev)
+            else:
+                rows = list_revisions(session, doc_id=token, limit=limit)
+    except _DocDenied as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    except _WorkUnavailable as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    if (revision_id or "").strip():
+        if row is None:
+            return {"ok": False, "reason_code": "revision_not_found", "data": None}
+        return {"ok": True, "data": row}
+    return {"ok": True, "data": {"items": rows, "total": len(rows)}}
 
 # ---------------------------------------------------------------------------
 # 消息附件（multipart 真实上传）
@@ -3016,6 +3308,14 @@ def _attachment_meta(attachment_id: str) -> "tuple[dict | None, dict | None]":
     return (meta if isinstance(meta, dict) else {}), None
 
 
+def _attachment_principal(request: Request) -> "dict | None":
+    """附件的可信主体：工作区账号用边界解析出的 principal，其余回落 hosted。"""
+    principal = getattr(getattr(request, "state", None), "workspace_principal", None)
+    if principal is not None:
+        return principal
+    return _hosted_principal(request)
+
+
 def _attachment_denial(request: Request, meta: dict) -> dict | None:
     """附件主体级校验；返回 None 放行，返回 dict 是拒绝信封（HTTP 403）。
 
@@ -3029,7 +3329,7 @@ def _attachment_denial(request: Request, meta: dict) -> dict | None:
     owner = str(meta.get("owner") or "").strip()
     if not owner:
         return None
-    principal = _hosted_principal(request)
+    principal = _attachment_principal(request)
     if principal is None:
         # local 单用户模式：没有 Principal 语义，保持原行为。
         return None
@@ -3077,7 +3377,7 @@ async def attachments_upload(request: Request, name: str = ""):
         # 时据此做主体级校验（管理员之间也不得互读）。
         # hosted 下 /api/attachments 已被共享运行时门限为管理员；principal 为空
         # （local 模式）时不写 owner/org_ids，表示本机单用户，不做跨主体限制。
-        uploader = _hosted_principal(request)
+        uploader = _attachment_principal(request)
         owner = str((uploader or {}).get("subject") or "")
         org_ids = [str(o).strip() for o in ((uploader or {}).get("org_ids") or [])
                    if str(o).strip()]
@@ -3245,6 +3545,85 @@ async def account_login(payload: AccountRegister):
 def secrets_compare(a: str, b: str) -> bool:
     import hmac
     return hmac.compare_digest(a, b)
+
+
+class AccountRename(BaseModel):
+    old: str = Field(min_length=1, max_length=64)
+    new: str = Field(min_length=1, max_length=64)
+    password: str = ""
+
+
+class AccountPassword(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    current: str = ""
+    next: str = ""
+
+
+@app.post("/api/account/rename")
+async def account_rename(payload: AccountRename):
+    """本地账号改用户名：只改本机 SQLite 里那一行，不涉及工作区账号。"""
+    old = (payload.old or "").strip()
+    new = (payload.new or "").strip()
+    if not new:
+        return {"ok": False, "reason_code": "name_required", "data": None}
+    if len(new) > 64:
+        return {"ok": False, "reason_code": "name_too_long", "data": None}
+    try:
+        conn = _accounts_conn()
+    except (_WorkUnavailable, sqlite3.Error) as exc:
+        return {"ok": False, "reason_code": getattr(exc, "code", "database_unavailable"),
+                "data": None}
+    try:
+        row = conn.execute(
+            "select name, password_hash, salt from local_accounts where name = ?",
+            (old,)).fetchone()
+        if row is None:
+            # 没有服务端账号（例如只有 localStorage 里的身份）时改名不算失败：
+            # 前端只更新本地显示名，后端如实回 renamed=False。
+            return {"ok": True, "data": {"name": new, "renamed": False}}
+        if payload.password and not secrets_compare(
+                _hash_password(payload.password, row[2]), row[1]):
+            return {"ok": False, "reason_code": "wrong_password", "data": None}
+        if conn.execute("select 1 from local_accounts where name = ?", (new,)).fetchone():
+            return {"ok": False, "reason_code": "account_exists", "data": None}
+        conn.execute("update local_accounts set name = ? where name = ?", (new, old))
+        conn.commit()
+    except sqlite3.Error:
+        return {"ok": False, "reason_code": "write_failed", "data": None}
+    finally:
+        conn.close()
+    return {"ok": True, "data": {"name": new, "renamed": True}}
+
+
+@app.post("/api/account/password")
+async def account_password(payload: AccountPassword):
+    """本地账号改密码：校验旧密码后写入新的 PBKDF2 哈希。"""
+    name = (payload.name or "").strip()
+    current = payload.current or ""
+    nxt = payload.next or ""
+    if len(nxt) < 8:
+        return {"ok": False, "reason_code": "password_too_short", "data": None}
+    try:
+        conn = _accounts_conn()
+    except (_WorkUnavailable, sqlite3.Error) as exc:
+        return {"ok": False, "reason_code": getattr(exc, "code", "database_unavailable"),
+                "data": None}
+    try:
+        row = conn.execute(
+            "select password_hash, salt from local_accounts where name = ?", (name,)).fetchone()
+        if row is None:
+            return {"ok": False, "reason_code": "account_not_found", "data": None}
+        if not secrets_compare(_hash_password(current, row[1]), row[0]):
+            return {"ok": False, "reason_code": "wrong_password", "data": None}
+        salt = secrets.token_hex(16)
+        conn.execute("update local_accounts set password_hash = ?, salt = ? where name = ?",
+                     (_hash_password(nxt, salt), salt, name))
+        conn.commit()
+    except sqlite3.Error:
+        return {"ok": False, "reason_code": "write_failed", "data": None}
+    finally:
+        conn.close()
+    return {"ok": True, "data": {"name": name, "changed": True}}
 
 
 
@@ -3608,6 +3987,7 @@ async def connectors_view(request: Request, org: str = ""):
         {"id": "outlook_calendar", "name": "Outlook Calendar", "group": "mail-calendar",
          "connected": False, "note": ""},
         {"id": "calendly", "name": "Calendly", "group": "mail-calendar", "connected": False, "note": ""},
+        {"id": "granola", "name": "Granola", "group": "meetings", "connected": False, "note": ""},
         {"id": "google_meet", "name": "Google Meet", "group": "meetings", "connected": False, "note": ""},
         {"id": "notion", "name": "Notion", "group": "productivity", "connected": False, "note": ""},
         {"id": "github", "name": "GitHub", "group": "productivity", "connected": False, "note": ""},
@@ -3616,6 +3996,8 @@ async def connectors_view(request: Request, org: str = ""):
         {"id": "discord", "name": "Discord", "group": "messaging", "connected": False, "note": ""},
         {"id": "figma", "name": "Figma", "group": "design-creative", "connected": False, "note": ""},
         {"id": "canva", "name": "Canva", "group": "design-creative", "connected": False, "note": ""},
+        {"id": "higgsfield", "name": "Higgsfield", "group": "multimodal", "connected": False, "note": ""},
+        {"id": "fal_ai", "name": "fal.ai", "group": "multimodal", "connected": False, "note": ""},
     ]
     return {
         "ok": True,
@@ -3625,13 +4007,108 @@ async def connectors_view(request: Request, org: str = ""):
             "knowledge": knowledge,
             "catalog": catalog,
             "connected_count": sum(1 for item in catalog if item["connected"]),
+            "composio": _composio_state(request),
         },
     }
 
 
+# ── Composio 连接器（密钥存加密库；连接走 Composio 授权链接） ──
+
+def _credential_subject(request: Request) -> str:
+    principal = getattr(getattr(request, "state", None), "workspace_principal", None)
+    if principal is None:
+        principal = _hosted_principal(request)
+    return str((principal or {}).get("subject") or "").strip() or "local-owner"
+
+
+def _find_composio_secret(request: Request):
+    """返回 (secret_id, 明文, 掩码)；没有配置返回 (None, None, '')。"""
+    store, error = _credential_store_or_error()
+    if error:
+        return None, None, ""
+    subject = _credential_subject(request)
+    from evoharness.credentials import SecretError, SecretRef
+    for row in store.list(subject=subject):
+        if str(row.get("provider") or "") != "composio":
+            continue
+        if row.get("revoked"):
+            continue
+        ref = SecretRef(
+            secret_id=row["secret_id"], org_id=str(row.get("org_id") or ""),
+            subject=subject, provider="composio",
+            revision=int(row.get("revision") or 1),
+            allowed_actions=tuple(row.get("allowed_actions") or ()),
+            allowed_targets=tuple(row.get("allowed_targets") or ()))
+        try:
+            value = store.use(ref, action="connect", adapter=lambda v, _t: v,
+                              subject=subject)
+        except SecretError:
+            continue
+        return row["secret_id"], value, "••••" + str(value)[-4:]
+    return None, None, ""
+
+
+def _composio_state(request: Request) -> dict:
+    secret_id, _value, hint = _find_composio_secret(request)
+    return {"configured": bool(secret_id), "secret_id": secret_id or "", "key_hint": hint}
+
+
+class ComposioKey(BaseModel):
+    api_key: str = Field(default="", max_length=512)
+
+
+class ComposioConnect(BaseModel):
+    app_id: str = Field(default="", max_length=64)
+    callback_url: str = Field(default="", max_length=500)
+
+
+@app.post("/api/connectors/composio/key")
+async def connectors_composio_key(request: Request, payload: ComposioKey):
+    """保存一颗 Composio API 密钥：先验真再入库，非法密钥不覆盖旧的。"""
+    api_key = (payload.api_key or "").strip()
+    if len(api_key) < 10:
+        return {"ok": False, "reason_code": "composio_key_too_short", "data": None}
+    from evoharness.work.composio import ComposioError, verify_key
+    try:
+        verify_key(api_key)
+    except ComposioError as exc:
+        return {"ok": False, "reason_code": exc.code, "detail": exc.detail, "data": None}
+    store, error = _credential_store_or_error()
+    if error:
+        return error
+    subject = _credential_subject(request)
+    from evoharness.credentials import SecretError
+    previous_id, _old, _hint = _find_composio_secret(request)
+    try:
+        ref = store.put(
+            value=api_key, subject=subject, provider="composio",
+            purpose="连接器（Composio 应用授权）",
+            allowed_actions=["connect"], secret_id=previous_id or "")
+    except SecretError as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    return {"ok": True, "data": {"configured": True, "secret_id": ref.secret_id,
+                                 "key_hint": "••••" + api_key[-4:]}}
+
+
+@app.post("/api/connectors/composio/connect")
+async def connectors_composio_connect(request: Request, payload: ComposioConnect):
+    """为一颗应用建授权链接，返回 redirect_url 让前端弹窗打开。"""
+    _secret_id, api_key, _hint = _find_composio_secret(request)
+    if not api_key:
+        return {"ok": False, "reason_code": "composio_key_missing", "data": None}
+    from evoharness.work.composio import ComposioError, create_link, slug_for
+    try:
+        slug = slug_for(payload.app_id)
+        link = create_link(
+            api_key, slug=slug, user_id=_credential_subject(request),
+            callback_url=(payload.callback_url or "").strip())
+    except ComposioError as exc:
+        return {"ok": False, "reason_code": exc.code, "detail": exc.detail, "data": None}
+    return {"ok": True, "data": link}
+
+
 if __name__ == "__main__":
     import uvicorn
-
     # 部署平台通过 PORT 注入端口（默认 7860），本地默认 8800。
     # 绑定地址可通过 EVOHARNESS_HOST（优先）或 HOST 指定；容器/部署（PORT 存在或
     # Docker 的 ENV HOST=0.0.0.0）保留对外绑定，本地裸跑默认只绑 127.0.0.1。

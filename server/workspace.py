@@ -19,11 +19,29 @@ PREFIX = "/workspace"
 ORIGIN = os.environ.get("EVOHARNESS_WORKSPACE_ORIGIN", "").rstrip("/")
 PUBLIC_ASSETS = {"/logo.png"}
 PUBLIC_API = {"/api/access/login", "/api/access/register"}
+# 飞书授权回调是跨站顶层跳转（SameSite=Strict 的会话 cookie 不会随行），
+# 它靠一次性 state 而不是 cookie 鉴权，所以放行到路由自己校验 state。
+PUBLIC_REDIRECT_API = {"/api/auth/feishu/callback"}
 # 资料库（本人文档，/api/docs* 自带 principal 归属校验）与连接器目录（只读）。
 # Linger 的资料库与连接器对所有账号开放；工作区账号此前被整条边界拦成 404，
 # 前端只能显示「读取资料库失败」。
 LIBRARY_API = {"/api/docs", "/api/docs/tree", "/api/docs/item", "/api/docs/delete",
-               "/api/connectors"}
+               "/api/docs/import", "/api/docs/comments",
+               "/api/docs/comments/resolve", "/api/docs/comments/delete",
+               "/api/docs/revisions", "/api/connectors"}
+# 消息附件：上传/下载/元数据都按主体隔离（owner 写在 .meta.json，读取时校验），
+# 工作区账号也有自己的对话附件，所以边界放行；请求体是原始字节而非 JSON。
+ATTACHMENT_API = {"/api/attachments", "/api/attachments/item", "/api/attachments/list"}
+# 工作区里允许的写请求体类型：普通接口是 JSON，附件上传是原始字节。
+_WRITE_CONTENT_TYPES = {"application/json", "application/octet-stream"}
+# 账号自己的配置面：凭据（加密存储，按 subject 隔离）与飞书授权。
+# 这三条此前被边界拦成 404，前端只能显示「服务端还没配置飞书凭据」——
+# 而宿主的 /api/auth/feishu/status 实际上早已 ready。
+ACCOUNT_SETTINGS_API = {"/api/auth/feishu/status", "/api/auth/feishu/start",
+                        "/api/auth/feishu/callback",
+                        "/api/credentials", "/api/credentials/revoke",
+                        "/api/agent/instructions",
+                        "/api/connectors/composio/key", "/api/connectors/composio/connect"}
 ACCOUNT_API = {"/api/access/me", "/api/access/logout", "/api/access/organization",
                "/api/access/invitation", "/api/access/employee", "/api/access/delegate",
                "/api/access/artifact", "/api/access/memory", "/api/access/feishu/task",
@@ -124,14 +142,16 @@ def install(app, get_api, frontend: Path):
     @app.middleware("http")
     async def workspace_boundary(request: Request, call_next):
         path, method = request.url.path, request.method
-        if path not in {"/", "/access", "/api/health"} | PUBLIC_ASSETS | PUBLIC_API | ACCOUNT_API | LIBRARY_API and not path.startswith("/api/work/"):
+        if path not in {"/", "/access", "/api/health"} | PUBLIC_ASSETS | PUBLIC_API | PUBLIC_REDIRECT_API | ACCOUNT_SETTINGS_API | ACCOUNT_API | LIBRARY_API | ATTACHMENT_API and not path.startswith("/api/work/"):
             return error("workspace_route_not_found", 404)
         if method != "GET" and method != "HEAD" and (
             request.headers.get("origin") != ORIGIN
-            or request.headers.get("content-type", "").split(";", 1)[0] != "application/json"
+            or request.headers.get("content-type", "").split(";", 1)[0] not in _WRITE_CONTENT_TYPES
+            or (path in ATTACHMENT_API
+                and request.headers.get("content-type", "").split(";", 1)[0] != "application/octet-stream")
         ):
             return error("workspace_same_origin_required", 403)
-        if path not in PUBLIC_API | PUBLIC_ASSETS and path != "/api/health":
+        if path not in PUBLIC_API | PUBLIC_ASSETS | PUBLIC_REDIRECT_API and path != "/api/health":
             request.state.workspace_principal = await run_in_threadpool(identity, request.cookies.get(access.COOKIE))
             if request.state.workspace_principal is None:
                 if path == "/":

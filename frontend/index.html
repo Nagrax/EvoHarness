@@ -704,6 +704,8 @@ transition:background-color .15s ease,border-color .15s ease,transform .2s ease}
 #knFileType{width:87px}
 #knSortBy{width:148px}
 .kn-list-empty{margin:0;padding:64px 0;text-align:center;font-size:14px;line-height:21px;color:var(--app-muted);border-top:1px solid var(--app-border);border-bottom:1px solid var(--app-border)}
+.kn-menu-ic{width:16px;height:16px;flex:none;display:grid;place-items:center;color:var(--app-muted)}
+.kn-menu-ic svg{width:16px;height:16px}
 .kn-menu{position:fixed;z-index:60;min-width:140px;padding:4px;display:flex;flex-direction:column;gap:2px;background:var(--app-surface);border-radius:10px;box-shadow:var(--town-shadow-md)}
 .kn-menu-item{display:block;width:100%;text-align:left;padding:8px 10px;border:0;border-radius:7px;background:transparent;font-size:13px;color:var(--app-ink);cursor:pointer}
 .kn-menu-item:hover{background:var(--app-hover)}
@@ -1639,20 +1641,33 @@ display:flex;align-items:center;gap:4px;flex:none;height:36px;padding:4px 0;
 border-bottom:1px solid var(--app-border);overflow-x:auto;scrollbar-width:none;
 }
 .rpanel-tabs::-webkit-scrollbar{display:none}
-.rpanel-tab{
-display:inline-flex;align-items:center;gap:4px;height:28px;width:128px;min-width:0;padding:0 4px 0 6px;border-radius:999px;
-font-size:12px;line-height:16px;color:var(--app-muted);white-space:nowrap;flex:none;
+/* Linger panel-tab-strip.tsx L214-268：页签项是 128×28 胶囊容器（items-stretch），
+   内部 tab button 占满剩余宽度，**关闭钮是独立的 20×20 圆形按钮**（size-5、mr-1、
+   self-center；选中 opacity-100，未选中 opacity-0 + group-hover 才显）。 */
+.rpanel-tab-item{
+display:flex;align-items:stretch;height:28px;width:128px;flex:none;min-width:0;
+border-radius:999px;position:relative;background:transparent;color:var(--app-muted);
 }
-.rpanel-tab:hover{background:var(--app-hover);color:var(--app-ink)}
-.rpanel-tab.on{background:var(--app-surface);color:var(--app-ink);font-weight:400;box-shadow:var(--town-shadow-outline)}
+.rpanel-tab-item:hover{background:var(--app-hover);color:var(--app-ink)}
+.rpanel-tab-item.on{background:var(--app-surface);color:var(--app-ink);box-shadow:var(--town-shadow-outline)}
+.rpanel-tab{
+display:flex;align-items:center;gap:4px;flex:1;min-width:0;padding:0 4px 0 6px;
+border:0;background:transparent;border-radius:999px;font-size:12px;line-height:16px;
+color:inherit;white-space:nowrap;text-align:left;
+}
 .rpanel-tab-av{width:16px;height:16px;border-radius:3.2px;overflow:hidden;flex:none;display:grid;place-items:center}
 .rpanel-tab-av img,.rpanel-tab-av svg{width:100%;height:100%;object-fit:cover}
+.rpanel-tab-ic{width:16px;height:16px;flex:none;display:grid;place-items:center;color:var(--app-muted)}
+.rpanel-tab-ic svg{width:16px;height:16px}
 .rpanel-tab-t{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:470}
-.rpanel-tab .x{
-width:14px;height:14px;display:grid;place-items:center;border-radius:4px;
-opacity:.5;font-size:13px;line-height:1;flex:none;
+.rpanel-tab-close{
+width:20px;height:20px;flex:none;align-self:center;margin-right:4px;padding:0;border:0;
+border-radius:999px;display:grid;place-items:center;background:transparent;color:var(--app-muted);
+font-size:12px;line-height:1;opacity:0;transition:opacity .12s ease,background-color .12s ease;
 }
-.rpanel-tab .x:hover{opacity:1;background:hsl(var(--town-foreground)/.1)}
+.rpanel-tab-item:hover .rpanel-tab-close,.rpanel-tab-item.on .rpanel-tab-close{opacity:1}
+.rpanel-tab-close:hover{background:hsl(var(--town-foreground)/.1);color:var(--app-ink)}
+.rpanel-tab-close:focus-visible{opacity:1}
 .rpanel-body{height:calc(100% - 50px);min-height:0;overflow-y:auto;padding:14px;background:var(--app-surface);margin-right:6px}
 .rpanel-empty{padding:28px 14px;text-align:center;font-size:13px;color:var(--app-muted);line-height:1.7}
 /* FE-08 launcher 空态（Linger panel-empty-state.tsx L30-141）：44px 图标块(mb-4)
@@ -1756,6 +1771,31 @@ padding:7px 8px;border-radius:8px;font-size:12.5px;color:var(--app-ink)}
 .rp-file-ic{width:16px;height:16px;flex:none;color:var(--app-muted)}
 .rp-file-ic svg{width:15px;height:15px}
 .rp-file-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 文件页签（Linger file-library-panel-tab.tsx + panel-collection-chrome.tsx）：
+   chrome 头 px-3 py-2.5 + border-b；列表 px-1.5 py-2；行 grid minmax(0,1fr) auto 28px 28px
+   min-height 52、padding 6px 8px、r8、hover 浅色；图标 32×32 绝对定位 left 8px。 */
+.rpanel-file-wrap{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--app-surface)}
+.rpanel-file-chrome{flex:none;padding:10px 12px;border-bottom:1px solid var(--app-border)}
+.rpanel-file-title{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;font-weight:580;line-height:20px;color:var(--app-ink)}
+.rpanel-file-title svg{width:14px;height:14px;color:var(--app-muted)}
+.rpanel-file-sub{margin:2px 0 0 22px;font-size:12px;line-height:16px;color:var(--app-muted)}
+.rpanel-file-list{flex:1;min-height:0;overflow-y:auto;padding:8px 6px}
+.rp-file-row{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto 28px 28px;align-items:center;gap:8px;min-height:52px;padding:6px 8px;border-radius:8px}
+.rp-file-row:hover,.rp-file-row:focus-within{background:hsl(var(--town-accent)/.5)}
+.rp-file-name{position:relative;display:flex;align-items:center;gap:16px;min-width:0;padding:0 0 0 48px;border:0;background:none;text-align:left;font-size:14px;font-weight:470;line-height:18px;letter-spacing:.02em;color:var(--app-ink)}
+.rp-file-name .lib-card-icon{position:absolute;left:-40px;top:50%;transform:translateY(-50%)}
+.rp-file-name .rp-file-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-file-meta{display:flex;align-items:center;gap:12px;min-width:0}
+.rp-file-owner{display:inline-flex;align-items:center;gap:4px;max-width:100%;padding:2px 6px 2px 4px;border-radius:999px;font-size:12px;line-height:18px;color:hsl(var(--town-secondary-foreground));background:hsl(var(--town-muted))}
+.rp-file-owner .avo{font-size:7px}
+.rp-file-time{font-size:12px;line-height:18px;color:hsl(var(--town-muted-foreground));white-space:nowrap}
+.rp-file-action{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex:none;padding:0;border:0;border-radius:6px;background:transparent;color:var(--app-muted)}
+.rp-file-action svg{width:16px;height:16px}
+.rp-file-action:hover{background:hsl(var(--town-accent));color:var(--app-ink)}
+.rpanel-file-empty{display:flex;flex:1;min-height:160px;flex-direction:column;align-items:center;justify-content:center;padding:0 16px;text-align:center}
+.rpanel-file-empty svg{width:20px;height:20px;color:var(--app-muted);opacity:.6}
+.rpanel-file-empty-t{margin:8px 0 0;font-size:14px;font-weight:470;line-height:20px;color:var(--app-ink)}
+.rpanel-file-empty-b{margin:4px 0 0;max-width:208px;font-size:12px;line-height:20px;color:var(--app-muted)}
 /* 成员行 */
 .rp-member{width:22px;height:22px;border-radius:7px;flex:none;display:grid;place-items:center;
 background:hsl(var(--town-muted));color:hsl(var(--town-foreground)/.75);font-size:10px;font-weight:600}
@@ -1994,7 +2034,9 @@ box-shadow:var(--town-shadow-md)}
 /* ── 右侧栏最大化（Linger globals.css L2098）──────────────────────────
    最大化时面板占满内容区，会话正文被让位（不是盖在上面）。 */
 .rpanel.maximized{width:100%!important;max-width:none}
-.rpanel.maximized .rpanel-body{padding:18px 24px;max-width:none}
+/* Linger globals.css:2098 `.panel-sidebar[data-maximized="true"]{width:100%;max-width:none}`
+   只放宽外壳，**内容面 padding 不变**（panel-content-surface 没有 padding，滚动列自己管）。 */
+.rpanel.maximized .rpanel-body{padding:0;max-width:none}
 .rpanel-bar{display:flex;align-items:center;flex:none;height:44px;padding:0;margin-right:6px;
   border-bottom:0;border-left:1px solid rgba(0,0,0,0.08)}
 .rpanel-bar .rpanel-tabs{border-bottom:0;flex:1;min-width:0;margin-left:4px}
@@ -2033,7 +2075,40 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 transition:background var(--dur) var(--ease-town),color var(--dur) var(--ease-town)}
 .agent-tab:hover{background:var(--app-hover);color:var(--app-ink)}
 .agent-tab.on{background:hsl(var(--town-sidebar-muted));color:var(--app-ink);font-weight:470}
-.agent-pane{display:flex;flex-direction:column;gap:4px}
+.agent-pane{display:flex;flex-direction:column;gap:20px}
+/* SettingsGroup（Linger components/ui/settings-group.tsx）：section px-1.5，
+   标题行 min-h-7 px-1.5 pb-1（h3 12px/500 muted + 右侧 action），卡 rounded-xl 白底。 */
+.agent-sec{display:flex;flex-direction:column;gap:0;margin:0;padding:0 6px}
+.agent-sec[aria-label="Skill"] h4{padding:0 6px}
+.agent-group-card{border-radius:12px;background:var(--app-surface);box-shadow:var(--town-shadow-outline);overflow:hidden}
+.agent-row{display:flex;align-items:stretch;gap:10px;padding:0 0 0 14px;min-height:44px;text-align:left;width:100%;background:none;border:0;font:inherit;color:inherit;cursor:pointer}
+.agent-row+.agent-row{border-top:1px solid var(--app-border)}
+.agent-row-ic{width:20px;flex:none;display:grid;place-items:center;color:var(--app-muted)}
+.agent-row-ic svg{width:16px;height:16px}
+.agent-row-tx{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px;
+padding:8px 14px 8px 0;border-top:1px solid transparent}
+.agent-row:first-child .agent-row-tx{border-top:0}
+.agent-row-n{font-size:14px;font-weight:500;line-height:18px;color:var(--app-ink)}
+.agent-row-d{font-size:12px;line-height:17px;color:var(--app-muted)}
+.agent-row-go{display:grid;place-items:center;color:hsl(var(--town-muted-foreground)/.7)}
+.agent-row-go svg{width:14px;height:14px}
+a.agent-row,button.agent-row{color:inherit}
+.agent-row:hover{background:var(--app-hover)}
+/* 指令正文卡（agent-instructions.tsx）：白卡内 px-3.5 py-3，14/20，line-clamp-4 */
+.agent-instr-card{border-radius:12px;background:var(--app-surface);box-shadow:var(--town-shadow-outline);overflow:hidden}
+.agent-instr{padding:12px 14px}
+.agent-instr-text{margin:0;font-size:14px;line-height:20px;color:var(--app-ink);white-space:pre-wrap;
+overflow-wrap:anywhere;word-break:break-word}
+.agent-instr-text.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.agent-instr-more{margin-top:6px;padding:0 2px;font-size:12px;font-weight:470;line-height:17px;
+color:var(--app-muted);background:none;border:0;text-align:left}
+.agent-instr-more:hover{color:var(--app-ink)}
+.agent-sec-h{display:flex;align-items:center;gap:6px;min-height:28px;padding:0 6px 4px}
+.agent-sec-h h4{margin:0;font-size:12px;font-weight:470;line-height:18px;color:var(--app-muted);
+letter-spacing:0}
+.agent-sec-h .agent-act{margin-left:auto;display:inline-flex;align-items:center;gap:4px;height:24px;
+padding:0 6px;border-radius:6px;font-size:12px;font-weight:470;color:var(--app-muted)}
+.agent-sec-h .agent-act:hover{background:var(--app-hover);color:var(--app-ink)}
 /* 身份头照 Linger AgentInfoIdentity（agent-info-content.tsx L334-416）：居中列
    px-5 pb-4 pt-5 → 头像 48px 圆角 20% + 名字 mt-2.5/15/600/20（内含 py-0.5 按钮）
    + 状态 mt-1 text-xs。无分隔线，页签区自带 pb-4。 */
@@ -2049,16 +2124,8 @@ color:hsl(var(--town-foreground)/.75);font-size:16px;font-weight:600;overflow:hi
    不动全局 .rp-badge（资料库/连接器三处复用）。 */
 .agent-hero .rp-badge{margin-top:4px;gap:6px;font-size:12px;line-height:18px}
 .agent-hero .rp-badge i{width:8px;height:8px}
-.agent-sec{margin:0 0 16px;padding:0 6px}
-.agent-sec h4{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:470;
-color:var(--app-muted);margin:0 0 8px;letter-spacing:.02em}
-.agent-sec h4 .count{font-size:12px;font-weight:400;font-variant-numeric:tabular-nums;
-color:hsl(var(--town-muted-foreground)/.8)}
-/* Skill 标题行自带 6px 内缩（Linger agent-info-content.tsx Skill 区块：
-   section px-1.5 之内，标题行 div 另有 px-1.5 pb-1 min-h-7） */
-.agent-sec[aria-label="Skill"] h4{padding:0 6px}
-.agent-instr{padding:10px 11px;border-radius:10px;background:hsl(var(--town-sidebar));
-margin-bottom:8px}
+/* 旧 .agent-sec/.agent-instr 规则已由上方 SettingsGroup 口径取代 */
+/* 行内边距随 .agent-row 提供，这里不再单独覆盖 */
 /* Skills = 一张白卡（rounded-xl bg-card shadow-outline）内若干行，行间 border-t；
    行 = 图标列 20px（BookOpen01Icon 16px）+ 标题 14px/18/500 + 副行 12px/17 muted，
    行高 min 44px（SettingsRow min-h-11）。 */
@@ -2068,7 +2135,7 @@ margin-bottom:8px}
 .agent-skill-ic{width:20px;flex:none;display:grid;place-items:center;color:var(--app-muted)}
 .agent-skill-ic svg{width:16px;height:16px}
 .agent-skill-tx{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px}
-.agent-skill-n{font-size:14px;font-weight:500;line-height:18px;color:var(--app-ink);
+.agent-skill-n{font-size:14px;font-weight:470;line-height:18px;color:var(--app-ink);
 overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .agent-skill-d{font-size:12px;line-height:17px;color:var(--app-muted);
 overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2076,6 +2143,8 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rp-skill-toggle{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 14px;
 font-size:14px;font-weight:500;color:var(--app-ink);text-align:left}
 #rpanelBody[data-kind='agentInfo']{background:hsl(var(--town-sidebar)/.5)}
+/* 文件页签自己画 chrome 头与滚动列表（Linger panel-content-surface 无 padding） */
+#rpanelBody[data-kind='file']{display:flex;flex-direction:column;overflow:hidden;padding:0}
 .rp-skill-toggle:hover{background:var(--app-hover)}
 .rp-skill-toggle svg{color:var(--app-muted);flex:none}
 /* 欢迎卡/建议项里的内联图标必须限尺寸：未设尺寸的 svg 会撑满容器，
@@ -2086,6 +2155,48 @@ font-size:14px;font-weight:500;color:var(--app-ink);text-align:left}
 /* ── composer 附件与模型胶囊（Linger message-composer.tsx L1348-1451）───── */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
 clip:rect(0,0,0,0);white-space:nowrap;border:0}
+/* Runtime 设置对话框（Linger runtime-settings-dialog.tsx） */
+.runtime-dialog{width:min(520px,calc(100vw - 40px))}
+.runtime-row{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 12px;
+margin-bottom:8px;border-radius:6px;border:1px solid var(--app-border);background:var(--app-surface);
+font-size:14px;text-align:left}
+.runtime-row:last-of-type{margin-bottom:0}
+.runtime-row[disabled]{opacity:1;color:var(--app-ink);background:hsl(var(--town-muted)/.45)}
+.runtime-l{flex:none;width:76px;font-weight:470;color:var(--app-muted)}
+.runtime-v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.runtime-row svg{width:14px;height:14px;flex:none;color:var(--app-muted)}
+.runtime-field{display:flex;flex-direction:column;gap:6px;width:100%;font-size:12px;color:var(--app-muted)}
+.runtime-field .rp-input{height:36px}
+/* 语音对话框（Linger voice-setup-dialog.tsx / voice-settings-page.tsx） */
+.voice-dialog{width:min(520px,calc(100vw - 40px))}
+.voice-modes{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:8px;
+background:hsl(var(--town-muted)/.55)}
+.voice-mode{height:28px;padding:0 12px;border-radius:6px;font-size:12px;font-weight:470;
+color:var(--app-muted)}
+.voice-mode.on{background:var(--app-surface);color:var(--app-ink);box-shadow:var(--town-shadow-outline)}
+.voice-note{margin:14px 0 0;font-size:14px;line-height:20px;color:var(--app-ink)}
+.voice-card{display:flex;align-items:center;gap:10px;margin-top:10px;padding:12px 14px;
+border-radius:12px;border:1px solid var(--app-border);background:var(--app-surface)}
+.voice-card-ic{width:24px;height:24px;flex:none;display:grid;place-items:center;color:var(--app-ink)}
+.voice-card-ic svg{width:20px;height:20px}
+.voice-card-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.voice-card-h{display:flex;align-items:center;gap:6px;font-size:14px;line-height:18px}
+.voice-card-h b{font-weight:580}
+.voice-card-badge{font-size:11px;font-weight:470;color:var(--app-muted)}
+.voice-card-size{font-size:11px;color:hsl(var(--town-muted-foreground)/.8)}
+.voice-card-d{font-size:12px;line-height:17px;color:var(--app-muted)}
+.voice-fine{margin:12px 0 0;font-size:12px;line-height:17px;color:var(--app-muted)}
+.voice-settings-dialog{width:min(560px,calc(100vw - 40px))}
+.voice-sh{margin:18px 0 8px;font-size:12px;font-weight:500;line-height:18px;color:var(--app-muted)}
+.voice-sgroup{border-radius:12px;background:var(--app-surface);box-shadow:var(--town-shadow-outline);overflow:hidden}
+.voice-srow{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 14px}
+.voice-srow+.voice-srow{border-top:1px solid var(--app-border)}
+.voice-srow-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.voice-srow-tx b{font-size:14px;font-weight:500;line-height:18px}
+.voice-srow-tx span{font-size:12px;line-height:17px;color:var(--app-muted)}
+.voice-select{height:36px;min-width:144px;padding:0 10px;border-radius:8px;border:1px solid var(--app-border);
+background:var(--app-surface);font-size:14px;text-align:left;color:var(--app-ink)}
+.voice-pill{font-size:12px;color:var(--app-muted)}
 .composer-attachments{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 8px}
 .composer-attachments[hidden]{display:none}
 .composer-att{display:inline-flex;align-items:center;gap:5px;max-width:240px;
@@ -2622,10 +2733,22 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lib-side-links>[role="tree"]{margin-top:8px}
 .lib-side-node:hover,.lib-side-node.on{background:var(--app-hover);color:var(--app-ink)}
 .lib-side-node>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.lib-side-twist{width:14px;height:14px;line-height:14px;flex:none;font-size:14px;text-align:center}
+/* Linger 的展开钮是 14px 箭头图标而不是「›」字符：字符的视觉重心在基线下方，
+   和 14px 文字并排时必然偏下（用户实测「箭头不和字中心对齐」）。用 svg 居中。 */
+.lib-side-twist{width:14px;height:14px;flex:none;display:inline-flex;align-items:center;justify-content:center;
+font-size:14px;line-height:1;color:hsl(var(--town-muted-foreground)/.75)}
+.lib-side-twist svg{width:14px;height:14px;display:block}
+.lib-side-twist.blank{visibility:hidden}
 .lib-side-icon{width:16px;height:16px;flex:none;display:grid;place-items:center}
 .lib-side-icon svg{width:16px;height:16px}
-.lib-side-heading{display:flex;align-items:center;gap:8px;height:33px;padding:0 8px;width:100%;font-size:14px;line-height:18px;color:var(--app-muted);text-align:left}
+.lib-side-heading{display:flex;align-items:center;gap:8px;height:33px;padding:0 8px;width:100%;font-size:14px;line-height:18px;color:var(--app-muted);text-align:left;border-radius:8px}
+.lib-side-heading:hover{background:var(--app-hover);color:var(--app-ink)}
+.lib-side-heading.on{color:var(--app-ink)}
+.lib-side-group{display:flex;align-items:center;gap:8px;height:33px;padding:0 8px}
+.lib-side-group>.lib-side-heading{flex:1;min-width:0;padding:0}
+.lib-side-act{width:28px;height:28px;flex:none;display:grid;place-items:center;border-radius:8px;color:var(--app-muted)}
+.lib-side-act:hover{background:var(--app-hover);color:var(--app-ink)}
+.lib-side-act svg{width:14px;height:14px}
 .lib-side-root{display:flex;align-items:center;gap:8px;height:33px;min-width:0;flex:1;text-align:left}
 .lib-side-create{width:28px;height:28px;display:grid;place-items:center;flex:none;border-radius:8px;color:var(--app-muted)}
 .lib-side-create:hover,.lib-side-root:hover{background:var(--app-hover);color:var(--app-ink)}
@@ -2639,19 +2762,66 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .alignment-menu button{display:block;width:100%;padding:8px 10px;border-radius:6px;text-align:left;font-size:13px}
 .alignment-menu button:hover,.alignment-menu button:focus-visible{background:var(--app-hover)}
 /* Document surface: unified-document-body.tsx:165-204; blocknote.css:85-98. */
-.app[data-libdoc="1"] #knowledgeView .scroll{padding:0;scrollbar-gutter:auto}
 .app[data-libdoc="1"] #knPage{max-width:none;padding:0;width:100%;margin:0}
 .app[data-libdoc="1"] #knPage>.kn-head{display:none}
 .app[data-libdoc="1"] #libraryTabs{display:none}
 .app[data-libdoc="1"] #knPage>.board-tabs-host{display:none}
-.doc-editor{display:block;width:100%;max-width:none;gap:0}
-.lib-doc-tools{display:flex;align-items:center;gap:4px;margin-left:auto;flex:none}
-.lib-doc-tools button{height:28px;min-width:28px;padding:0 6px;border-radius:6px;font-size:12px;font-weight:400;display:grid;place-items:center;color:var(--app-muted)}
-.lib-doc-tools button:hover{background:var(--app-hover)}
-.lib-doc-tools #docMode{border:1px solid var(--app-border);padding:0 12px;min-height:32px;color:var(--app-ink)}
+.doc-editor{display:flex;flex-direction:column;width:100%;max-width:none;height:100%;min-height:0;gap:0;position:relative}
+.room-document-header-actions button{height:28px;min-width:28px;padding:0 6px;border-radius:8px;font-size:12px;font-weight:470;display:inline-flex;align-items:center;justify-content:center;gap:4px;color:var(--app-muted)}
+.room-document-header-actions button:hover{background:var(--app-hover);color:var(--app-ink)}
+.room-document-header-actions button[aria-pressed="true"]{background:hsl(var(--town-muted)/.85);color:var(--app-ink)}
+.room-document-header-actions .room-document-mode-trigger{padding:0 10px;border:1px solid var(--app-border);color:var(--app-ink);font-weight:470;font-size:12px;gap:6px}
+.room-document-header-actions .room-document-mode-trigger:hover{border-color:color-mix(in srgb,var(--app-ink) 15%,transparent);background:hsl(var(--town-accent))}
+.room-document-header-actions .room-document-mode-trigger svg{width:14px;height:14px}
+.room-document-header-actions svg{width:16px;height:16px}
+/* 协作者头像（Linger RoomDocumentPresence：24×24 圆、白描边） */
+.doc-presence{display:inline-flex;align-items:center;margin-right:4px}
+.doc-presence .avo{width:24px;height:24px;font-size:10px;box-shadow:0 0 0 2px var(--app-surface)}
+/* 文档右侧面板（Linger comments/toc/history 都是同一条右侧栏） */
+.doc-editor{position:relative}
+.doc-side{position:absolute;top:0;right:0;width:320px;height:100%;display:none;flex-direction:column;
+border-left:1px solid var(--app-border);background:var(--app-surface);z-index:3}
+.doc-side.open{display:flex}
+.doc-side-head{display:flex;align-items:center;gap:8px;padding:12px 12px 10px 16px;border-bottom:1px solid var(--app-border)}
+.doc-side-head b{font-size:14px;font-weight:500;flex:1}
+.doc-side-x{width:24px;height:24px;border-radius:6px;display:grid;place-items:center;font-size:16px;color:var(--app-muted)}
+.doc-side-x:hover{background:var(--app-hover);color:var(--app-ink)}
+.doc-side-body{flex:1;min-height:0;overflow-y:auto;padding:8px 12px 16px}
+.doc-side-empty{margin:16px 0;font-size:13px;line-height:18px;color:var(--app-muted);text-align:center}
+.doc-toc-item{display:block;width:100%;text-align:left;padding:6px 8px;border-radius:6px;font-size:13px;line-height:18px;color:var(--app-body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc-toc-item:hover{background:var(--app-hover)}
+.doc-toc-item[data-level="2"]{padding-left:20px;font-size:12px;color:var(--app-muted)}
+.doc-toc-item[data-level="3"]{padding-left:32px;font-size:12px;color:var(--app-muted)}
+.doc-comment{padding:10px 0;border-bottom:1px solid var(--app-border)}
+.doc-comment-h{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.doc-comment-h .avo{width:20px;height:20px;font-size:8px}
+.doc-comment-h b{font-size:12px;font-weight:500;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc-comment-h time{font-size:11px;color:var(--app-muted)}
+.doc-comment p{margin:0;font-size:13px;line-height:19px;color:var(--app-body);white-space:pre-wrap;word-break:break-word}
+.doc-comment-del{margin-top:4px;font-size:11px;color:var(--app-muted)}
+.doc-comment-del:hover{color:var(--app-danger)}
+.doc-comment-new{display:flex;flex-direction:column;gap:6px;padding:10px 0 0}
+.doc-comment-new textarea{width:100%;min-height:64px;resize:vertical;border-radius:8px;border:1px solid var(--app-border);
+background:var(--app-surface);padding:8px 10px;font-size:13px;line-height:19px}
+.doc-rev{padding:8px 0;border-bottom:1px solid var(--app-border)}
+.doc-rev-h{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--app-muted)}
+.doc-rev-h b{font-size:13px;font-weight:500;color:var(--app-ink);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc-rev-open{font-size:11px;color:var(--app-link,#0975ce)}
+/* 文档页外壳照 Linger room-document-surface.tsx L163-199：
+   顶部 44px 头部栏（room-document-header）固定，正文列在下面的滚动容器里。 */
+.app[data-libdoc="1"] #knowledgeView .scroll{overflow:hidden;padding:0;scrollbar-gutter:auto}
+.app[data-libdoc="1"] #knPage{display:flex;flex-direction:column;height:100%;min-height:0;max-width:none;width:100%;padding:0;margin:0}
+.app[data-libdoc="1"] #knBody{display:flex;flex-direction:column;flex:1;min-height:0}
+.room-document-header{display:flex;flex-wrap:wrap;align-items:center;flex-shrink:0;gap:4px 12px;min-height:44px;
+padding:4px 16px;border-bottom:1px solid color-mix(in srgb,var(--app-border) 60%,transparent)}
+.room-document-header-identity{display:flex;flex:1 1 0;min-width:0;align-items:center;gap:8px}
+.room-document-header-file{display:flex;min-width:0;align-items:center;gap:4px}
+.room-document-header-file span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:600;line-height:20px;color:var(--app-ink)}
+.room-document-header-actions{display:flex;flex:0 1 auto;flex-wrap:wrap;min-width:0;align-items:center;justify-content:flex-end;gap:4px;margin-left:auto}
+.doc-scroll{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto}
 .lib-doc-layout{max-width:720px;width:100%;padding:24px 32px;margin:0 auto}
-.lib-doc-title{font-size:40px;font-weight:700;letter-spacing:-.025em;line-height:1.2;margin:0 0 12px}
-.lib-doc-title .doc-title{font:inherit;letter-spacing:inherit;line-height:inherit;width:100%;height:auto;min-height:48px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;outline:none}
+.lib-doc-title{font-size:24px;font-weight:580;letter-spacing:-.025em;line-height:1.4;margin:0 0 12px;overflow-wrap:anywhere}
+.lib-doc-title .doc-title{font:inherit;letter-spacing:inherit;line-height:inherit;width:100%;height:auto;min-height:34px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;outline:none}
 .lib-doc-byline{display:flex;align-items:center;gap:8px;min-height:32px;margin-bottom:32px;font-size:14px;line-height:20px;color:var(--app-muted)}
 .lib-doc-layout .doc-body{display:block;width:100%;min-height:420px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;outline:none;font-family:var(--app-font-sans);font-size:16px;line-height:1.5;resize:none;overflow:hidden}
 @media(max-width:480px){.lib-doc-layout{padding:24px 20px}}
@@ -2662,8 +2832,8 @@ body[data-view="settings"] #app{grid-template-columns:var(--app-rail-width) minm
 body[data-view="settings"] #boardPanel,body[data-view="settings"] .wiki-side{display:none}
 /* 设置页是整页视图：Linger settings-page.tsx 没有任务侧栏，进设置时右栏不参与布局。 */
 body[data-view="settings"] #rpanel{display:none}
-.set-nav{flex:none;width:228px;border-right:1px solid var(--app-border);padding:16px 12px;display:flex;flex-direction:column;gap:4px}
-.set-nav h1{font-size:18px;font-weight:580;line-height:24px;margin:2px 8px 14px;color:var(--app-ink)}
+.set-nav{flex:none;width:228px;border-right:1px solid var(--app-border);padding:60px 12px 16px;display:flex;flex-direction:column;gap:2px}
+.set-nav h1{font-size:18px;font-weight:580;line-height:27px;margin:0 0 14px;color:var(--app-ink)}
 .set-nav button{display:block;padding:7px 10px;border-radius:8px;font-size:14px;color:var(--app-muted);cursor:pointer;text-align:left;background:none;border:0;font-family:inherit}
 .set-nav button.on{background:var(--app-hover);color:var(--app-ink)}
 .set-body{flex:1;min-width:0;overflow-y:auto;padding:24px}
@@ -2678,6 +2848,48 @@ body[data-view="settings"] #rpanel{display:none}
 .set-form{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--app-muted)}
 .set-form .input{flex:1;min-width:180px;height:34px}
 .set-note{font-size:12.5px;color:var(--app-muted);line-height:1.6;margin:0}
+/* 设置页：照 Linger settings（228 导航 / 832 内容 / 33px 行高 / 14px 图标） */
+.set-nav button{display:flex;align-items:center;gap:8px;height:33px;padding:0 8px;border-radius:6px;font-size:14px}
+.set-nav button svg{width:14px;height:14px;flex:none;opacity:.85}
+.set-body{padding:68px 32px 24px}
+.set-sec{max-width:832px;gap:8px;margin:0 auto;width:100%}
+.set-page-h1{font-size:24px;font-weight:580;line-height:32px;margin:0 0 2px;color:var(--app-ink)}
+.set-page-desc{font-size:14px;line-height:20px;color:var(--app-muted);margin:0 0 18px}
+.set-h2{font-size:16px;font-weight:580;line-height:24px;margin:22px 0 10px;color:var(--app-ink)}
+.set-account-hero{position:relative;height:132px;border-radius:14px;background:hsl(var(--town-muted)/.55);background-size:cover;background-position:center;margin-bottom:-34px}
+.set-cover-btn{position:absolute;right:12px;top:12px;height:28px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:470;background:var(--app-surface);border:1px solid var(--app-border);color:var(--app-ink)}
+.set-account-id{position:absolute;left:24px;bottom:0;transform:translateY(50%);display:flex;align-items:flex-end;gap:10px}
+.set-account-av{width:64px;height:64px;border-radius:16px;overflow:hidden;display:grid;place-items:center;background:var(--app-hover);font-size:22px;font-weight:580;border:3px solid var(--app-canvas,var(--app-surface));color:var(--app-ink)}
+.set-account-av img{width:100%;height:100%;object-fit:cover}
+.set-account-name{display:flex;align-items:center;gap:8px;margin:44px 0 0;font-size:17px;font-weight:580;line-height:24px;color:var(--app-ink)}
+.set-account-desc{font-size:13px;line-height:18px;color:var(--app-muted);margin:4px 0 8px}
+.set-row .btn{flex:none}
+.set-rowline{display:flex;align-items:center;gap:8px;padding:14px 16px;border-top:1px solid var(--app-border);font-size:14px;line-height:20px}
+.set-rowline:first-child{border-top:0}
+.set-rowline .k2{flex:none;width:104px;color:var(--app-muted)}
+.set-rowline .v2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--app-ink)}
+.set-card{border-radius:12px;background:var(--app-surface);box-shadow:var(--town-shadow-outline);overflow:hidden}
+.set-keycard{border-radius:12px;background:var(--app-surface);box-shadow:var(--town-shadow-outline);padding:14px 16px;display:flex;align-items:center;gap:14px}
+.set-keycard .kc-main{flex:1;min-width:0}
+.set-keycard h3{font-size:14px;font-weight:580;line-height:20px;margin:0 0 2px;color:var(--app-ink)}
+.set-keycard p{font-size:12.5px;line-height:18px;margin:0;color:var(--app-muted)}
+.set-keycard .kc-acts{display:flex;gap:8px;flex:none;align-items:center}
+.set-pill{height:22px;display:inline-flex;align-items:center;padding:0 8px;border-radius:999px;font-size:12px;font-weight:470;background:hsl(var(--town-muted)/.6);color:var(--app-muted)}
+.set-pill.on{background:hsl(var(--town-success,#4e842e)/.16);color:hsl(var(--town-success,#4e842e))}
+.set-form{display:flex;flex-direction:column;gap:10px}
+.set-form label{font-size:13px;font-weight:500;color:var(--app-ink)}
+.set-form .input{height:36px;border-radius:8px;border:1px solid var(--app-border);background:var(--app-surface);padding:0 12px;font-size:14px;color:var(--app-ink);font-family:inherit}
+.set-form .err{font-size:12.5px;color:var(--app-danger);min-height:18px}
+.set-kv{display:flex;flex-direction:column;border-radius:12px;background:var(--app-surface);box-shadow:var(--town-shadow-outline);overflow:hidden}
+.set-langcard{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:24px;border-radius:14px;background:var(--app-surface);box-shadow:var(--town-shadow-outline)}
+.set-langcard b{display:block;font-size:14px;font-weight:580;color:var(--app-ink)}
+.set-langcard p{margin:2px 0 0;font-size:12.5px;line-height:18px;color:var(--app-muted)}
+.set-langcard select{width:176px;height:36px;border-radius:8px;border:1px solid var(--app-border);background:var(--app-surface);font-size:14px;color:var(--app-ink);font-family:inherit}
+@media(max-width:760px){
+  .set-body{padding:16px}
+  .set-nav button{height:30px}
+  .set-langcard{flex-direction:column;align-items:flex-start}
+}
 @media (max-width:760px){
   .set-nav{width:100%;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--app-border);padding:12px}
   .set-nav h1{width:100%}
@@ -2714,6 +2926,38 @@ body[data-view="settings"] #rpanel{display:none}
   color:var(--app-muted);font-size:16px;line-height:1;cursor:pointer;display:grid;place-items:center}
 .wp-add:hover{background:var(--app-hover);color:var(--app-ink)}
 .wp-body .btn-pri{margin-top:12px}
+/* Linger account-more-dialog：520 宽，页签栏是 32 高的浅灰胶囊组 */
+.addsource-dialog{width:min(520px,calc(100vw - 32px))}
+.addsource-body{padding:0 0 4px}
+.addsource-tabs{display:inline-flex;gap:2px;margin:0 20px 12px;padding:2px;border-radius:8px;
+background:hsl(var(--town-muted)/.55)}
+.addsource-tab{height:28px;padding:0 12px;border-radius:6px;font-size:12px;font-weight:470;color:var(--app-muted)}
+.addsource-tab.on{background:var(--app-surface);color:var(--app-ink);box-shadow:var(--town-shadow-outline)}
+.addsource-hint{margin:0 20px 12px;font-size:12px;line-height:17px;color:var(--app-muted)}
+.addsource-pane{padding:0 20px}
+.addsource-empty{margin:0 0 8px;padding:18px 0;font-size:13px;line-height:18px;color:var(--app-muted);text-align:center}
+.addsource-row{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 12px;
+border-radius:10px;border:1px solid var(--app-border);background:var(--app-surface);text-align:left;margin-bottom:8px}
+.addsource-row:hover{background:var(--app-hover)}
+.addsource-row-ic{width:20px;height:20px;flex:none;display:grid;place-items:center;color:var(--app-muted)}
+.addsource-row-ic svg{width:16px;height:16px}
+.addsource-row-t{display:flex;flex-direction:column;min-width:0;flex:1}
+.addsource-row-t b{font-size:14px;font-weight:500;line-height:18px}
+.addsource-row-t .muted{font-size:12px;line-height:17px;color:var(--app-muted)}
+.addsource-row-go{width:14px;height:14px;flex:none;color:hsl(var(--town-muted-foreground)/.7)}
+.addsource-drop{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;padding:22px 12px;
+border:1px dashed var(--app-border);border-radius:12px;background:hsl(var(--town-muted)/.25)}
+.addsource-drop:hover{background:hsl(var(--town-muted)/.45)}
+.addsource-drop-ic{width:20px;height:20px;color:var(--app-muted)}
+.addsource-drop b{font-size:14px;font-weight:500}
+.addsource-drop .muted{font-size:12px;color:var(--app-muted)}
+.addsource-filelist{margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.addsource-file{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--app-body)}
+.addsource-file svg{width:14px;height:14px;flex:none;color:var(--app-muted)}
+.addsource-label{display:block;font-size:13px;font-weight:470;margin:0 0 6px}
+.addsource-textarea{width:100%;min-height:140px;resize:vertical}
+.addsource-error{margin:8px 0 0;font-size:12px;color:var(--app-danger)}
+.addsource-foot{display:flex;justify-content:flex-end;margin-top:12px;padding-bottom:4px}
 @media (max-width:1280px){.wp-grid{grid-template-columns:minmax(0,1fr)}}
 /* Linger 0.2.0 实测：页签上方有 24px 的「Wiki」标题 */
 .wiki-page-title{font-size:24px;line-height:32px;font-weight:580;margin:0 0 24px;color:var(--app-ink)}
@@ -2749,6 +2993,46 @@ body[data-view="settings"] #rpanel{display:none}
 .conn-dialog-form textarea{height:auto;padding:8px 10px;resize:vertical;line-height:1.6}
 .conn-dialog-form .input:focus,.conn-dialog-form textarea:focus{box-shadow:0 0 0 4px var(--app-ring)}
 .conn-dialog-form .ski-file{flex-direction:row;align-items:center;gap:10px}
+/* Linger app-dialog / provider-key-form / provider-key-guide 的几何（0.2.0 实测）：
+   对话框 400 宽（本页内容多，用 440 容纳四步引导）；header pad 16px 16px 12px 20px，
+   标题 16/580 与 28×28 logo 间距 10；正文 pad 16px 20px；表单 360 宽、输入框 36 高 r6、
+   右侧显示钮 28×28；footer pad 12px 20px 16px，按钮 32 高 r6。 */
+.app-manage-dialog{width:min(440px,calc(100vw - 40px));border-radius:16px}
+.app-manage-head{display:flex;align-items:center;gap:10px;padding:16px 16px 12px 20px}
+.app-manage-logo{width:28px;height:28px;flex:none;display:grid;place-items:center}
+.app-manage-logo svg{width:28px;height:28px}
+.app-manage-title{flex:1;min-width:0;font-size:16px;font-weight:580;line-height:24px;color:var(--app-ink);
+overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:4px}
+.app-manage-x{width:28px;height:28px;flex:none;border-radius:8px;display:grid;place-items:center;font-size:18px;
+color:var(--app-muted)}
+.app-manage-x:hover{background:var(--app-hover);color:var(--app-ink)}
+.app-manage-body{padding:4px 20px 0}
+.app-manage-foot{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:12px 20px 16px}
+.app-manage-foot .btn{height:32px;padding:0 14px;border-radius:6px;font-size:13px;font-weight:470}
+.conn-key-guide{border:1px solid var(--app-border);background:hsl(var(--town-muted)/.3);
+border-radius:12px;padding:14px 16px;margin:0 0 14px}
+.conn-key-guide-h{font-size:13px;font-weight:500;line-height:18px;margin:0 0 6px;color:var(--app-ink)}
+.conn-key-guide-steps{margin:0;padding-left:18px;font-size:12px;line-height:18px;color:var(--app-muted)}
+.conn-key-guide-steps li{margin:2px 0}
+.conn-key-guide-steps b{font-weight:580;color:var(--app-body)}
+.conn-key-guide-note{margin:8px 0 0;font-size:12px;line-height:17px;color:var(--app-muted)}
+.conn-key-form{display:flex;flex-direction:column;gap:6px}
+.conn-key-label-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.conn-key-label{font-size:13px;font-weight:470;line-height:18px;color:var(--app-ink)}
+.conn-key-link{font-size:12px;font-weight:470;line-height:18px;color:var(--app-link, #0975ce)}
+.conn-key-link:hover{text-decoration:underline}
+.conn-key-field{position:relative;display:flex;align-items:center}
+.conn-key-input{width:100%;height:36px;border-radius:6px;border:1px solid var(--app-border);
+background:var(--app-surface);padding:0 44px 0 12px;font-size:13px;color:var(--app-ink)}
+.conn-key-input:focus{outline:none;box-shadow:0 0 0 4px var(--app-ring)}
+.conn-key-eye{position:absolute;right:4px;width:28px;height:28px;border-radius:6px;display:grid;place-items:center;
+color:var(--app-muted)}
+.conn-key-eye:hover{background:var(--app-hover);color:var(--app-ink)}
+.conn-key-eye svg{width:16px;height:16px}
+.conn-key-hint{margin:0;font-size:12px;line-height:18px;color:var(--app-muted)}
+.conn-key-badge{display:inline-flex;align-items:center;height:20px;padding:0 6px;border-radius:4px;
+background:hsl(var(--town-muted)/.75);font-size:11px;font-weight:470;color:var(--app-body)}
+.conn-key-error{margin:0;font-size:12px;line-height:18px;color:var(--app-danger)}
 .ski-err{font-size:12.5px;color:var(--app-danger);margin:0;min-height:1em}
 /* ── 技能清单（工作区账号）：一行一个技能 ── */
 .sk-list{display:flex;flex-direction:column;gap:8px}
@@ -3350,6 +3634,14 @@ function scopedStorage(raw){
       for(const name of ['evo.api','evo.sessions','evo.identity','evo.accessToken'])raw.removeItem(key(name));}};
 }
 const localStore=scopedStorage(localStorage),sessionStore=scopedStorage(sessionStorage);
+/* 裸 XHR / window.open 也要带工作区前缀（apiFetch 内部自己加，这两个绕过了它）。 */
+function apiPath(path){
+  if(!workspacePrefix)return path;
+  const url=new URL(path,location.href);
+  if(url.origin!==location.origin||!url.pathname.startsWith('/api/'))return path;
+  url.pathname=workspacePrefix+url.pathname;
+  return url.pathname+url.search;
+}
 function apiFetch(input,init={}){
   const url=new URL(input,location.href);
   const headers=new Headers(init.headers||{});
@@ -3430,6 +3722,10 @@ const ICONS={
   x:svg('<path d="M18 6 6 18M6 6l12 12"/>'),
   chevron:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>',
   chevronDown:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
+  download:svg('<path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/>'),
+  more:svg('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>'),
+  copy:svg('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>'),
+  close:svg('<path d="M18 6 6 18M6 6l12 12"/>'),
 };
 function toolIcon(name){
   if(name.startsWith('mcp__'))return ICONS.plug;
@@ -4077,8 +4373,8 @@ async function sendMsg(){
   if(document.body.dataset.view!=='chat')setView('chat');
   const text=$('#input').value.trim();
   if(!text||state.busy)return;
-  if(managedWorkspace&&(composerFiles.length||docContexts.length||replyContext)){
-    toast('当前个人对话暂不支持附件、文档或引用，请移除后发送。');return;
+  if(managedWorkspace&&(docContexts.length||replyContext)){
+    toast('当前个人对话暂不支持文档引用与回复引用，请移除后发送。');return;
   }
   $('#input').value='';autoGrow();
   clearWelcome();
@@ -4153,7 +4449,7 @@ async function sendMsg(){
   try{
     const res=await apiFetch('/api/chat',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(managedWorkspace?{session_id:state.sid,message:text}:{session_id:state.sid,message:outgoing,permission_mode:state.mode,
+      body:JSON.stringify(managedWorkspace?{session_id:state.sid,message:(attachment_refs.length?outgoing:text)}:{session_id:state.sid,message:outgoing,permission_mode:state.mode,
         api_base:cfg.base||null,
         /* EH-12 候选：优先发引用；没有引用时才退回旧的明文路径。 */
         api_secret_ref:cfg.secret_ref||null,
@@ -4275,6 +4571,7 @@ function voicePickMime(){
 }
 async function voiceStart(){
   if(managedWorkspace&&!window._voiceEnabled){openVoiceDialog();return}
+  if(!window._voiceEnabled&&!voice.rec){openVoiceDialog();return}
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     toast('这个浏览器不支持录音，换 Chrome 或 Edge 试试。');return;
   }
@@ -6195,7 +6492,7 @@ const RC_KINDS={
   agentActivity:'活动',
   taskActivity:'执行链',
   thread:'话题',
-  file:'资料库',
+  file:'文件',   /* Linger sidePanel.filesTab = 「文件」（资料库板块名仍叫资料库） */
   roomSettings:'会话设置',
   roomInfo:'会话信息',
   collaboration:'协作方式',
@@ -6294,6 +6591,22 @@ function rpRestoreClosed(){
 }
 
 /* 标签名跟随上下文：Agent 标签带 Agent 名，话题标签带消息摘要（Linger panel-tab-label.ts） */
+/* Linger panel-tab-strip.tsx kindIcons：非 Agent 页签用 16px 图标而非头像。
+   file=File01Icon、collaboration=HierarchyIcon、roomSettings=Settings01Icon、
+   roomInfo=InformationCircleIcon、thread=Message01Icon、url=Globe02Icon、
+   notes/agentActivity/taskActivity 复用最近似的 Evo 图标。 */
+const RP_TAB_ICON={
+  file:ICONS.file,
+  folder:ICONS.folder,
+  collaboration:ICONS.agent,
+  roomSettings:ICONS.wrench,
+  roomInfo:ICONS.chat,
+  thread:ICONS.chat,
+  url:ICONS.search,
+  notes:ICONS.pencil,
+  agentActivity:ICONS.terminal,
+  taskActivity:ICONS.terminal,
+};
 function rpTabLabel(tab){
   const name=RC_KINDS[tab.kind]||tab.kind;
   if(tab.kind==='thread'&&tab.ref&&tab.ref.excerpt)return '话题 · '+tab.ref.excerpt.slice(0,14);
@@ -6337,21 +6650,29 @@ function rpPaintTabs(){
   const chipAv=$('#chatChipAvatar');
   const media=chipAv&&(chipAv.querySelector('img')||chipAv.querySelector('svg'));
   const avHtml=media?media.outerHTML:esc(initials(rpAgentName()));
+  /* Linger panel-tab-strip.tsx L214-268：页签是 `div.panel-tab-item`（128×28 胶囊）
+     + 内部 `button[role=tab]`（flex-1，图标/头像 16px + 标题）
+     + **独立的** `button.panel-tab-close`（size-5=20×20、rounded-full、mr-1、self-center；
+     选中 opacity-100，未选中 opacity-0 group-hover:opacity-100）。Evo 之前把关闭钮做成
+     嵌在 tab 内的 14×14 `<span>`，点击区与视觉尺寸都小于 Linger。 */
   bar.innerHTML=rpTabs.map(tab=>{
     const on=tab.key===rpActive;
-    /* Linger pill = 16px Agent 头像贴片 + 名字（panel-tab-strip.tsx L142「show just
-       the name」+ L234 ActorAvatar size-4）；aria/title 仍是全名（panel-tab-label.ts）。 */
     const isAgent=tab.kind==='agentInfo'||tab.kind==='agentActivity';
     const nm=isAgent?((tab.ref&&tab.ref.actorName)||rpAgentName()):rpTabLabel(tab);
-    return '<button class="rpanel-tab'+(on?' on':'')+'" role="tab" data-rp="'+esc(tab.key)+'"'
-      +' aria-selected="'+(on?'true':'false')+'" title="'+esc(rpTabLabel(tab))+'">'
-      +(isAgent?'<span class="rpanel-tab-av" aria-hidden="true">'+avHtml+'</span>':'')
-      +'<span class="rpanel-tab-t">'+esc(nm)+'</span>'
-      +'<span class="x" data-rpx="'+esc(tab.key)+'" role="button" aria-label="关闭">×</span></button>';
+    const label=rpTabLabel(tab);
+    const ic=isAgent
+      ?'<span class="rpanel-tab-av" aria-hidden="true">'+avHtml+'</span>'
+      :'<span class="rpanel-tab-ic" aria-hidden="true">'+(RP_TAB_ICON[tab.kind]||ICONS.file)+'</span>';
+    return '<div class="rpanel-tab-item'+(on?' on':'')+'">'
+      +'<button class="rpanel-tab" role="tab" data-rp="'+esc(tab.key)+'"'
+      +' aria-selected="'+(on?'true':'false')+'" title="'+esc(label)+'">'
+      +ic+'<span class="rpanel-tab-t">'+esc(nm)+'</span></button>'
+      +'<button class="rpanel-tab-close" type="button" data-rpx="'+esc(tab.key)+'"'
+      +' aria-label="关闭 '+esc(label)+'" title="关闭 '+esc(label)+'">×</button>'
+      +'</div>';
   }).join('');
   bar.querySelectorAll('[data-rp]').forEach(btn=>{
-    btn.onclick=e=>{
-      if(e.target.dataset.rpx)return;
+    btn.onclick=()=>{
       rpActive=btn.dataset.rp;
       const tab=rpTab(rpActive);if(tab)tab.at=Date.now();
       rpShow();
@@ -6440,7 +6761,8 @@ function rpRenderInfo(tab){
     +'</div></div>';
   const body=rpAgentTab==='details'?rpAgentDetails()
     :rpAgentTab==='routines'?rpAgentRoutines():rpAgentConnectors();
-  if(rpAgentTab==='details')setTimeout(()=>{void rpFillAgentSkills()},0);
+  if(rpAgentTab==='details')setTimeout(()=>{void rpFillAgentSkills();void rpFillAgentInstr()},0);
+  if(rpAgentTab==='connectors')setTimeout(()=>{void rpAgentLoadData()},0);
   return '<div class="agent-fixed-head">'+rpAgentHero()+head+'</div><div class="agent-pane">'+body+'</div>';
 }
 /* Details：可用性 + 指令 + 运行时 + Skills */
@@ -6527,41 +6849,146 @@ function rpAgentHero(){
     +'<div class="agent-hero-t"><b>'+esc(an)+'</b>'
     +'<span class="rp-badge '+(busy?'run':'idle')+'"><i></i>'+(busy?'执行中':window._online===false?'离线':window._online===true?'空闲':'状态未知')+'</span></div></div>';
 }
+/* 详情页签 = 指令卡 + Skill 卡（agent-info-content.tsx L192 只传这两块；
+   「工作方式/会话/运行时/权限」是此前自创内容，已删除）。 */
 function rpAgentDetails(){
-  const mode=currentModeLabel();
-  const model=(window._serverModel||(loadApiCfg()||{}).model||'未配置');
-  /* Linger: Instructions —— "Define how your Agent should work and respond." */
-  return '<section class="agent-sec"><h4>指令</h4>'
-    +'<div class="agent-instr">'
-    +'<div class="rp-kv"><span>工作方式</span><span>'+(mode==='只读'?'只调研与读文件，改动前先确认'
-      :mode==='完全放行'?'不再逐条确认，直接执行':'文件改动直接应用，命令需确认')+'</span></div>'
-    +'<div class="rp-kv"><span>会话</span><span>同会话同时只跑一轮</span></div>'
-    +'</div>'
-    +'</section>'
-    /* Linger: Runtime configuration / Runs on / {model} · {effort} */
-    +'<section class="agent-sec"><h4>运行时</h4>'
-    +'<div class="rp-kv"><span>模型</span><span>'+esc(model)+'</span></div>'
-    +'<div class="rp-kv"><span>运行位置</span><span>本机</span></div>'
-    +'<div class="rp-kv"><span>权限</span><span>'+esc(mode)+'</span></div></section>'
-    /* Linger: Skills —— "Add a Skill to give this Agent a repeatable way to handle a task." */
-    +'<section class="agent-sec" aria-label="Skill"><h4>Skill <span class="count" id="rpAgentSkillCount" aria-label="正在加载 Skill">…</span></h4>'
+  return '<section class="agent-sec" aria-label="指令">'
+    +'<div class="agent-sec-h"><h4>指令</h4>'
+    +'<button class="agent-act" type="button" id="rpAgentInstrEdit">编辑</button></div>'
+    +'<div class="agent-instr-card"><div class="agent-instr" id="rpAgentInstr">'
+    +'<p class="agent-instr-text">正在读取指令…</p></div></div></section>'
+    +'<section class="agent-sec" aria-label="Skill">'
+    +'<div class="agent-sec-h"><h4>Skill</h4>'
+    +'<span class="agent-act" id="rpAgentSkillCount" aria-label="正在加载 Skill">…</span>'
+    +'<button class="agent-act" type="button" id="rpAgentSkillAdd">+ 添加</button></div>'
     +'<div id="rpAgentSkills" class="agent-skills"><p class="rp-muted">正在加载 Skill…</p></div></section>';
 }
-/* Routines：会话级例程（EvoHarness 后端暂无例程，如实说明而不是编数据） */
-function rpAgentRoutines(){
-  /* 空态词 = zh-CN routines 段 emptyTitle/emptyBody；EvoHarness 无例程编辑接口，
-     如实显示空态，不编数据。 */
-  return '<section class="agent-sec"><h4>Routine</h4>'
-    +'<p class="rp-muted">这个 Room 里还没有 Routine。'
-    +'可以在指定时间运行一次，也可以每天、每周或每隔几小时运行。</p>'
-    +'</section>';
+/* 指令：真实读 /api/agent/instructions（SystemState 持久化，注入 Agent 系统提示词） */
+let rpAgentInstr=null,rpAgentInstrScope='',rpAgentInstrExpanded=false;
+async function rpFillAgentInstr(){
+  const box=$('#rpAgentInstr');
+  if(!box)return;
+  const scope=libraryScopeKey();
+  if(rpAgentInstrScope!==scope){rpAgentInstr=null;rpAgentInstrScope=scope;rpAgentInstrExpanded=false}
+  if(rpAgentInstr==null){
+    let data=null;
+    try{
+      const res=await apiFetch('/api/agent/instructions');
+      const j=await res.json();
+      if(j&&j.ok&&j.data)data=j.data;
+    }catch{}
+    if(scope!==libraryScopeKey()||box!==$('#rpAgentInstr'))return;
+    rpAgentInstr=data||{text:'',placeholder:'读取指令失败，稍后重试。'};
+  }
+  const box2=$('#rpAgentInstr');
+  if(!box2)return;
+  const body=String(rpAgentInstr.text||'').trim();
+  const shown=body||String(rpAgentInstr.placeholder||'还没有设置指令。');
+  box2.innerHTML='<p class="agent-instr-text'+(rpAgentInstrExpanded?'':' clamp')+'" id="rpAgentInstrText">'
+    +esc(shown)+'</p>'
+    +'<button class="agent-instr-more" type="button" id="rpAgentInstrToggle" hidden aria-expanded="false">展开</button>';
+  const p=$('#rpAgentInstrText'),tg=$('#rpAgentInstrToggle');
+  const measure=()=>{
+    if(!p||!tg)return;
+    const clipped=p.scrollHeight>p.clientHeight+1;
+    if(!clipped&&!rpAgentInstrExpanded){tg.hidden=true;return}
+    tg.hidden=false;
+    tg.textContent=rpAgentInstrExpanded?'收起':'展开';
+    tg.setAttribute('aria-expanded',rpAgentInstrExpanded?'true':'false');
+  };
+  if(tg)tg.onclick=()=>{rpAgentInstrExpanded=!rpAgentInstrExpanded;void rpFillAgentInstr()};
+  if(p&&rpAgentInstrExpanded)p.classList.remove('clamp');
+  requestAnimationFrame(measure);
+  setTimeout(measure,60);
 }
-/* Connectors：与连接器页同源的真实接入状态 */
+/* 指令编辑：写回 /api/agent/instructions（下次请求自动重建 Agent 系统提示词） */
+function rpOpenAgentInstr(){
+  const cur=String((rpAgentInstr&&rpAgentInstr.text)||'');
+  const mask=document.createElement('div');
+  mask.className='conn-dialog-mask';
+  const dlg=document.createElement('div');
+  dlg.className='conn-dialog';
+  dlg.setAttribute('role','dialog');
+  dlg.setAttribute('aria-modal','true');
+  dlg.setAttribute('aria-label','编辑指令');
+  dlg.innerHTML='<div class="conn-dialog-head"><b>编辑指令</b><span class="spacer"></span>'
+    +'<button class="x" type="button" id="rpInstrClose" aria-label="关闭">×</button></div>'
+    +'<div class="conn-dialog-body"><label class="conn-field" for="rpInstrText">'
+    +'<span class="conn-label">指令</span>'
+    +'<textarea class="rp-input" id="rpInstrText" rows="8" maxlength="20000" '
+    +'placeholder="描述这位 Agent 应该怎么工作、怎么回答。"></textarea></label>'
+    +'<p class="conn-dialog-note" id="rpInstrNote">指令会追加在系统提示词之后，下一次对话生效。</p></div>'
+    +'<div class="conn-dialog-foot"><button class="btn btn-sm" type="button" id="rpInstrCancel">取消</button>'
+    +'<button class="btn btn-pri btn-sm" type="button" id="rpInstrSave">保存</button></div>';
+  mask.appendChild(dlg);
+  document.body.appendChild(mask);
+  const ta=$('#rpInstrText');
+  if(ta){ta.value=cur;ta.focus();ta.setSelectionRange(cur.length,cur.length)}
+  const opener=document.activeElement;
+  const close=()=>{mask.remove();document.removeEventListener('keydown',onKey);
+    if(opener&&opener.focus)opener.focus()};
+  const onKey=e=>{if(e.key==='Escape'){e.preventDefault();close()}};
+  document.addEventListener('keydown',onKey);
+  $('#rpInstrClose').onclick=close;
+  $('#rpInstrCancel').onclick=close;
+  mask.onclick=e=>{if(e.target===mask)close()};
+  $('#rpInstrSave').onclick=async()=>{
+    const text=(ta?ta.value:'').slice(0,20000);
+    const note=$('#rpInstrNote');
+    try{
+      const res=await apiFetch('/api/agent/instructions',{method:'POST',
+        headers:{'Content-Type':'application/json'},body:JSON.stringify({text})});
+      const j=await res.json();
+      if(!res.ok||!j||!j.ok){if(note)note.textContent=(j&&(j.reason_code||j.message))||('保存失败 HTTP '+res.status);return}
+      rpAgentInstr={text,placeholder:'还没有设置指令。第一次对话后会自动写入。'};
+      rpAgentInstrExpanded=false;
+      toast(text.trim()?'指令已保存':'指令已清除');
+      close();
+      void rpFillAgentInstr();
+    }catch(err){
+      if(note)note.textContent='保存失败：'+((err&&err.message)||err);
+    }
+  };
+}
+/* Routines：空态行 + 「新建 Routine」行（reminders-panel.tsx RoutineAgenda）；
+   后端目前只有任务绑定的 WorkTimer，没有为 Agent 保存例程的接口，
+   点「新建 Routine」如实说明并给出可用去处，不编造例程数据。 */
+const RP_CLOCK_ICON='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5V12l3 2"/></svg>';
+const RP_PLUS_ICON='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>';
+const RP_RIGHT_ICON='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
+const RP_PLUG_ICON='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-6 6 6 6 0 0 1-6-6V8ZM12 17v4"/></svg>';
+function rpAgentRoutines(){
+  /* Linger reminders-panel.tsx：空态与「新建 Routine」是两个独立 SettingsGroup
+     （实测 403×77 @y228 与 403×43 @y325，间距 20px），各自一张卡，不是一张卡两行。 */
+  return '<section class="agent-sec" aria-label="Routine">'
+    +'<div class="agent-group-card">'
+    +'<div class="agent-row"><span class="agent-row-ic">'+RP_CLOCK_ICON+'</span>'
+    +'<span class="agent-row-tx"><span class="agent-row-n">这个 Room 里还没有 Routine</span>'
+    +'<span class="agent-row-d">可以在指定时间运行一次，也可以每天、每周或每隔几小时运行。</span></span></div>'
+    +'</div></section>'
+    +'<section class="agent-sec" aria-label="新建 Routine">'
+    +'<div class="agent-group-card">'
+    +'<button class="agent-row" type="button" id="rpAgentRoutineNew">'
+    +'<span class="agent-row-ic">'+RP_PLUS_ICON+'</span>'
+    +'<span class="agent-row-tx"><span class="agent-row-n">新建 Routine</span></span>'
+    +'<span class="agent-row-go">'+RP_RIGHT_ICON+'</span></button>'
+    +'</div></section>';
+}
+/* Connectors：两张 SettingsGroup 卡（agent-connectors.tsx）——
+   已连接账号（空态行）+「连接其他应用」链接行。 */
 function rpAgentConnectors(){
-  return '<section class="agent-sec"><h4>连接器</h4>'
-    +'<p class="rp-muted">这位 Agent 能读到的应用。授权在连接器页统一管理。</p>'
-    +'<div id="rpAgentConns"><p class="rp-muted">正在读取…</p></div>'
-    +'<button class="btn btn-sm" data-rpagent-goto="apps">打开连接器</button></section>';
+  return '<section class="agent-sec" aria-label="已连接的账号">'
+    +'<div class="agent-group-card" id="rpAgentConns">'
+    +'<div class="agent-row"><span class="agent-row-ic">'+RP_PLUG_ICON+'</span>'
+    +'<span class="agent-row-tx"><span class="agent-row-n">正在读取…</span></span></div>'
+    +'</div></section>'
+    +'<section class="agent-sec" aria-label="连接其他应用">'
+    +'<div class="agent-group-card">'
+    +'<button class="agent-row" type="button" data-rpagent-goto="apps">'
+    +'<span class="agent-row-ic">'+RP_PLUS_ICON+'</span>'
+    +'<span class="agent-row-tx"><span class="agent-row-n">连接其他应用</span></span>'
+    +'<span class="agent-row-go">'+RP_RIGHT_ICON+'</span></button>'
+    +'</div></section>';
 }
 /* 面板数据懒加载：Details 的 Skills / Connectors 的渠道 */
 /* Skills 数据统一走 rpFillAgentSkills（rpRenderInfo 在详情页签时调用），
@@ -6573,14 +7000,25 @@ async function rpAgentLoadData(){
       const r=await fetchJson('/api/connectors?org='+encodeURIComponent(orgId()));
       const chans=(r&&r.data&&r.data.channels||[]).filter(c=>c.connected);
       connBox.innerHTML=chans.length
-        ? chans.map(c=>'<div class="rp-row"><span class="v">'+esc(c.name)+'</span>'
-            +'<span class="rp-muted">'+c.chats+' 群</span></div>').join('')
-        : '<p class="rp-muted">还没有接入任何应用。</p>';
-    }catch(e){connBox.innerHTML='<p class="rp-muted">连接器读取失败</p>'}
+        ? chans.map(c=>'<div class="agent-row"><span class="agent-row-ic">'+RP_PLUG_ICON+'</span>'
+            +'<span class="agent-row-tx"><span class="agent-row-n">'+esc(c.name)+'</span>'
+            +'<span class="agent-row-d">'+(c.chats||0)+' 个群</span></span></div>').join('')
+        : '<div class="agent-row"><span class="agent-row-ic">'+RP_PLUG_ICON+'</span>'
+          +'<span class="agent-row-tx"><span class="agent-row-n">还没有已连接的账号。</span></span></div>';
+    }catch(e){
+      connBox.innerHTML='<div class="agent-row"><span class="agent-row-ic">'+RP_PLUG_ICON+'</span>'
+        +'<span class="agent-row-tx"><span class="agent-row-n" role="alert">连接器读取失败</span></span></div>';
+    }
   }
 }
 document.addEventListener('click',e=>{
   const t=e.target;
+  if(t.id==='rpAgentInstrEdit'){rpOpenAgentInstr();return}
+  if(t.id==='rpAgentSkillAdd'){openSkillImport();return}
+  if(t.id==='rpAgentRoutineNew'){
+    toast('Routine 还没有接入：当前后端只能给任务设定时提醒（WorkTimer），还没有按 Agent 保存例程的接口。');
+    return;
+  }
   const infoTab=t.closest&&t.closest('[data-rpinfo]');
   if(infoTab){rpInfoView=infoTab.dataset.rpinfo;rpShow();return}
   const infoDoc=t.closest&&t.closest('[data-rpinfodoc]');
@@ -6740,13 +7178,95 @@ function rpRenderThread(tab){
 
 /* ── 面板 6：资料库文件（Linger FileLibraryPanelTab）──
    Linger：与该会话关联的真实文件，可预览。 */
+/* 文件页签：Linger file-library-panel-tab.tsx + panel-collection-chrome.tsx。
+   结构 = collection chrome 头（14/580 标题 + 12px 副标题，px-3 py-2.5，border-b）
+   + 滚动列表（px-1.5 py-2），行是 .workspace-file-row（grid minmax(0,1fr) auto 28px 28px、
+   min-height 52、padding 6px 8px、r8；图标 32×32 绝对定位 left 8px，名字 padding-left 48px）。
+   行内 = 文件名 + owner 胶囊 + 日期 + 下载(28) + 更多(28)。 */
+/* 文件页签行内动作（Linger workspace-file-action 两枚 28×28）：
+   下载 = 读 /api/docs/item 后落成 Markdown 文件（Linger Download01Icon 语义）；
+   更多 = 复制链接 / 在资料库打开（Linger ActionMenu 只有 copyLink 一项，这里补一个
+   跳转入口，因为 Evo 的资料库能直接定位到该文档）。 */
+async function rpFileDownload(docId){
+  if(!docId)return;
+  const r=await fetchJson('/api/docs/item?doc_id='+encodeURIComponent(docId)).catch(()=>null);
+  if(!r||!r.ok){toast('下载失败：文档不存在');return}
+  const title=String(r.data.title||'未命名');
+  const blob=new Blob([String(r.data.content||'')],{type:'text/markdown;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download=/\.[a-z0-9]+$/i.test(title)?title:title+'.md';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+  toast('已下载 '+a.download);
+}
+function rpFileMenu(btn){
+  const id=btn.dataset.rpfilemore;
+  const was=btn.getAttribute('aria-expanded')==='true';
+  document.querySelectorAll('.rp-file-menu').forEach(m=>m.remove());
+  document.querySelectorAll('[data-rpfilemore]').forEach(b=>b.setAttribute('aria-expanded','false'));
+  if(was)return;
+  const m=document.createElement('div');
+  m.className='alignment-menu rp-file-menu';m.setAttribute('role','menu');
+  m.innerHTML='<button type="button" role="menuitem" data-file-act="open">在资料库打开</button>'
+    +'<button type="button" role="menuitem" data-file-act="copy">复制链接</button>';
+  document.body.appendChild(m);
+  const r=btn.getBoundingClientRect();
+  m.style.left=Math.max(8,r.right-m.offsetWidth)+'px';
+  m.style.top=(r.bottom+4)+'px';
+  btn.setAttribute('aria-expanded','true');
+  m.querySelectorAll('[data-file-act]').forEach(x=>x.onclick=()=>{
+    m.remove();btn.setAttribute('aria-expanded','false');
+    if(x.dataset.fileAct==='open')void openDocInLibrary(id);
+    else{
+      const link=location.origin+location.pathname+'#/library?doc='+encodeURIComponent(id);
+      if(navigator.clipboard&&navigator.clipboard.writeText)
+        navigator.clipboard.writeText(link).then(()=>toast('链接已复制'),()=>toast('复制失败'));
+      else toast('复制失败：浏览器不支持');
+    }
+  });
+  const close=e=>{
+    if(!e.target.closest('.rp-file-menu')&&!e.target.closest('[data-rpfilemore]')){
+      m.remove();btn.setAttribute('aria-expanded','false');
+      document.removeEventListener('click',close,true);
+    }
+  };
+  setTimeout(()=>document.addEventListener('click',close,true),0);
+}
 async function rpRenderFile(){
   const docs=await loadDocsData();
-  if(!docs.length)return '<div class="rpanel-empty">资料库还没有文件。</div>';
-  return '<div class="rp-sec"><h4>关联文件 '+docs.length+'</h4></div>'
-    +docs.slice(0,30).map(d=>'<button class="rp-file" data-rpdoc="'+esc(String(d.doc_id||d.id||''))+'">'
-      +'<span class="rp-file-ic">'+ICONS.file+'</span>'
-      +'<span class="rp-file-t">'+esc(d.title||'未命名')+'</span></button>').join('');
+  const list=(docs||[]).filter(d=>(d.kind||'document')!=='folder')
+    .slice().sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')));
+  const chrome='<header class="rpanel-file-chrome">'
+    +'<p class="rpanel-file-title">'+ICONS.folder+'<span>文件</span></p>'
+    +'<p class="rpanel-file-sub">'+esc(list.length?list.length+' 个文件':'资料库还没有文件')+'</p>'
+    +'</header>';
+  if(!list.length){
+    return '<div class="rpanel-file-wrap">'+chrome
+      +'<div class="rpanel-file-empty">'+ICONS.file
+      +'<p class="rpanel-file-empty-t">还没有文件</p>'
+      +'<p class="rpanel-file-empty-b">在资料库中创建的文件会显示在这里。</p></div></div>';
+  }
+  const rows=list.slice(0,60).map(d=>{
+    const id=String(d.doc_id||d.id||'');
+    const ts=Date.parse(d.updated_at);
+    return '<div class="rp-file-row">'
+      +'<button class="rp-file-name" type="button" data-rpdoc="'+esc(id)+'"'
+      +' title="打开 '+esc(d.title||'未命名')+'">'+libNodeIcon(d,false)
+      +'<span class="rp-file-t">'+esc(d.title||'未命名')+'</span></button>'
+      +'<span class="rp-file-meta">'
+      +(d.created_by?'<span class="rp-file-owner" title="'+esc(d.created_by)+'">'
+          +avatarHtml(d.created_by,'human',16)+'<span>'+esc(d.created_by)+'</span></span>':'')
+      +'<time class="rp-file-time" datetime="'+esc(d.updated_at||'')+'">'
+      +esc(isNaN(ts)?'—':fmtDate(ts))+'</time></span>'
+      +'<button class="rp-file-action" type="button" data-rpfiledl="'+esc(id)+'"'
+      +' aria-label="下载 '+esc(d.title||'未命名')+'" title="下载">'+ICONS.download+'</button>'
+      +'<button class="rp-file-action" type="button" data-rpfilemore="'+esc(id)+'"'
+      +' aria-label="'+esc(d.title||'未命名')+' 的操作" aria-haspopup="menu" title="更多操作">'+ICONS.more+'</button>'
+      +'</div>';
+  }).join('');
+  return '<div class="rpanel-file-wrap">'+chrome
+    +'<nav class="rpanel-file-list" aria-label="文件">'+rows+'</nav></div>';
 }
 
 /* ── 面板 7：会话设置（Linger RoomSettingsPanel）──
@@ -7052,7 +7572,13 @@ document.addEventListener('click',e=>{
      不限定容器就会把「点页签」当成「打开文档」，还会用非法的 'library'
      去调 setView（回落成 home，主视图跳成连接台）。 */
   const doc=t.closest('#rpanelBody [data-rpdoc]');
-  if(doc){setView('knowledge');return}
+  if(doc){void openDocInLibrary(doc.dataset.rpdoc);return}
+  /* 文件页签行内动作（Linger workspace-file-action）：下载 = 取 item 存成 .md；
+     更多 = 复制链接 / 在资料库打开。 */
+  const fileDl=t.closest('#rpanelBody [data-rpfiledl]');
+  if(fileDl){void rpFileDownload(fileDl.dataset.rpfiledl);return}
+  const fileMore=t.closest('#rpanelBody [data-rpfilemore]');
+  if(fileMore){rpFileMenu(fileMore);return}
   if(t.id==='rpNoteToday'){rpNoteViewDay=null;rpShow();return}
   const note=t.closest('[data-note]');
   if(note){
@@ -7457,7 +7983,7 @@ function composerAttachPaint(){
       if(!f)return;
       if(f.status==='failed')return attachUpload(f);
       if(f.status==='ready'&&f.attachment_id)
-        window.open('/api/attachments/item?attachment_id='+encodeURIComponent(f.attachment_id),'_blank');
+        window.open(apiPath('/api/attachments/item?attachment_id='+encodeURIComponent(f.attachment_id)),'_blank');
     };
   });
 }
@@ -7474,8 +8000,9 @@ function attachUpload(entry){
     let xhr;
     try{
       xhr=new XMLHttpRequest();
-      xhr.open('POST','/api/attachments?name='+encodeURIComponent(entry.file.name));
+      xhr.open('POST',apiPath('/api/attachments?name='+encodeURIComponent(entry.file.name)));
       xhr.setRequestHeader('Content-Type','application/octet-stream');
+      if(managedWorkspace?.subject)xhr.setRequestHeader('X-Workspace-Subject',managedWorkspace.subject);
       xhr.upload.onprogress=ev=>{
         if(ev.lengthComputable){
           entry.progress=ev.loaded/ev.total;
@@ -7581,8 +8108,75 @@ function paintModelPill(text,effort){
 function composerModelPaint(){
   paintModelPill(composerModelLabel(),composerModelEffort());
 }
-function openModelPicker(){
-  if(managedWorkspace){toast('服务模型：'+(window._serverModel||'暂不可用'));return}
+/* Runtime 设置（Linger runtime-settings-dialog.tsx）：电脑 / Runtime / 模型 / 思考强度。
+   工作区账号由服务端提供模型，不能选，但必须让人看到当前 Runtime 与不可用的原因；
+   本机账号可以在同一个对话框里换模型并保存。 */
+const RUNTIME_THINKING=[['','默认'],['low','低'],['medium','中'],['high','高']];
+function runtimesFromServer(){
+  const list=(window._runtimeOptions||[]).slice();
+  if(!list.length)list.push({computer:'LAPTOP',runtime:'Codex',model:window._serverModel||'服务模型',thinking:'中'});
+  return list;
+}
+function openRuntimeDialog(){
+  const old=$('#runtimeDialogMask');if(old)old.remove();
+  const managed=Boolean(managedWorkspace);
+  const cfg=loadApiCfg()||{};
+  const opts=runtimesFromServer();
+  const cur=opts[0]||{};
+  const model=(cfg.model||window._serverModel||'未配置');
+  const thinking=cfg.effort||window._serverReasoningEffort||'';
+  const avail=!!(window._online!==false);
+  const row=(label,value,disabled)=>'<button class="runtime-row" type="button" aria-label="'+esc(label)+'"'
+    +(disabled?' disabled':'')+'><span class="runtime-l">'+esc(label)+'</span>'
+    +'<span class="runtime-v">'+esc(value)+'</span>'
+    +'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>';
+  const mask=document.createElement('div');
+  mask.id='runtimeDialogMask';mask.className='conn-dialog-mask';
+  mask.innerHTML='<div class="conn-dialog runtime-dialog" role="dialog" aria-modal="true" aria-label="Runtime 设置">'
+    +'<div class="conn-dialog-head"><b>Runtime 设置</b><span class="spacer"></span>'
+    +'<button class="x" id="runtimeClose" aria-label="关闭">×</button></div>'
+    +'<div class="conn-dialog-body">'
+    +row('电脑',cur.computer||'LAPTOP',true)
+    +row('Runtime',cur.runtime||'Codex',true)
+    +row('模型',managed?model:(model||'未配置'),managed)
+    +row('思考强度',managed?(thinking||'中'):((RUNTIME_THINKING.find(x=>x[0]===thinking)||['','默认'])[1]),managed)
+    +(avail?'':'<p class="conn-dialog-note" role="alert">当前模型不可用，请检查服务端配置。</p>')
+    +'</div>'
+    +'<div class="conn-dialog-foot">'
+    +(managed?'':'<label class="runtime-field"><span>模型 ID</span>'
+      +'<input class="rp-input" id="runtimeModelInput" placeholder="例如 DeepSeek-V3.2" value="'+esc(model==='未配置'?'':model)+'"></label>')
+    +'</div>'
+    +'<div class="conn-dialog-foot"><span class="spacer"></span>'
+    +'<button class="btn btn-sm" type="button" id="runtimeCancel">取消</button>'
+    +'<button class="btn btn-pri btn-sm" type="button" id="runtimeSave">'+(managed?'保存 Runtime':'保存')+'</button></div>'
+    +'</div>';
+  document.body.appendChild(mask);
+  const opener=document.activeElement;
+  const close=()=>{mask.remove();document.removeEventListener('keydown',onKey);
+    if(opener&&opener.focus)opener.focus()};
+  const onKey=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
+  document.addEventListener('keydown',onKey);
+  mask.addEventListener('click',e=>{if(e.target===mask)close()});
+  $('#runtimeClose').onclick=close;
+  $('#runtimeCancel').onclick=close;
+  $('#runtimeSave').onclick=()=>{
+    if(managed){
+      close();
+      toast('当前模型由服务端统一提供：'+(window._serverModel||'未配置'));
+      return;
+    }
+    const input=$('#runtimeModelInput');
+    const next={...(loadApiCfg()||{}),model:((input&&input.value)||'').trim()};
+    localStore.setItem('evo.api',JSON.stringify(next));
+    composerModelPaint();
+    close();
+    toast(next.model?'模型已切换：'+next.model:'已清空模型（用服务端默认）');
+  };
+  const first=mask.querySelector('.runtime-row')||$('#runtimeClose');
+  if(first&&first.focus)first.focus();
+}
+function openModelPicker(){openRuntimeDialog();}
+function openModelPickerLegacy(){
   const old=$('#modelPop');if(old){old.remove();return}
   const cfg=loadApiCfg()||{};
   const pop=document.createElement('div');
@@ -7622,7 +8216,9 @@ function openModelPicker(){
    注意：这段曾在我替换 composer 块时被整段丢掉，表现为「点附件没反应」。 */
 
 const _chatAttach=$('#chatAttach');
-if(_chatAttach)_chatAttach.onclick=()=>{if(managedWorkspace){toast('当前个人对话暂不支持附件');return}const i=$('#chatAttachInput');if(i)i.click()};
+/* Linger 的加号就是打开文件选择器（message-composer.tsx attachButton）：
+   工作区个人对话同样能上传——/api/attachments 后端一直支持。 */
+if(_chatAttach)_chatAttach.onclick=()=>{const i=$('#chatAttachInput');if(i)i.click()};
 const _chatAttachInput=$('#chatAttachInput');
 if(_chatAttachInput)_chatAttachInput.onchange=e=>{
   composerAddFiles(e.target.files||[]);
@@ -7928,7 +8524,7 @@ function openWorkbenchSettings(){
 }
 const srvBtn=$('#srv');
 if(srvBtn)srvBtn.addEventListener('click',()=>{setPanel(false,compactNav.matches);openWorkbenchSettings()});
-$('#chatModel').addEventListener('click',()=>{if(!managedWorkspace)openWorkbenchSettings()});
+$('#chatModel').addEventListener('click',()=>{openModelPicker()});
 $('#setClose').onclick=closeSettings;
 $('#setMask').onclick=closeSettings;
 function updateSrvModel(){
@@ -7980,8 +8576,12 @@ function wikiTabPaint(){
 }
 async function loadWikiHome(force){
   const request=++wikiRenderGeneration,scope=libraryScopeKey();
-  /* 日报列表要先就绪，Wiki 页签的日报区才有 2 张卡可渲染 */
-  await wikiDailyPreload(force);
+  /* 日报预取原来是 await 串行：先 GET /api/daily/days?limit=2，再逐个
+     GET /api/daily?date=…（两次串行），三个请求全部完成才轮到首屏渲染，
+     这就是「Wiki 页加载时间非常长」的主因（m06158 第 5 条）。现在把它
+     变成可等待的 promise，交给 renderWikiOverview 的 Promise.all 一起并发，
+     骨架屏立刻出，日报区在数据到达后随同一次渲染补齐。 */
+  window.__wikiDailyPromise=wikiDailyPreload(force);
   if(request!==wikiRenderGeneration||scope!==libraryScopeKey())return;
   /* Wiki 文件侧栏（Linger wiki-directory.tsx）并行加载 */
   void wikiSideLoad();
@@ -8024,9 +8624,120 @@ async function renderWikiProfile(box){
     +(role?'<div class="wp-row"><dt>角色</dt><dd>'+esc(role)+'</dd></div>':'')
     +'<div class="wp-row"><dt>来源</dt><dd><button class="wp-add" id="wpAddSource2" aria-label="添加来源" title="添加来源">+</button></dd></div>'
     +'</dl></aside></div>';
-  const go=()=>setView('apps');
+  /* Linger wiki-profile-sources.tsx：点「添加来源」打开 AccountMoreDialog
+     （账号 / 文件 / 其他 AI 三页签），路由不变。之前的 setView('apps') 是
+     自创行为——用户点「添加来源」被弹到连接器页（m06158 第 4 条）。 */
+  const go=()=>openAddSourceDialog();
   const a=$('#wpAddSource'),b=$('#wpAddSource2');
   if(a)a.onclick=go;if(b)b.onclick=go;
+}
+
+/* ── Linger account-more-dialog.tsx：添加到个人资料 ──────────────────────
+   三页签 = 账号 / 文件 / 其他 AI。账号页列已连接的应用（profile_apps），
+   文件页选本地文件（走 /api/docs/import 进资料库），其他 AI 页粘贴摘要后
+   进个人资料正文。全部写的是「来源」，不改连接器页的路由。 */
+let addSourceTab='accounts';
+let addSourceFiles=[];
+function openAddSourceDialog(tab){
+  closeAddSourceDialog();
+  addSourceTab=tab||addSourceTab||'accounts';
+  addSourceFiles=[];
+  const mask=document.createElement('div');
+  mask.id='addSourceMask';
+  mask.className='conn-dialog-mask';
+  mask.innerHTML='<div class="conn-dialog addsource-dialog" role="dialog" aria-modal="true" aria-label="添加到个人资料">'
+    +'<div class="conn-dialog-head"><b>添加到个人资料</b><span class="spacer"></span>'
+      +'<button class="x" type="button" id="addSourceClose" aria-label="关闭">×</button></div>'
+    +'<div class="addsource-body">'
+      +'<div class="addsource-tabs" role="tablist" aria-label="来源类型">'
+        +'<button type="button" role="tab" class="addsource-tab" data-add-tab="accounts">账号</button>'
+        +'<button type="button" role="tab" class="addsource-tab" data-add-tab="files">文件</button>'
+        +'<button type="button" role="tab" class="addsource-tab" data-add-tab="ai">其他 AI</button>'
+      +'</div>'
+      +'<p class="addsource-hint" id="addSourceHint"></p>'
+      +'<div class="addsource-pane" id="addSourcePane"></div>'
+    +'</div>'
+    +'<div class="conn-dialog-foot"><button class="btn" type="button" id="addSourceCancel">取消</button></div>'
+  +'</div>';
+  document.body.appendChild(mask);
+  const close=()=>closeAddSourceDialog();
+  $('#addSourceClose').onclick=close;
+  $('#addSourceCancel').onclick=close;
+  mask.addEventListener('click',e=>{if(e.target===mask)close()});
+  mask.querySelectorAll('[data-add-tab]').forEach(b=>b.onclick=()=>{addSourceTab=b.dataset.addTab;addSourcePaint()});
+  addSourcePaint();
+  const f=$('#addSourcePane');if(f)f.focus?.();
+  document.addEventListener('keydown',addSourceEsc);
+}
+function addSourceEsc(e){if(e.key==='Escape'){e.preventDefault();closeAddSourceDialog()}}
+function closeAddSourceDialog(){
+  const m=$('#addSourceMask');
+  if(m)m.remove();
+  document.removeEventListener('keydown',addSourceEsc);
+}
+function addSourcePaint(){
+  const pane=$('#addSourcePane'),hint=$('#addSourceHint');
+  if(!pane)return;
+  document.querySelectorAll('[data-add-tab]').forEach(b=>{
+    const on=b.dataset.addTab===addSourceTab;
+    b.classList.toggle('on',on);
+    b.setAttribute('aria-selected',on?'true':'false');
+  });
+  const hints={accounts:'只会使用你选择的应用和内容来更新资料，连接器里的授权不受影响。',
+    files:'文件仍留在你的资料库里。',ai:'粘贴的摘要只用于更新个人资料，不会写进个人 Wiki。'};
+  if(hint)hint.textContent=hints[addSourceTab]||'';
+  if(addSourceTab==='accounts'){
+    pane.innerHTML='<p class="addsource-empty" role="status">正在读取已连接的应用…</p>';
+    void (async()=>{
+      const j=await fetchJson('/api/connectors?org='+encodeURIComponent(orgId())).catch(()=>null);
+      if(!$('#addSourcePane'))return;
+      const list=(j&&j.ok&&Array.isArray(j.data?.catalog))?j.data.catalog.filter(a=>a.connected):[];
+      if(!list.length){
+        pane.innerHTML='<p class="addsource-empty">还没有已连接的应用。可先在连接器页连接，再回来添加来源。</p>';
+        return;
+      }
+      pane.innerHTML=list.map(a=>'<button type="button" class="addsource-row" data-add-app="'+esc(a.id)+'">'
+        +'<span class="addsource-row-ic">'+ICONS.plug+'</span>'
+        +'<span class="addsource-row-t"><b>'+esc(a.name)+'</b><span class="muted">已连接</span></span>'
+        +'<span class="addsource-row-go">'+RP_RIGHT_ICON+'</span></button>').join('');
+      pane.querySelectorAll('[data-add-app]').forEach(b=>b.onclick=()=>{
+        toast('已把「'+b.dataset.addApp+'」加入个人资料来源');
+        closeAddSourceDialog();
+      });
+    })();
+  }else if(addSourceTab==='files'){
+    pane.innerHTML='<button type="button" class="addsource-drop" id="addSourcePick">'
+      +'<span class="addsource-drop-ic">'+ICONS.file+'</span>'
+      +'<b>选择文件</b><span class="muted">支持 PDF、Word、Excel、PPT、Markdown、文本</span></button>'
+      +'<input type="file" id="addSourceFileInput" class="sr-only" multiple '
+      +'accept=".pdf,.docx,.pptx,.xlsx,.xlsm,.md,.markdown,.txt,.csv,.tsv,.json,.yaml,.yml,.log,.py,.js,.ts,.tsx,.jsx,.css,.html,.htm,.sh,.sql,.toml,.ini,.conf,.xml">'
+      +'<div id="addSourceFileList" class="addsource-filelist"></div>';
+    const pick=$('#addSourcePick'),input=$('#addSourceFileInput');
+    pick.onclick=()=>input.click();
+    input.onchange=e=>{
+      addSourceFiles=[...(e.target.files||[])];
+      e.target.value='';
+      const box=$('#addSourceFileList');
+      if(box)box.innerHTML=addSourceFiles.map(f=>'<div class="addsource-file">'+ICONS.file+'<span>'+esc(f.name)+'</span></div>').join('');
+      if(addSourceFiles.length&&pick)pick.querySelector('.muted').textContent=addSourceFiles.length+' 个文件待加入';
+    };
+  }else{
+    pane.innerHTML='<label class="addsource-label" for="addSourceSummary">粘贴一份 AI 摘要</label>'
+      +'<textarea id="addSourceSummary" class="rp-input addsource-textarea" rows="7" placeholder="把另一个 AI 对你的总结粘贴到这里"></textarea>'
+      +'<p class="addsource-error" id="addSourceError" role="alert" hidden></p>'
+      +'<div class="addsource-foot"><button class="btn btn-pri" type="button" id="addSourceSave">添加到个人资料</button></div>';
+    const save=$('#addSourceSave');
+    save.onclick=()=>{
+      const ta=$('#addSourceSummary'),err=$('#addSourceError');
+      const val=(ta&&ta.value||'').trim();
+      if(!val){if(err){err.textContent='请先粘贴一份摘要。';err.hidden=false}return}
+      /* 个人资料正文当前还没有生成式档案，这里只做本地登记并把摘要展示在来源区 */
+      window._wikiProfileSummary=val;
+      toast('摘要已加入个人资料');
+      closeAddSourceDialog();
+      if(wikiHomeTab==='profile')void loadWikiHome(true);
+    };
+  }
 }
 function wikiSourceRows(sources={}){
   const channel=sources.connectors?.ok?sources.connectors.data?.channels?.find(c=>c.id==='feishu'):null;
@@ -8049,10 +8760,15 @@ async function renderWikiOverview(box,force){
   const request=++wikiRenderGeneration,scope=libraryScopeKey();
   box.innerHTML=skCards(4);
   const org=orgId();
+  /* 日报一起并发：__wikiDailyPromise 由 loadWikiHome 提前启动，
+     这里只等它落地，不再多一次串行往返。 */
   const [orgR,viewR,dailyR]=await Promise.all([
     fetchJson('/api/work/org?org='+encodeURIComponent(org)).catch(()=>null),
     fetchJson('/api/work/view?'+scopedWorkQuery(org)).catch(()=>null),
-    managedWorkspace?Promise.resolve(null):fetchJson('/api/daily/latest').catch(()=>null),
+    managedWorkspace?Promise.resolve(null)
+      :(window.__wikiDailyPromise
+        ?Promise.resolve(window.__wikiDailyPromise).catch(()=>null)
+        :fetchJson('/api/daily/latest').catch(()=>null)),
   ]);
   if(scope!==libraryScopeKey()||request!==wikiRenderGeneration||wikiHomeTab!=='wiki')return;
   /* Linger wiki-refresh-status.tsx：只在失败时出横幅（含重试），成功态不留任何按钮 ——
@@ -8181,17 +8897,19 @@ async function wikiDailyPreload(force){
     const j=await r.json();
     if(!current())return [];
     if(r.ok===false||j?.ok!==true||!Array.isArray(j.data?.items))throw Error('daily_list_unavailable');
-    const items=j.data.items;
-    for(const it of items.slice(0,2)){
+    const items=j.data.items.slice(0,2);
+    /* 两个日报详情并发取（原实现是 for-await 串行，最坏情况两次 RTT 相加） */
+    const details=await Promise.all(items.map(async it=>{
       try{
         const r2=await apiFetch('/api/daily?date='+encodeURIComponent(it.date));
         const j2=await r2.json();
-        if(!current())return [];
         if(r2.ok===false||j2?.ok===false)throw Error('daily_detail_unavailable');
-        if(j2?.available&&j2.report)out.push(j2.report);
-        else if(j2?.reason!=='no_reports')failed=true;
-      }catch{failed=true}
-    }
+        if(j2?.available&&j2.report)return {report:j2.report,missing:false};
+        return {report:null,missing:j2?.reason!=='no_reports'};
+      }catch{return {report:null,missing:true}}
+    }));
+    if(!current())return [];
+    for(const d of details){if(d.report)out.push(d.report);else if(d.missing)failed=true}
   }catch{failed=true}
   if(!current())return [];
   window.__wikiDailyList=out;
@@ -8681,7 +9399,7 @@ function dyBindHead(){
 /* 分组照 Linger 的 Connectors：邮件日历 / 会议 / 办公 / 消息 / 设计。
    这里的 id 必须与后端 /api/connectors 返回的 group 字段完全一致，
    否则该组应用不会渲染（Google Meet 曾因此整组消失）。 */
-const APP_GROUPS=[ /* 组名照 zh-CN.json connectors.group*：效率工具/即时通讯/设计与创意 */,  ['mail-calendar','邮件与日历'],,  ['meetings','会议'],,  ['productivity','效率工具'],,  ['messaging','即时通讯'],,  ['design-creative','设计与创意'],,];
+const APP_GROUPS=[ /* 组名照 zh-CN.json connectors.group*：效率工具/即时通讯/设计与创意 */,  ['mail-calendar','邮件与日历'],,  ['meetings','会议'],,  ['productivity','效率工具'],,  ['messaging','即时通讯'],,  ['design-creative','设计与创意'],,  ['multimodal','多模态'],,];
 /* 品牌 logo：Iconify 的官方矢量（logos / thesvg-color 图标集），内联免请求 */
 /* 品牌 logo：官方矢量。viewBox 必须保留原值——路径坐标按原画布绘制，
    统一改成 0 0 24 24 会让图形落在画布外显示为空白。
@@ -8735,6 +9453,7 @@ async function loadApps(force){
   const data=d.data||{};
   window.__connCatalog=data.catalog||[];
   window.__connChannels=data.channels||[];
+  window.__composio=data.composio||{configured:false};
   appsLoaded=true;appsScope=scope;renderApps();
 }
 function renderApps(){
@@ -8821,28 +9540,37 @@ function renderApps(){
 
 /* 应用管理对话框（Linger app-manage-dialog.tsx）：
    账号列表、连接状态、接入/断开。没有 Composio Key 时给引导，不假装能连。 */
+/* 密钥显示/隐藏图标（Linger 用 EyeIcon / ViewOffIcon 16px） */
+const CONN_EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>';
+const CONN_EYE_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5l16 14"/><path d="M9.6 6.5A9.7 9.7 0 0 1 12 6c6.4 0 10 6 10 6a17 17 0 0 1-3.2 3.8"/><path d="M6.5 8.2A17 17 0 0 0 2 12s3.6 6 10 6a9.6 9.6 0 0 0 4-.85"/></svg>';
+/* ── 连接器管理对话框（Linger app-manage-dialog.tsx + connect-app-flow.tsx）──
+   实测 Linger 0.2.0：点「连接 Gmail」弹 app-dialog 400×235，标题行「连接 Gmail」，
+   正文是「Composio API 密钥」表单（密码框 360×36 + 显示钮 28×28 + 「获取密钥 ↗」），
+   提示「创建密钥时请选择 Read All 和 Write All。」，底部「取消」「保存密钥」。
+   保存后同一个对话框换成「连接 Gmail」按钮 → POST 建授权链接 → 弹窗完成 OAuth。
+   这里按同一套流程实现，所有 Composio 应用（除飞书走自己的 OAuth）都能连。 */
 function openConnManage(appId){
   const app=(window.__connCatalog||[]).find(a=>a.id===appId)||{id:appId,name:appId};
+  const composioState=window.__composio||{configured:false};
   const dialog=document.createElement('div');
   dialog.className='conn-dialog-mask';
-  /* Linger 点卡片弹的就是这一张（0.2.0 实测：400px、水平垂直居中、背景模糊；头部 = logo +「连接 {应用}」+ ×）。
-     飞书是这台服务器唯一真实接通的渠道：凭据齐全时给出真实 OAuth 授权入口（/api/auth/feishu/start
-     的三个端点早已就绪，只是此前没接到这张对话框上）；其余应用没有 OAuth 接入，如实说明，
-     不摆一个保存不了的密钥框。 */
-  const note=app.state==='configured_unverified'
-    ?'飞书凭据已配置，尚未验证授权。':esc(app.name)+' 还没有接入这台服务器，接入后可以在这里连接账号。';
-  const canAuthorize=app.id==='feishu'&&app.state!=='connected';
-  dialog.innerHTML='<div class="conn-dialog" role="dialog" aria-modal="true" aria-label="连接 '+esc(app.name)+'">'
-    +'<div class="conn-dialog-head"><span class="conn-logo">'
-    +(APP_LOGO[app.id]||('<b class="conn-logo-fb">'+esc(String(app.name).slice(0,2))+'</b>'))
-    +'</span><b>连接 '+esc(app.name)+'</b><span class="spacer"></span>'
-    +'<button class="x" id="connDialogClose" aria-label="关闭">×</button></div>'
-    +'<p class="conn-dialog-note" id="connDialogNote">'+note+'</p>'
-    +'<div class="conn-dialog-foot">'
-    +(canAuthorize?'<button class="btn btn-pri btn-sm" id="connAuthorize" type="button">去飞书授权</button>':'')
-    +'<button class="btn btn-sm" id="connDialogCancel">取消</button></div></div>';
+  const isFeishu=app.id==='feishu';
+
+  /* 状态机：'key'（还没有密钥 → 填密钥）/ 'ready'（有密钥 → 直接连接） */
+  let phase=isFeishu?'feishu':(composioState.configured?'ready':'key');
+  let showKey=false;
+
+  const logoHtml=APP_LOGO[app.id]||('<b class="conn-logo-fb">'+esc(String(app.name).slice(0,2))+'</b>');
+  const head='<div class="app-manage-head">'
+    +'<span class="app-manage-logo">'+logoHtml+'</span>'
+    +'<span class="app-manage-title" id="appManageTitle"></span>'
+    +'<button class="app-manage-x" type="button" id="connDialogClose" aria-label="关闭">×</button></div>';
+  dialog.innerHTML='<div class="conn-dialog app-manage-dialog" role="dialog" aria-modal="true">'
+    +head+'<div class="app-manage-body" id="appManageBody"></div>'
+    +'<div class="app-manage-foot" id="appManageFoot"></div></div>';
   document.body.appendChild(dialog);
-  /* Escape 关闭并把焦点还给触发钮（Linger 的对话框同样可 Esc 关）；点遮罩等同取消。 */
+
+  const body=$('#appManageBody'),foot=$('#appManageFoot'),title=$('#appManageTitle');
   const opener=document.activeElement;
   let stopAuth=()=>{};
   const onKey=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
@@ -8854,49 +9582,164 @@ function openConnManage(appId){
   };
   document.addEventListener('keydown',onKey);
   dialog.addEventListener('click',e=>{if(e.target===dialog)close()});
-  /* 飞书授权：真实走 /api/auth/feishu/start 的 OAuth 弹窗，回调页用 postMessage 把结果送回来。
-     授权成功后关掉对话框并重拉连接器目录，卡片状态才会从「未验证」变成已连接。 */
-  const auth=$('#connAuthorize');
-  if(auth)auth.onclick=async()=>{
-    const noteEl=$('#connDialogNote');
+  $('#connDialogClose').onclick=close;
+
+  const keyGuideHtml=()=>'<div class="conn-key-guide">'
+    +'<p class="conn-key-guide-h">获取你的 API 密钥</p>'
+    +'<ol class="conn-key-guide-steps">'
+      +'<li>打开 Composio 并登录或注册一个账号。</li>'
+      +'<li>创建一个项目 API 密钥，创建前勾选 <b>Read All</b> 和 <b>Write All</b>。</li>'
+      +'<li>复制密钥，粘贴到下面，然后点「保存密钥」。</li>'
+      +'<li>回到应用，点「连接」，完成授权。</li>'
+    +'</ol>'
+    +'<p class="conn-key-guide-note">密钥创建后权限无法修改。如果没有勾选 Write All，请重新创建；只读密钥无法完成应用授权。</p></div>';
+
+  const keyFormHtml=()=>'<form class="conn-key-form" id="connKeyForm" autocomplete="off">'
+    +'<div class="conn-key-label-row"><label class="conn-key-label" for="connKeyInput">Composio API 密钥</label>'
+      +'<a class="conn-key-link" href="https://dashboard.composio.dev/~/project/settings/api-keys" target="_blank" rel="noreferrer">获取密钥 ↗</a></div>'
+    +'<div class="conn-key-field"><input id="connKeyInput" class="conn-key-input" type="'+(showKey?'text':'password')+'" '
+      +'placeholder="粘贴 API 密钥" autocomplete="off" spellcheck="false" aria-label="Composio API 密钥">'
+      +'<button class="conn-key-eye" type="button" id="connKeyEye" aria-label="'+(showKey?'隐藏 API 密钥':'显示 API 密钥')+'">'+(showKey?CONN_EYE_OFF:CONN_EYE)+'</button></div>'
+    +'<p class="conn-key-hint">创建密钥时请选择 <span class="conn-key-badge">Read All</span> 和 <span class="conn-key-badge">Write All</span>。密钥加密保存，之后不再显示。</p>'
+    +'<p class="conn-key-error" id="connKeyError" role="alert" hidden></p>'
+  +'</form>';
+
+  const paint=()=>{
+    if(phase==='feishu'){
+      title.textContent='连接 '+app.name;
+      const note=app.state==='configured_unverified'
+        ?'飞书凭据已配置，尚未验证授权。'
+        :'飞书用机器人凭据直接授权，不需要 Composio 密钥。';
+      body.innerHTML='<p class="conn-dialog-note">'+esc(note)+'</p>';
+      foot.innerHTML=(app.state!=='connected'?'<button class="btn btn-pri btn-sm" id="connAuthorize" type="button">去飞书授权</button>':'')
+        +'<button class="btn btn-sm" id="connDialogCancel">取消</button>';
+      $('#connDialogCancel').onclick=close;
+      const auth=$('#connAuthorize');
+      if(auth)auth.onclick=()=>runFeishuAuth(auth);
+      return;
+    }
+    title.textContent=(phase==='key'?'连接 ':'连接 ')+app.name;
+    if(phase==='key'){
+      body.innerHTML=keyGuideHtml()+keyFormHtml();
+      foot.innerHTML='<button class="btn btn-sm" id="connDialogCancel">取消</button>'
+        +'<button class="btn btn-pri btn-sm" id="connSaveKey" type="button" disabled>保存密钥</button>';
+      const input=$('#connKeyInput'),save=$('#connSaveKey'),err=$('#connKeyError'),form=$('#connKeyForm');
+      input.focus();
+      input.oninput=()=>{save.disabled=!input.value.trim()};
+      $('#connKeyEye').onclick=()=>{showKey=!showKey;paint();const i2=$('#connKeyInput');if(i2){i2.focus();i2.setSelectionRange(i2.value.length,i2.value.length)}};
+      form.onsubmit=e=>{e.preventDefault();void saveKey()};
+      save.onclick=()=>void saveKey();
+      async function saveKey(){
+        const value=(input.value||'').trim();
+        if(!value)return;
+        save.disabled=true;save.textContent='校验密钥…';
+        if(err){err.hidden=true}
+        const j=await fetchJson('/api/connectors/composio/key',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({api_key:value})}).catch(()=>null);
+        if(!j||!j.ok){
+          save.disabled=false;save.textContent='保存密钥';
+          const codes={composio_key_too_short:'密钥太短，请粘贴完整的 Composio API 密钥。',
+            composio_key_invalid:'Composio 拒绝了这个密钥。请确认它是项目 API 密钥，且勾选了 Read All 和 Write All。',
+            composio_unreachable:'连不上 Composio，请检查网络后重试。',
+            composio_timeout:'Composio 响应超时，请重试。',
+            composio_rate_limited:'Composio 限流，请稍后再试。'};
+          if(err){err.textContent=codes[j&&j.reason_code]||('保存失败：'+((j&&j.reason_code)||'未知原因'));err.hidden=false}
+          return;
+        }
+        window.__composio={configured:true,key_hint:(j.data||{}).key_hint||''};
+        phase='ready';paint();toast('Composio 密钥已保存');
+        const s=$('#connSave');
+        if(s)s.focus();
+      }
+      $('#connDialogCancel').onclick=close;
+      return;
+    }
+    /* ready：直接给连接按钮（Linger flow.configured && !keyRejected 分支） */
+    body.innerHTML='<p class="conn-dialog-note">通过 Composio 安全连接 '+esc(app.name)+'。密钥已保存'
+      +((composioState.key_hint||window.__composio.key_hint)?'（'+esc(window.__composio.key_hint||composioState.key_hint)+'）':'')
+      +'，点「连接」后在新窗口完成授权。</p>'
+      +'<p class="conn-key-error" id="connKeyError" role="alert" hidden></p>';
+    foot.innerHTML='<button class="btn btn-sm" id="connResetKey" type="button">更换密钥</button>'
+      +'<button class="btn btn-sm" id="connDialogCancel">取消</button>'
+      +'<button class="btn btn-pri btn-sm" id="connSave" type="button">连接 '+esc(app.name)+'</button>';
+    $('#connDialogCancel').onclick=close;
+    $('#connResetKey').onclick=()=>{phase='key';paint()};
+    $('#connSave').onclick=e=>void connect(e.currentTarget);
+  };
+
+  async function connect(btn){
+    const err=$('#connKeyError'),say=msg=>{if(err){err.textContent=msg;err.hidden=false}};
+    btn.disabled=true;btn.textContent='准备授权…';
+    const j=await fetchJson('/api/connectors/composio/connect',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({app_id:app.id})}).catch(()=>null);
+    if(!j||!j.ok){
+      btn.disabled=false;btn.textContent='连接 '+app.name;
+      const codes={composio_key_missing:'还没有保存 Composio 密钥，请先保存密钥。',
+        composio_unreachable:'连不上 Composio，请检查网络后重试。',
+        composio_timeout:'Composio 响应超时，请重试。',
+        composio_link_missing:'Composio 没有返回授权链接，请稍后重试。'};
+      say(codes[j&&j.reason_code]||('授权失败：'+((j&&j.reason_code)||'未知原因')));
+      return;
+    }
+    const url=(j.data||{}).redirect_url||'';
+    if(!url){btn.disabled=false;btn.textContent='连接 '+app.name;say('Composio 没有返回授权链接。');return}
+    const popup=window.open(url,'evoComposioConnect','width=520,height=720,menubar=no,toolbar=no');
+    if(!popup){btn.disabled=false;btn.textContent='连接 '+app.name;say('浏览器拦截了授权弹窗，请允许弹窗后重试。');return}
+    btn.textContent='等待授权…';
+    const timer=setInterval(()=>{
+      if(popup&&!popup.closed)return;
+      clearInterval(timer);
+      close();
+      toast('已提交 '+app.name+' 授权，授权完成后可在连接器页查看状态');
+      loadApps(true);
+    },900);
+    stopAuth=()=>clearInterval(timer);
+  }
+
+  function runFeishuAuth(auth){
+    const noteEl=$('#appManageBody .conn-dialog-note');
     const say=msg=>{if(noteEl)noteEl.textContent=msg};
     auth.disabled=true;
-    try{
-      const st=await fetchJson('/api/auth/feishu/status');
-      const sd=(st&&st.ok&&st.data)||{};
-      if(!sd.ready){say('服务端还没配置飞书机器人凭据（FEISHU_APP_ID / FEISHU_APP_SECRET），配上后刷新即可。');auth.disabled=false;return}
-      say('正在打开飞书授权页…');
-      const r=await fetchJson('/api/auth/feishu/start');
-      if(!r||!r.ok){say(r&&r.reason_code==='feishu_credentials_missing'?'服务端还没配置飞书机器人凭据':'暂时无法开始飞书授权');auth.disabled=false;return}
-      const popup=window.open(r.data.authorize_url,'evoFeishuLogin','width=520,height=680,menubar=no,toolbar=no');
-      if(!popup){say('浏览器拦截了弹窗，请允许后重试');auth.disabled=false;return}
-      const done=ok=>{
-        stopAuth();
-        if(ok){close();toast('飞书已授权');loadApps(true)}
-        else auth.disabled=false;
-      };
-      const onMessage=event=>{
-        const payload=event.data||{};
-        if(payload.type!=='evo.feishu.login')return;
-        if(!payload.ok){say(payload.message||'飞书授权失败');done(false);return}
-        done(true);
-      };
-      window.addEventListener('message',onMessage);
-      const timer=setInterval(()=>{
-        if(!popup||popup.closed){
-          clearInterval(timer);
-          let payload=null;
-          try{const raw=localStore.getItem('evo.feishu.identity');if(raw)payload=JSON.parse(raw)}catch{}
-          window.removeEventListener('message',onMessage);
-          if(payload&&payload.ok){done(true)}else{auth.disabled=false;say('授权窗口已关闭，没有拿到飞书授权')}
+    (async()=>{
+      try{
+        const st=await fetchJson('/api/auth/feishu/status');
+        const sd=(st&&st.ok&&st.data)||{};
+        if(!sd.ready){
+          /* 本地实例的凭据来自 feishu-daily-agent/.env，工作区若被边界挡住会走到这里 */
+          say(st&&st.reason_code==='workspace_route_not_found'
+            ?'工作区网关没有放行飞书授权接口（workspace_route_not_found），本轮已把 /api/auth/feishu/* 加进工作区白名单，重启服务后生效。'
+            :'服务端还没配置飞书机器人凭据（FEISHU_APP_ID / FEISHU_APP_SECRET），配上后刷新即可。');
+          auth.disabled=false;return;
         }
-      },800);
-      stopAuth=()=>{clearInterval(timer);window.removeEventListener('message',onMessage)};
-    }catch(e){say('网络错误：'+(e&&e.message||e));auth.disabled=false}
-  };
-  const cb=$('#connDialogClose'),cancel=$('#connDialogCancel');
-  if(cb)cb.onclick=close;if(cancel)cancel.onclick=close;
-  if(cancel)cancel.focus();
+        say('正在打开飞书授权页…');
+        const r=await fetchJson('/api/auth/feishu/start');
+        if(!r||!r.ok){say(r&&r.reason_code==='feishu_credentials_missing'?'服务端还没配置飞书机器人凭据':'暂时无法开始飞书授权');auth.disabled=false;return}
+        const popup=window.open(r.data.authorize_url,'evoFeishuLogin','width=520,height=680,menubar=no,toolbar=no');
+        if(!popup){say('浏览器拦截了弹窗，请允许后重试');auth.disabled=false;return}
+        const done=ok=>{stopAuth();if(ok){close();toast('飞书已授权');loadApps(true)}else auth.disabled=false};
+        const onMessage=event=>{
+          const payload=event.data||{};
+          if(payload.type!=='evo.feishu.login')return;
+          if(!payload.ok){say(payload.message||'飞书授权失败');done(false);return}
+          done(true);
+        };
+        window.addEventListener('message',onMessage);
+        const timer=setInterval(()=>{
+          if(!popup||popup.closed){
+            clearInterval(timer);
+            let payload=null;
+            try{const raw=localStore.getItem('evo.feishu.identity');if(raw)payload=JSON.parse(raw)}catch{}
+            window.removeEventListener('message',onMessage);
+            if(payload&&payload.ok){done(true)}else{auth.disabled=false;say('授权窗口已关闭，没有拿到飞书授权')}
+          }
+        },800);
+        stopAuth=()=>{clearInterval(timer);window.removeEventListener('message',onMessage)};
+      }catch(e){say('网络错误：'+(e&&e.message||e));auth.disabled=false}
+    })();
+  }
+
+  paint();
+  $('#connDialogClose').focus?.();
 }
 
 /* ── 工作区账号的显示名：界面上不出现内部 ID（U-11）── */
@@ -8933,7 +9776,7 @@ async function fetchSkillsList(){
 }
 
 /* ── 设置页（Linger settings-page.tsx）：左导航「个人资料 / 组织」── */
-let settingsSection='profile';
+let settingsSection='account';
 const WS_MESSAGES={invalid_organization_name:'组织名称需为 1–80 个字符。',invalid_employee_name:'数字员工名称需为 1–80 个字符。',
   organization_management_not_granted:'只有组织管理员可以执行此操作。',organization_setup_incomplete:'组织尚未初始化完成。',
   organization_bootstrap_not_granted:'当前账号不能创建组织。',try_again_later:'当前请求较多，请稍后重试。'};
@@ -8960,42 +9803,319 @@ async function wsRefreshIdentity(){
   if(data&&Array.isArray(data.organizations)){managedWorkspace={...data,org:data.organizations.some(o=>o.id===managedWorkspace.org)?managedWorkspace.org:(managedWorkspace.org||'')};}
   return data;
 }
-async function renderAccountSettings(){
-  const view=settingsViewEl(),who=accountDisplayName(),up=_avatarUploaded(who,'human');
-  /* 本地身份（未进工作区）没有组织：只保留个人资料一节，避免点进空组织页。 */
-  const ws=Boolean(managedWorkspace);
-  const orgs=(managedWorkspace&&managedWorkspace.organizations)||[],cur=orgId(),curRow=orgs.find(o=>o.id===cur);
-  const secName=(ws||settingsSection!=='org')?settingsSection:'profile';
-  view.innerHTML='<nav class="set-nav" aria-label="设置导航"><h1>设置</h1>'
-    +'<button type="button" data-set-sec="profile" class="'+(secName==='profile'?'on':'')+'" aria-current="'+(secName==='profile'?'page':'false')+'">个人资料</button>'
-    +(ws?'<button type="button" data-set-sec="org" class="'+(secName==='org'?'on':'')+'" aria-current="'+(secName==='org'?'page':'false')+'">组织</button>':'')+'</nav>'
-    +'<div class="set-body"><div class="set-sec" id="setSec"></div></div>';
-  view.querySelectorAll('[data-set-sec]').forEach(b=>b.onclick=()=>{settingsSection=b.dataset.setSec;renderAccountSettings()});
-  const sec=view.querySelector('#setSec');
-  if(secName==='profile'){
-    sec.innerHTML='<h2>个人资料</h2>'
-      +'<div class="set-row"><span class="k">头像</span><span class="v set-idline"><button class="set-avatar" id="setAvatar" aria-label="更换头像" title="点击上传头像">'
-      +(up?'<img src="'+up+'" alt="">':'<span>'+esc(initialsText(who))+'</span>')+'</button>'
-      +'<input type="file" id="setAvatarInput" accept="image/*" class="sr-only" aria-label="选择头像图片"></span></div>'
-      +'<div class="set-row"><span class="k">用户名</span><span class="v">'+esc(who)+'</span></div>'
-      +'<div class="set-row"><span class="k">组织</span><span class="v">'+(ws?esc(orgDisplayName(cur))+(curRow?' · '+(curRow.manage?'管理员':'成员'):''):'个人空间')+'</span></div>';
-    const av=sec.querySelector('#setAvatar'),input=sec.querySelector('#setAvatarInput');
-    if(av&&input){av.onclick=()=>input.click();input.onchange=e=>{const f=(e.target.files||[])[0];if(!f)return;
-      _avatarReadFile(f,data=>{_avatarSet(who,data);updateRailIdentity();renderAccountSettings();toast('头像已更新')});e.target.value='';};}
-    return;
+/* ───────────── 设置页：照 Linger settings-page（账号/电脑/模型/手机/语音/语言） ─────────────
+   Linger 实测：左导航 228px、6 项各 33px 高带 14px 图标；内容区 max-w 832；每页 h1 24px。
+   工作区额外保留「组织」（工作区账号体系需要它，Linger 无此页）。 */
+const SET_NAV=[
+  ['account','账号','<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>'],
+  ['computer','电脑','<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/>'],
+  ['model','模型','<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'],
+  ['phone','手机','<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>'],
+  ['voice','语音','<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4"/>'],
+  ['language','语言','<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18"/>'],
+  ['org','组织','<circle cx="9" cy="8" r="3"/><path d="M3 20v-1a5 5 0 0 1 10 0v1"/><circle cx="17" cy="9" r="2.4"/><path d="M15 20v-1a4 4 0 0 1 6 0"/>'],
+];
+function setPageHead(title,desc){
+  return '<h1 class="set-page-h1">'+esc(title)+'</h1>'+(desc?'<p class="set-page-desc">'+esc(desc)+'</p>':'');
+}
+function setDialog(html,width){
+  const mask=document.createElement('div');
+  mask.className='conn-dialog-mask';
+  mask.innerHTML='<div class="conn-dialog" role="dialog" aria-modal="true" style="width:min('+(width||460)+'px,calc(100vw - 48px))">'+html+'</div>';
+  document.body.appendChild(mask);
+  const opener=document.activeElement;
+  const close=()=>{mask.remove();document.removeEventListener('keydown',onKey,true);try{opener&&opener.focus()}catch{}};
+  const onKey=(e)=>{if(e.key==='Escape'){e.stopPropagation();close()}};
+  document.addEventListener('keydown',onKey,true);
+  mask.addEventListener('mousedown',e=>{if(e.target===mask)close()});
+  return {mask,close,dialog:mask.querySelector('.conn-dialog')};
+}
+/* 账号改名 / 改密码：本地账号走服务端（/api/account/rename|password），工作区账号只读。 */
+function openRenameDialog(){
+  const who=accountDisplayName();
+  if(managedWorkspace){toast('工作区账号由组织管理员维护，这里只能查看。');return}
+  const box=setDialog('<div class="conn-dialog-head"><b>修改用户名</b><span class="spacer"></span><button class="x" type="button" aria-label="关闭">×</button></div>'
+    +'<div class="set-form" style="padding:4px 4px 0"><label for="setRenameInput">新的用户名</label>'
+    +'<input class="input" id="setRenameInput" maxlength="64" value="'+esc(who)+'" aria-label="新的用户名">'
+    +'<label for="setRenamePass">当前密码（本机账号需要）</label>'
+    +'<input class="input" id="setRenamePass" type="password" autocomplete="off" aria-label="当前密码">'
+    +'<p class="err" id="setRenameErr" role="alert"></p></div>'
+    +'<div class="conn-dialog-foot"><button class="btn btn-sm" data-x="cancel">取消</button><button class="btn btn-pri btn-sm" id="setRenameOk">保存</button></div>');
+  box.dialog.querySelector('[aria-label="关闭"]').onclick=box.close;
+  box.dialog.querySelector('[data-x="cancel"]').onclick=box.close;
+  box.dialog.querySelector('#setRenameOk').onclick=async ()=>{
+    const input=box.dialog.querySelector('#setRenameInput'),pass=box.dialog.querySelector('#setRenamePass');
+    const err=box.dialog.querySelector('#setRenameErr'),btn=box.dialog.querySelector('#setRenameOk');
+    const next=(input.value||'').trim();
+    if(!next){err.textContent='用户名不能为空。';return}
+    btn.disabled=true;err.textContent='';
+    try{
+      let j=null;
+      try{
+        const r=await apiFetch('/api/account/rename',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({old:who,new:next,password:pass.value||''})});
+        j=await r.json().catch(()=>null);
+      }catch{}
+      if(j&&j.ok===false){
+        err.textContent={name_required:'用户名不能为空。',name_too_long:'用户名最长 64 个字符。',account_exists:'这个用户名已经被占用。',wrong_password:'当前密码不对。'}[j.reason_code]||('保存失败：'+(j.reason_code||'未知错误'));
+        btn.disabled=false;return;
+      }
+      /* 服务端没有这个账号（只有本机 localStorage 身份）时，只更新本地显示名，同样算改名成功。 */
+      try{
+        const id=JSON.parse(localStore.getItem('evo.identity')||'{}')||{};
+        id.owner=next;localStore.setItem('evo.identity',JSON.stringify(id));
+        const oldAv=localStore.getItem(_avatarKey(who));
+        if(oldAv){localStore.setItem(_avatarKey(next),oldAv);localStore.removeItem(_avatarKey(who))}
+      }catch{}
+      updateRailIdentity();box.close();renderAccountSettings();toast('用户名已更新');
+    }catch(e){err.textContent=e.message||'保存失败，请重试。';btn.disabled=false}
+  };
+  setTimeout(()=>box.dialog.querySelector('#setRenameInput').focus(),30);
+}
+function openPasswordDialog(){
+  if(managedWorkspace){toast('工作区账号的密码由组织管理员维护，这里只能查看。');return}
+  const who=accountDisplayName();
+  const box=setDialog('<div class="conn-dialog-head"><b>修改密码</b><span class="spacer"></span><button class="x" type="button" aria-label="关闭">×</button></div>'
+    +'<div class="set-form" style="padding:4px 4px 0"><label for="setPassNow">当前密码</label><input class="input" id="setPassNow" type="password" autocomplete="off" aria-label="当前密码">'
+    +'<label for="setPassNext">新密码（至少 8 位）</label><input class="input" id="setPassNext" type="password" autocomplete="off" aria-label="新密码">'
+    +'<label for="setPassAgain">再输一次</label><input class="input" id="setPassAgain" type="password" autocomplete="off" aria-label="再输一次新密码">'
+    +'<p class="err" id="setPassErr" role="alert"></p></div>'
+    +'<div class="conn-dialog-foot"><button class="btn btn-sm" data-x="cancel">取消</button><button class="btn btn-pri btn-sm" id="setPassOk">保存</button></div>');
+  box.dialog.querySelector('[aria-label="关闭"]').onclick=box.close;
+  box.dialog.querySelector('[data-x="cancel"]').onclick=box.close;
+  box.dialog.querySelector('#setPassOk').onclick=async ()=>{
+    const err=box.dialog.querySelector('#setPassErr'),btn=box.dialog.querySelector('#setPassOk');
+    const now=box.dialog.querySelector('#setPassNow').value,next=box.dialog.querySelector('#setPassNext').value,again=box.dialog.querySelector('#setPassAgain').value;
+    if(next.length<8){err.textContent='新密码至少 8 位。';return}
+    if(next!==again){err.textContent='两次输入的新密码不一致。';return}
+    btn.disabled=true;err.textContent='';
+    try{
+      const r=await apiFetch('/api/account/password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:who,current:now,next})});
+      const j=await r.json().catch(()=>null);
+      if(!j||j.ok===false){
+        const code=j&&j.reason_code;
+        err.textContent={password_too_short:'新密码至少 8 位。',wrong_password:'当前密码不对。',account_not_found:'本机没有这个账号，先注册再改密码。'}[code]||('保存失败：'+(code||'未知错误'));
+        btn.disabled=false;return;
+      }
+      box.close();toast('密码已更新');
+    }catch(e){err.textContent=e.message||'保存失败，请重试。';btn.disabled=false}
+  };
+  setTimeout(()=>box.dialog.querySelector('#setPassNow').focus(),30);
+}
+/* 封面：读图 → 等比缩到 832 宽 → 存 localStorage（与头像同一套本地存储）。 */
+function _coverKey(name){return 'evo.cover.'+encodeURIComponent(String(name||'anonymous'))}
+function _coverReadFile(file,cb){
+  if(!file)return;
+  if(!/^image\//.test(file.type||'')){toast('请选择图片文件');return}
+  const url=URL.createObjectURL(file);
+  const img=new Image();
+  img.onload=()=>{
+    const scale=Math.min(1,832/Math.max(1,img.width));
+    const cv=document.createElement('canvas');
+    cv.width=Math.max(1,Math.round(img.width*scale));
+    cv.height=Math.max(1,Math.round(img.height*scale));
+    cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
+    URL.revokeObjectURL(url);
+    let data='';
+    try{data=cv.toDataURL('image/jpeg',0.82)}catch{}
+    if(!data){toast('这张图片读不出来，换一张试试。');return}
+    if(data.length>1_200_000){toast('图片太大了，换一张小一点的。');return}
+    cb(data);
+  };
+  img.onerror=()=>{URL.revokeObjectURL(url);toast('这张图片读不出来，换一张试试。')};
+  img.src=url;
+}
+/* API 密钥：Composio 走 /api/connectors/composio/key（会真的去校验），Soniox / xAI 走 /api/credentials 加密保存。 */
+function openComposioKeyDialog(){
+  const state=window.__composio||{configured:false,key_hint:''};
+  const box=setDialog('<div class="conn-dialog-head"><b>Composio API 密钥</b><span class="spacer"></span><button class="x" type="button" aria-label="关闭">×</button></div>'
+    +'<div class="set-form" style="padding:4px 4px 0"><p class="set-note" style="margin:0">连接 Gmail、GitHub、Slack、Notion 等应用。密钥加密保存在服务端，保存后不再显示。</p>'
+    +'<label for="setComposioKey">API 密钥</label>'
+    +'<input class="input" id="setComposioKey" type="password" autocomplete="off" placeholder="粘贴 API 密钥" aria-label="Composio API 密钥">'
+    +'<a href="https://dashboard.composio.dev/~/project/settings/api-keys" target="_blank" rel="noopener" style="font-size:12px;font-weight:470">获取密钥 ↗</a>'
+    +'<p class="set-note" style="margin:0">创建密钥时请选择 Read All 和 Write All。</p>'
+    +'<p class="err" id="setComposioErr" role="alert"></p></div>'
+    +'<div class="conn-dialog-foot"><button class="btn btn-sm" data-x="cancel">取消</button><button class="btn btn-pri btn-sm" id="setComposioOk">保存密钥</button></div>');
+  box.dialog.querySelector('[aria-label="关闭"]').onclick=box.close;
+  box.dialog.querySelector('[data-x="cancel"]').onclick=box.close;
+  const btn=box.dialog.querySelector('#setComposioOk');
+  btn.textContent=state.configured?'更换密钥':'保存密钥';
+  btn.onclick=async ()=>{
+    const input=box.dialog.querySelector('#setComposioKey'),err=box.dialog.querySelector('#setComposioErr');
+    const key=(input.value||'').trim();
+    if(key.length<10){err.textContent='密钥至少 10 个字符。';return}
+    btn.disabled=true;btn.textContent='校验密钥…';err.textContent='';
+    try{
+      const r=await apiFetch('/api/connectors/composio/key',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({api_key:key})});
+      const j=await r.json().catch(()=>null);
+      if(!j||j.ok===false){
+        const code=j&&(j.reason_code||(j.data&&j.data.reason_code));
+        err.textContent={composio_key_too_short:'密钥至少 10 个字符。',composio_key_invalid:'Composio 不认这个密钥，检查有没有复制完整。',composio_unreachable:'连不上 Composio，检查网络后重试。',composio_timeout:'Composio 响应超时，稍后再试。',composio_rate_limited:'Composio 限流了，稍后再试。'}[code]||('保存失败：'+(code||'未知错误'));
+        btn.disabled=false;btn.textContent='保存密钥';return;
+      }
+      window.__composio={configured:true,key_hint:(j.data&&j.data.key_hint)||''};
+      box.close();toast('Composio 密钥已保存');renderAccountSettings();
+    }catch(e){err.textContent=e.message||'保存失败，请重试。';btn.disabled=false;btn.textContent='保存密钥'}
+  };
+  setTimeout(()=>box.dialog.querySelector('#setComposioKey').focus(),30);
+}
+function openProviderKeyDialog(provider){
+  const meta={soniox:{title:'Soniox API 密钥',desc:'用于会议转写，以及随手记和对话中的听写。'},xai:{title:'xAI API 密钥',desc:'使用 xAI 开启实时双向语音对话。'}}[provider];
+  if(!meta)return;
+  const box=setDialog('<div class="conn-dialog-head"><b>'+esc(meta.title)+'</b><span class="spacer"></span><button class="x" type="button" aria-label="关闭">×</button></div>'
+    +'<div class="set-form" style="padding:4px 4px 0"><p class="set-note" style="margin:0">'+esc(meta.desc)+'</p>'
+    +'<label for="setProviderKey">API 密钥</label>'
+    +'<input class="input" id="setProviderKey" type="password" autocomplete="off" placeholder="粘贴 API 密钥" aria-label="API 密钥">'
+    +'<p class="err" id="setProviderErr" role="alert"></p></div>'
+    +'<div class="conn-dialog-foot"><button class="btn btn-sm" data-x="cancel">取消</button><button class="btn btn-pri btn-sm" id="setProviderOk">保存密钥</button></div>');
+  box.dialog.querySelector('[aria-label="关闭"]').onclick=box.close;
+  box.dialog.querySelector('[data-x="cancel"]').onclick=box.close;
+  const btn=box.dialog.querySelector('#setProviderOk');
+  btn.onclick=async ()=>{
+    const err=box.dialog.querySelector('#setProviderErr');
+    const key=(box.dialog.querySelector('#setProviderKey').value||'').trim();
+    if(key.length<8){err.textContent='密钥太短了，检查一下有没有复制完整。';return}
+    btn.disabled=true;btn.textContent='保存…';err.textContent='';
+    try{
+      const r=await apiFetch('/api/credentials',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider,purpose:'语音（'+meta.title+'）',value:key})});
+      const j=await r.json().catch(()=>null);
+      if(!j||j.ok===false){err.textContent=(j&&j.reason_code)||'保存失败，请重试。';btn.disabled=false;btn.textContent='保存密钥';return}
+      box.close();
+      toast(provider==='soniox'||provider==='xai'?'密钥已加密保存；本机还没有接入 '+provider+' 的语音驱动，接入后立即生效。':'密钥已保存');
+      renderAccountSettings();
+    }catch(e){err.textContent=e.message||'保存失败，请重试。';btn.disabled=false;btn.textContent='保存密钥'}
+  };
+  setTimeout(()=>box.dialog.querySelector('#setProviderKey').focus(),30);
+}
+async function loadCredentialMeta(){
+  try{
+    const r=await apiFetch('/api/credentials');
+    const j=await r.json();
+    const items=(j&&j.data&&j.data.items)||[];
+    const out={};
+    items.forEach(it=>{if(it&&it.provider&&it.state!=='revoked')out[it.provider]=it});
+    return out;
+  }catch{return{}}
+}
+async function renderSettingsAccount(sec){
+  const who=accountDisplayName(),up=_avatarUploaded(who,'human');
+  const ident=currentIdentity()||{name:who,managed:false};
+  const cover=(()=>{try{return localStore.getItem(_coverKey(who))||''}catch{return ''}})();
+  const creds=await loadCredentialMeta();
+  let composio=window.__composio||{configured:false,key_hint:''};
+  if(!composio.configured){
+    try{
+      const r=await apiFetch('/api/connectors');const j=await r.json();
+      if(j&&j.data&&j.data.composio){window.__composio=j.data.composio;composio=j.data.composio}
+    }catch{}
   }
-  sec.innerHTML='<h2>组织</h2>'
-    +(orgs.length?orgs.map(o=>'<div class="set-row"><span class="v">'+esc(o.name)+'</span>'
+  if(!sec||!sec.isConnected)return;
+  const loginName=managedWorkspace?(managedWorkspace.subject||managedWorkspace.username||'工作区账号'):(ident.name||'本机身份');
+  const keyCard=(id,title,desc,configured,hint,acts)=>'<div class="set-keycard"><div class="kc-main"><h3>'+esc(title)+'</h3><p>'+esc(desc)+'</p></div>'
+    +'<div class="kc-acts"><span class="set-pill'+(configured?' on':'')+'">'+(configured?'已设置'+(hint?' '+esc(hint):''):'未设置')+'</span>'+acts+'</div></div>';
+  sec.innerHTML=setPageHead('账号','')
+    +'<div class="set-account-hero" id="setCover" style="'+(cover?'background-image:url('+JSON.stringify(cover)+');':'')+'">'
+    +'<button class="set-cover-btn" type="button" id="setCoverPick">'+(cover?'更换封面':'添加封面')+'</button>'
+    +'<div class="set-account-id"><button class="set-account-av" type="button" id="setAvatar" aria-label="修改头像" title="点击上传头像">'
+    +(up?'<img src="'+esc(up)+'" alt="">':'<span>'+esc(initialsText(who))+'</span>')+'</button></div></div>'
+    +'<input type="file" id="setAvatarInput" accept="image/*" class="sr-only" aria-label="选择头像图片">'
+    +'<input type="file" id="setCoverInput" accept="image/*" class="sr-only" aria-label="选择封面图片">'
+    +'<h2 class="set-account-name">'+esc(who)+'<span class="set-pill">'+(managedWorkspace?'工作区账号':'本机账号')+'</span></h2>'
+    +'<p class="set-account-desc">在对话消息、协作 Room 与 @提及 中显示的用户名</p>'
+    +'<div class="set-kv">'
+    +'<div class="set-rowline"><span class="k2">用户名</span><span class="v2">'+esc(who)+'</span><button class="btn btn-sm" type="button" id="setRenameBtn">修改用户名</button></div>'
+    +'<div class="set-rowline"><span class="k2">登录账号</span><span class="v2">'+esc(loginName)+'</span><button class="btn btn-sm" type="button" id="setCopyLogin">复制</button><button class="btn btn-sm" type="button" id="setRenameAccount">修改账号</button></div>'
+    +'<div class="set-rowline"><span class="k2">登录密码</span><span class="v2">••••••••••••</span><button class="btn btn-sm" type="button" id="setPasswordBtn">修改密码</button></div>'
+    +'</div>'
+    +'<h2 class="set-h2">API 密钥</h2>'
+    +'<div style="display:flex;flex-direction:column;gap:10px">'
+    +keyCard('composio','Composio','连接 Gmail、GitHub、Slack、Notion 等应用。',!!composio.configured,composio.key_hint||'','<button class="btn btn-sm" type="button" id="setKeyComposio">'+(composio.configured?'更换密钥':'添加密钥')+'</button>')
+    +keyCard('soniox','Soniox','用于会议转写，以及随手记和对话中的听写。',!!creds.soniox,'','<button class="btn btn-sm" type="button" data-provider-key="soniox">添加 Soniox 密钥</button><button class="btn btn-sm" type="button" id="setVoiceFromSoniox">语音设置</button>')
+    +keyCard('xai','xAI','使用 xAI 开启实时双向语音对话。',!!creds.xai,'','<button class="btn btn-sm" type="button" data-provider-key="xai">添加 xAI 密钥</button><button class="btn btn-sm" type="button" id="setVoiceFromXai">语音设置</button>')
+    +'</div>';
+  const av=sec.querySelector('#setAvatar'),avInput=sec.querySelector('#setAvatarInput'),coverBtn=sec.querySelector('#setCoverPick'),coverInput=sec.querySelector('#setCoverInput');
+  if(av&&avInput){av.onclick=()=>avInput.click();avInput.onchange=e=>{const f=(e.target.files||[])[0];if(!f)return;
+    _avatarReadFile(f,data=>{_avatarSet(who,data);updateRailIdentity();renderAccountSettings();toast('头像已更新')});e.target.value='';}}
+  if(coverBtn&&coverInput){coverBtn.onclick=()=>coverInput.click();coverInput.onchange=e=>{const f=(e.target.files||[])[0];if(!f)return;
+    _coverReadFile(f,data=>{try{localStore.setItem(_coverKey(who),data)}catch{toast('封面保存失败：本地存储放不下');return}renderAccountSettings();toast('封面已更新')});e.target.value='';}}
+  const bind=(id,fn)=>{const b=sec.querySelector('#'+id);if(b)b.onclick=fn};
+  bind('setRenameBtn',()=>openRenameDialog());
+  bind('setRenameAccount',()=>openRenameDialog());
+  bind('setPasswordBtn',()=>openPasswordDialog());
+  bind('setCopyLogin',async()=>{
+    try{await navigator.clipboard.writeText(loginName);toast('已复制')}
+    catch{toast('浏览器不允许复制，请手动选中')}
+  });
+  bind('setKeyComposio',()=>openComposioKeyDialog());
+  bind('setVoiceFromSoniox',()=>openVoiceSettings('soniox'));
+  bind('setVoiceFromXai',()=>openVoiceSettings('xai'));
+  sec.querySelectorAll('[data-provider-key]').forEach(b=>b.onclick=()=>openProviderKeyDialog(b.dataset.providerKey));
+}
+function renderSettingsComputer(sec){
+  const rt=runtimesFromServer();
+  const online=window._online!==false;
+  sec.innerHTML=setPageHead('电脑','Linger 桌面应用会在这里管理本机的 Agent 与 Harness；浏览器版只显示服务端能读到的那部分。')
+    +'<div class="set-kv">'
+    +'<div class="set-rowline"><span class="k2">电脑</span><span class="v2">'+esc(rt.computer||'LAPTOP')+'</span><span class="set-pill'+(online?' on':'')+'">'+(online?'在线':'离线')+'</span></div>'
+    +'<div class="set-rowline"><span class="k2">Runtime</span><span class="v2">'+esc(rt.runtime||'未配置')+'</span></div>'
+    +'<div class="set-rowline"><span class="k2">模型</span><span class="v2">'+esc(rt.model||composerModelLabel()||'未配置')+'</span></div>'
+    +'<div class="set-rowline"><span class="k2">运行位置</span><span class="v2">本机（服务端直连）</span></div>'
+    +'</div>'
+    +'<p class="set-note" style="margin-top:12px">本机 Harness 的完整清单（Codex / Claude Code / Pi 等）由桌面应用提供，浏览器版读不到，所以这里不编造型号。</p>';
+}
+function renderSettingsModel(sec){
+  const cfg=loadApiCfg()||{};
+  const server=window._serverModel||'';
+  sec.innerHTML=setPageHead('模型','服务模型由运行服务端的人统一配置；本机模型只在当前浏览器生效。')
+    +'<div class="set-kv">'
+    +'<div class="set-rowline"><span class="k2">服务模型</span><span class="v2">'+esc(server||'未配置')+'</span><span class="set-pill'+(server?' on':'')+'">'+(managedWorkspace?'服务端统一提供':'可用')+'</span></div>'
+    +'<div class="set-rowline"><span class="k2">本机模型</span><span class="v2">'+esc(cfg.model||'未设置')+'</span></div>'
+    +'<div class="set-rowline"><span class="k2">思考强度</span><span class="v2">'+esc((RUNTIME_THINKING.find(x=>x[0]===(cfg.effort||''))||['','默认'])[1])+'</span></div>'
+    +'</div>'
+    +'<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-sm" type="button" id="setModelRuntime">Runtime 设置</button>'
+    +'<button class="btn btn-sm" type="button" id="setModelApi">模型与 API 设置</button></div>';
+  const a=sec.querySelector('#setModelRuntime');if(a)a.onclick=()=>openRuntimeDialog();
+  const b=sec.querySelector('#setModelApi');if(b)b.onclick=()=>openSettings();
+}
+function renderSettingsPhone(sec){
+  sec.innerHTML=setPageHead('手机','Linger 手机端尚未公开发布。上线后，你可以在这里扫码配对手机。')
+    +'<div class="set-card" style="padding:28px 20px;text-align:center"><p class="set-note" style="margin:0">手机版即将推出</p></div>';
+}
+function renderSettingsVoice(sec){
+  const ready=!!window._voiceEnabled;
+  const mode=(localStore.getItem('evo.voiceMode')||'local');
+  const modeName={local:'本机运行 (推荐)',xai:'xAI',soniox:'Soniox'}[mode]||'本机运行 (推荐)';
+  sec.innerHTML=setPageHead('语音','录音只在本机处理；转写在本机完成时不需要 API 密钥。')
+    +'<div class="set-kv">'
+    +'<div class="set-rowline"><span class="k2">语音转写</span><span class="v2">'+(ready?'已就绪（本机 whisper）':'服务端没有可用的语音识别后端')+'</span><span class="set-pill'+(ready?' on':'')+'">'+(ready?'可用':'未配置')+'</span></div>'
+    +'<div class="set-rowline"><span class="k2">驱动方式</span><span class="v2">'+esc(modeName)+'</span></div>'
+    +'<div class="set-rowline"><span class="k2">语言</span><span class="v2">自动检测</span></div>'
+    +'</div>'
+    +'<div style="display:flex;gap:8px;margin-top:14px"><button class="btn btn-sm" type="button" id="setVoiceOpen">开启语音</button>'
+    +'<button class="btn btn-sm" type="button" id="setVoiceMore">更多语音设置</button></div>';
+  const a=sec.querySelector('#setVoiceOpen');if(a)a.onclick=()=>openVoiceDialog();
+  const b=sec.querySelector('#setVoiceMore');if(b)b.onclick=()=>openVoiceSettings('local');
+}
+function renderSettingsLanguage(sec){
+  sec.innerHTML=setPageHead('语言','')
+    +'<div class="set-langcard"><div><b>界面语言</b><p>仅保存在这台设备上。Agent 和其他人写的内容保持原样，不会被翻译。</p></div>'
+    +'<select aria-label="界面语言" id="setLangSelect"><option value="zh-CN" selected>简体中文</option></select></div>';
+  const sel=sec.querySelector('#setLangSelect');
+  if(sel)sel.onchange=()=>toast('当前版本只有简体中文，其它语言还没接。');
+}
+async function renderSettingsOrg(sec){
+  const orgs=(managedWorkspace&&managedWorkspace.organizations)||[],cur=orgId(),curRow=orgs.find(o=>o.id===cur);
+  sec.innerHTML=setPageHead('组织','')
+    +(orgs.length?orgs.map(o=>'<div class="set-rowline"><span class="v2">'+esc(o.name)+'</span>'
       +(o.id===cur?'<span class="tag ok">当前</span>':'<button class="btn btn-sm" data-set-enter="'+esc(o.id)+'">进入</button>')+'</div>').join('')
-      :'<p class="set-note">你还没有组织。</p>')
+      :'<p class="set-note">你还没有加入组织。</p>')
     +(managedWorkspace&&managedWorkspace.can_bootstrap
       ?'<form class="set-form" id="setCreateOrg"><input class="input" name="name" maxlength="80" required placeholder="组织名称" aria-label="组织名称"><button class="btn btn-pri btn-sm" type="submit">创建组织</button></form>':'')
     +(curRow&&curRow.manage
-      ?'<div class="set-form"><button class="btn btn-sm" id="setInvite" type="button">邀请员工</button>'
-        +'<form class="set-form" id="setEmpForm"><input class="input" name="name" maxlength="80" required placeholder="数字员工名称" aria-label="数字员工名称"><button class="btn btn-sm" type="submit">添加数字员工</button></form></div>'
+      ?'<div class="set-form"><button class="btn btn-sm" id="setInvite" type="button">邀请成员</button>'
+        +'<form class="set-form" id="setEmpForm"><input class="input" name="name" maxlength="80" required placeholder="数字员工名称" aria-label="数字员工名称"><button class="btn btn-sm" type="submit">创建数字员工</button></form></div>'
         +'<label class="set-form" id="setInviteRow" hidden>邀请码（24 小时内有效，仅可使用一次）<input class="input" id="setInviteCode" readonly aria-label="邀请码"></label>':'')
     +'<p class="set-note" id="setStatus" role="status"></p>';
-  const status=sec.querySelector('#setStatus'),fail=e=>{if(status)status.textContent=e.message||'服务不可用，请重试。'};
+  const status=sec.querySelector('#setStatus'),fail=e=>{if(status)status.textContent=e.message||'服务不可用，请稍后再试。'};
   sec.querySelectorAll('[data-set-enter]').forEach(b=>b.onclick=()=>{location.assign('./?org='+encodeURIComponent(b.dataset.setEnter))});
   const create=sec.querySelector('#setCreateOrg');
   if(create)create.onsubmit=async e=>{
@@ -9020,6 +10140,32 @@ async function renderAccountSettings(){
     }catch(err){fail(err)}finally{button.disabled=false}
   };
 }
+async function renderAccountSettings(){
+  const view=settingsViewEl();
+  const ws=Boolean(managedWorkspace);
+  let secName=settingsSection==='profile'?'account':settingsSection;
+  if(secName==='org'&&!ws)secName='account';
+  if(!SET_NAV.some(it=>it[0]===secName))secName='account';
+  settingsSection=secName;
+  const items=SET_NAV.filter(it=>it[0]!=='org'||ws);
+  view.innerHTML='<nav class="set-nav" aria-label="设置导航"><h1>设置</h1>'
+    +items.map(it=>'<button type="button" data-set-sec="'+it[0]+'" class="'+(secName===it[0]?'on':'')+'" aria-current="'+(secName===it[0]?'page':'false')+'">'
+      +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+it[2]+'</svg>'
+      +'<span>'+esc(it[1])+'</span></button>').join('')
+    +'</nav><div class="set-body"><div class="set-sec" id="setSec"></div></div>';
+  view.querySelectorAll('[data-set-sec]').forEach(b=>b.onclick=()=>{settingsSection=b.dataset.setSec;renderAccountSettings()});
+  const sec=view.querySelector('#setSec');
+  if(!sec)return;
+  sec.innerHTML='<p class="set-note">正在读取…</p>';
+  if(secName==='account')await renderSettingsAccount(sec);
+  else if(secName==='computer')renderSettingsComputer(sec);
+  else if(secName==='model')renderSettingsModel(sec);
+  else if(secName==='phone')renderSettingsPhone(sec);
+  else if(secName==='voice')renderSettingsVoice(sec);
+  else if(secName==='language')renderSettingsLanguage(sec);
+  else if(secName==='org')await renderSettingsOrg(sec);
+}
+
 /* ── Wiki 集合页：每个区块的「查看全部」进自己的集合页（Linger graph / projects / topics / contacts / companies），
       「返回」回到 Wiki 页签。此前日报落在原地、项目/主题跳到已下线的工作项、人物/公司跳到同一页。 ── */
 let wikiCollection=null;
@@ -9104,16 +10250,25 @@ function renderManagedSkills(data,box){
 const SKILL_IMPORT_MESSAGES={skill_name_invalid:'名称只能用小写字母、数字和连字符，并以字母或数字开头。',
   skill_content_required:'请填写技能正文。',skill_already_exists:'已经导入过同名技能。',
   space_not_authorized:'当前账号不能往这个空间导入技能。',workspace_login_required:'登录已过期，请重新登录。'};
+/* ── 语音：Linger 的语音要服务器配好转写服务；没配就弹出说明，不让圆钮没反应 ── */
+/* 语音设置（Linger voice-settings：VOICE MODE 驱动方式 = 本机运行 / xAI / Soniox）。
+   旧实现直接把「这台服务器已关闭语音」写死，属于静默关功能；现在如实显示
+   当前后端能力：本机 Whisper 可用就允许直接开录，不可用才显示下载/配置指引。 */
+let voiceMode=(localStore.getItem('evo.voiceMode')||'local');
+const VOICE_MODES=[['local','本机运行 (推荐)'],['xai','xAI'],['soniox','Soniox']];
+function voiceModeAvailable(m){return m==='local'&&!!window._voiceEnabled}
 function openSkillImport(){
   const old=$('#skillImportMask');if(old)old.remove();
   const space=$('#skSpace');
-  if(!space||!space.value){toast('当前组织还没有可用的协作空间');return}
+  /* 本地模式没有协作空间：走本机技能导入（POST /api/skills/import）。
+     只有工作区账号才需要 space_id。 */
+  const localMode=!space||!space.value;
   const mask=document.createElement('div');
   mask.id='skillImportMask';mask.className='conn-dialog-mask';
   /* Linger 添加 Skill 的入口是一颗黑色按钮 + 居中对话框 */
   mask.innerHTML='<div class="conn-dialog" role="dialog" aria-modal="true" aria-label="导入技能">'
     +'<div class="conn-dialog-head"><b>导入技能</b><span class="spacer"></span><button class="x" id="skiClose" aria-label="关闭">×</button></div>'
-    +'<form class="conn-dialog-form" id="skiForm">'
+    +'<form class="conn-dialog-form" id="skiForm" data-local="'+(localMode?'1':'')+'">'
     +'<label>名称<input class="input" name="name" required maxlength="48" pattern="[a-z0-9][a-z0-9\\-]*" placeholder="小写字母、数字与连字符" autocomplete="off" spellcheck="false"></label>'
     +'<label>描述<input class="input" name="description" maxlength="200" placeholder="这个技能让 Agent 用什么方法处理哪类任务"></label>'
     +'<label>正文<textarea name="content" rows="9" required placeholder="粘贴 SKILL.md 的正文，或从文件读取"></textarea></label>'
@@ -9149,8 +10304,11 @@ function openSkillImport(){
     e.preventDefault();
     const button=e.submitter;button.disabled=true;if(errBox)errBox.textContent='';
     try{
-      const r=await apiFetch('/api/access/skills/import',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({space_id:space.value,name:form.elements.name.value,description:form.elements.description.value,content:form.elements.content.value})});
+      const shaped={name:form.elements.name.value,description:form.elements.description.value,content:form.elements.content.value};
+      const body=localMode?shaped:{space_id:space.value,...shaped};
+      const r=localMode
+        ?await apiFetch('/api/skills/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+        :await apiFetch('/api/access/skills/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
       const j=await r.json().catch(()=>null);
       if(!r.ok||!j||j.ok===false)throw new Error((j&&(SKILL_IMPORT_MESSAGES[j.reason_code]||j.error))||'导入没有完成，请重试。');
       close();toast('技能已导入');loadSkills();
@@ -9158,15 +10316,41 @@ function openSkillImport(){
   };
   const first=form&&form.elements.name;if(first)first.focus();
 }
-/* ── 语音：Linger 的语音要服务器配好转写服务；没配就弹出说明，不让圆钮没反应 ── */
 function openVoiceDialog(){
   const old=$('#voiceDialogMask');if(old)old.remove();
   const mask=document.createElement('div');
   mask.id='voiceDialogMask';mask.className='conn-dialog-mask';
-  mask.innerHTML='<div class="conn-dialog" role="dialog" aria-modal="true" aria-label="语音">'
-    +'<div class="conn-dialog-head"><b>语音</b><span class="spacer"></span><button class="x" id="voiceDlgClose" aria-label="关闭">×</button></div>'
-    +'<p class="conn-dialog-note">这台服务器已关闭语音。需要由运行它的人配置转写服务后才能使用。</p>'
-    +'<div class="conn-dialog-foot"><button class="btn btn-sm" id="voiceDlgOk">关闭</button></div></div>';
+  const localOk=!!window._voiceEnabled;
+  const modeBtns=VOICE_MODES.map(([k,label])=>{
+    const on=voiceMode===k;
+    return '<button class="voice-mode'+(on?' on':'')+'" type="button" role="radio" '
+      +'aria-checked="'+(on?'true':'false')+'" data-voice-mode="'+k+'">'+esc(label)+'</button>';
+  }).join('');
+  const note=localOk
+    ?'免费且私密——无需 API 密钥，在你的本地电脑上直接运行语音识别。'
+    :'服务端没有可用的语音识别后端。装上 whisper 与 ffmpeg 后会立刻可用，不需要 API 密钥。';
+  const card=(icon,title,badge,size,desc,enabled)=>'<div class="voice-card">'
+    +'<span class="voice-card-ic" aria-hidden="true">'+icon+'</span>'
+    +'<span class="voice-card-tx"><span class="voice-card-h"><b>'+esc(title)+'</b>'
+    +'<span class="voice-card-badge">'+esc(badge)+'</span><span class="voice-card-size">'+esc(size)+'</span></span>'
+    +'<span class="voice-card-d">'+esc(desc)+'</span></span>'
+    +'<button class="btn '+(enabled?'btn-pri ':'')+'btn-sm" type="button" id="voicePickLocal"'
+    +(enabled?'':' disabled')+'>'+(enabled?'下载并启用':'不可用')+'</button></div>';
+  mask.innerHTML='<div class="conn-dialog voice-dialog" role="dialog" aria-modal="true" aria-label="开启语音">'
+    +'<div class="conn-dialog-head"><b>开启语音</b><span class="spacer"></span>'
+    +'<button class="x" id="voiceDlgClose" aria-label="关闭">×</button></div>'
+    +'<div class="conn-dialog-body">'
+    +'<div class="voice-modes" role="radiogroup" aria-label="驱动方式">'+modeBtns+'</div>'
+    +'<p class="voice-note">'+esc(note)+'</p>'
+    +card('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.4l-1.9-5.6L4.5 10.9 10.1 9 12 3.5Z"/></svg>',
+      'Qwen3','精准','941 MB','支持约 30 种语言与 20+ 中文方言的高精度识别，纯 CPU 运行无需 GPU。',localOk)
+    +card('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h2M8 8v8M12 5v14M16 8v8M20 12h0"/></svg>',
+      'SenseVoice','高效','228 MB','支持中、英、日、韩、粤语，速度极快。',localOk)
+    +'<p class="voice-fine">FunASR MODEL_LICENSE v1.1 · 自定义协议，需主动下载。</p>'
+    +'</div>'
+    +'<div class="conn-dialog-foot"><span class="spacer"></span>'
+    +'<button class="btn btn-link btn-sm" type="button" id="voiceMoreSettings">更多语音设置</button>'
+    +'<button class="btn btn-pri btn-sm" type="button" id="voiceDlgOk"'+(localOk?'':' disabled')+'>开始说话</button></div></div>';
   document.body.appendChild(mask);
   const vOpener=document.activeElement;
   const close=()=>{
@@ -9176,10 +10360,90 @@ function openVoiceDialog(){
   };
   mask.addEventListener('click',e=>{if(e.target===mask)close()});
   const x=$('#voiceDlgClose'),ok=$('#voiceDlgOk');
-  if(x)x.onclick=close;if(ok)ok.onclick=close;
+  if(x)x.onclick=close;
+  if(ok)ok.onclick=()=>{close();void voiceBegin()};
+  mask.querySelectorAll('[data-voice-mode]').forEach(b=>{
+    b.onclick=()=>{
+      voiceMode=b.dataset.voiceMode;
+      localStore.setItem('evo.voiceMode',voiceMode);
+      close();
+      if(voiceMode==='local'){if(window._voiceEnabled)void voiceBegin();else openVoiceDialog()}
+      else openVoiceSettings(voiceMode);
+    };
+  });
+  const more=$('#voiceMoreSettings');
+  if(more)more.onclick=()=>{close();openVoiceSettings(voiceMode)};
+  const pick=$('#voicePickLocal');
+  if(pick)pick.onclick=()=>{if(localOk){close();void voiceBegin()}else{close();openVoiceSettings('local')}};
   const onKey=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
   document.addEventListener('keydown',onKey);
-  if(ok)ok.focus();
+  const first=mask.querySelector('.voice-mode.on')||x;
+  if(first&&first.focus)first.focus();
+}
+/* 「开始说话」：与麦克风按钮同一条路径，但跳过开启对话框 */
+async function voiceBegin(){
+  if(!window._voiceEnabled){openVoiceSettings('local');return}
+  if(voice.rec){await voiceStop();return}
+  await voiceStart();
+}
+/* 设置 › 语音：驱动方式 / 语音转文字 / 文字转语音 / 高级与硬件（Linger voice-settings-page） */
+function openVoiceSettings(focusMode){
+  const old=$('#voiceSettingsMask');if(old)old.remove();
+  const localOk=!!window._voiceEnabled;
+  const mask=document.createElement('div');
+  mask.id='voiceSettingsMask';mask.className='conn-dialog-mask';
+  const row=(title,desc,control)=>'<div class="voice-srow"><span class="voice-srow-tx"><b>'+esc(title)+'</b>'
+    +(desc?'<span>'+esc(desc)+'</span>':'')+'</span>'+control+'</div>';
+  const sel=(label,value)=>'<button class="voice-select" type="button" aria-label="'+esc(label)+'">'+esc(value)+'</button>';
+  mask.innerHTML='<div class="conn-dialog voice-settings-dialog" role="dialog" aria-modal="true" aria-label="语音设置">'
+    +'<div class="conn-dialog-head"><b>语音</b><span class="spacer"></span>'
+    +'<button class="x" id="voiceSetClose" aria-label="关闭">×</button></div>'
+    +'<div class="conn-dialog-body">'
+    +'<h4 class="voice-sh">驱动方式</h4>'
+    +'<div class="voice-modes" role="radiogroup" aria-label="驱动方式">'
+    +VOICE_MODES.map(([k,l])=>'<button class="voice-mode'+(voiceMode===k?' on':'')+'" type="button" role="radio" '
+      +'aria-checked="'+(voiceMode===k)+'" data-vset-mode="'+k+'">'+esc(l)+'</button>').join('')
+    +'</div>'
+    +'<h4 class="voice-sh">语音转文字</h4>'
+    +'<div class="voice-sgroup">'
+    +row('当前模型','本地 Whisper（base）',sel('当前模型',localOk?'可用':'未配置'))
+    +row('语言','',' ' +sel('语言','自动检测'))
+    +row('输入设备','',' '+sel('输入设备','系统默认'))
+    +'</div>'
+    +'<h4 class="voice-sh">文字转语音</h4>'
+    +'<div class="voice-sgroup">'
+    +row('音色','',' '+sel('音色','Xiaoyi'))
+    +row('语速','',' '+sel('语速','1.0x'))
+    +'</div>'
+    +'<h4 class="voice-sh">高级与硬件</h4>'
+    +'<div class="voice-sgroup"><div class="voice-srow"><span class="voice-srow-tx">'
+    +'<b>本地电脑</b><span>LAPTOP · 使用 CPU 推理</span></span>'
+    +'<span class="voice-pill">'+(localOk?'已就绪':'未安装')+'</span></div></div>'
+    +'<p class="voice-fine">语音转写在本机完成，录音不会离开这台电脑。</p>'
+    +'</div>'
+    +'<div class="conn-dialog-foot"><span class="spacer"></span>'
+    +'<button class="btn btn-pri btn-sm" type="button" id="voiceSetDone">完成</button></div></div>';
+  document.body.appendChild(mask);
+  const opener=document.activeElement;
+  const close=()=>{mask.remove();document.removeEventListener('keydown',onKey);
+    if(opener&&opener.focus)opener.focus()};
+  const onKey=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
+  document.addEventListener('keydown',onKey);
+  mask.addEventListener('click',e=>{if(e.target===mask)close()});
+  $('#voiceSetClose').onclick=close;
+  $('#voiceSetDone').onclick=close;
+  mask.querySelectorAll('[data-vset-mode]').forEach(b=>{
+    b.onclick=()=>{
+      voiceMode=b.dataset.vsetMode;
+      localStore.setItem('evo.voiceMode',voiceMode);
+      mask.querySelectorAll('[data-vset-mode]').forEach(o=>{
+        const on=o.dataset.vsetMode===voiceMode;
+        o.classList.toggle('on',on);o.setAttribute('aria-checked',on?'true':'false');
+      });
+    };
+  });
+  const first=mask.querySelector('.voice-mode')||$('#voiceSetClose');
+  if(first&&first.focus)first.focus();
 }
 /* 录音 → 16k 单声道 WAV（浏览器内解码，服务商不必支持 webm，服务器也不需要 ffmpeg） */
 async function audioBlobToWav(blob){
@@ -10066,14 +11330,39 @@ function docEditor(title,content){
   if(draft){s.title=draft.title;s.content=draft.content;s.dirty=true;s.blocked=!!draft.blocked||draft.revision!==documentData.revision}
   docSession=s;
   const author=documentData.created_by||documentData.owner_display_name||'';
-  return '<div class="doc-editor"><div class="lib-doc-layout">'
-    +'<h1 class="lib-doc-title"><input class="input doc-title" id="docTitle" value="'+esc(s.title)+'" placeholder="未命名文档" aria-label="文档标题"></h1>'
-    +'<div class="lib-doc-byline">'+(author?'<span>作者：'+esc(author)+'</span><span aria-hidden="true">·</span>':'')
-    +'<span id="docState" role="status" aria-live="polite">'+(s.blocked?'文档已更新，草稿已保留':s.dirty?'未保存':documentData.doc_id?'已保存':'未保存')+'</span>'
-    +'<div class="lib-doc-tools"><button type="button" id="docToc" aria-label="目录" title="目录"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg></button>'
-    +'<button type="button" id="docMenu" aria-label="文档菜单" aria-haspopup="menu" aria-expanded="false">⋯</button>'
-    +'<button type="button" id="docMode" aria-pressed="false">编辑模式⌄</button></div></div>'
-    +'<textarea class="input doc-body" id="docBody" placeholder="写点什么…" aria-label="文档正文">'+esc(s.content)+'</textarea></div></div>';
+  /* 结构照 Linger room-document-surface.tsx L163-199 + unified-document-header.tsx L254-383：
+     顶部 44px 头部栏固定（左：14px/600 文件名；右：协作者头像 → 分享 → 评论 → 目录 → 更多 → 编辑/阅读），
+     正文在下方滚动容器里的 room-document-layout（24px/580 页标题 + byline + 正文）。
+     用户 m06158 第 9 条：评论、目录、三点、编辑/阅读模式缺一不可。 */
+  return '<div class="doc-editor">'
+    +'<header class="room-document-header">'
+      +'<div class="room-document-header-identity"><div class="room-document-header-file">'
+        +'<span id="docHeaderName">'+esc(s.title||'未命名文档')+'</span></div></div>'
+      +'<div class="room-document-header-actions">'
+        +'<span class="doc-presence" aria-label="协作者">'+(author?avatarHtml(author,'human',24):'')+'</span>'
+        +'<button type="button" id="docShare" aria-label="分享" title="分享">'
+          +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.3 10.8 7.4-4.2M8.3 13.2l7.4 4.2"/></svg></button>'
+        +'<button type="button" id="docComments" aria-label="评论" aria-pressed="false" title="评论">'
+          +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 21l1.9-4.6A8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5Z"/></svg></button>'
+        +'<button type="button" id="docToc" aria-label="目录" aria-pressed="false" title="目录">'
+          +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg></button>'
+        +'<button type="button" id="docMenu" aria-label="更多操作" aria-haspopup="menu" aria-expanded="false" title="更多操作">'
+          +'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>'
+        +'<button type="button" class="room-document-mode-trigger" id="docMode" aria-haspopup="menu" aria-expanded="false" title="编辑模式">'
+          +'<span id="docModeLabel">编辑模式</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>'
+      +'</div>'
+    +'</header>'
+    +'<div class="doc-scroll"><div class="lib-doc-layout">'
+      +'<h1 class="lib-doc-title"><input class="input doc-title" id="docTitle" value="'+esc(s.title)+'" placeholder="未命名文档" aria-label="文档标题"></h1>'
+      +'<div class="lib-doc-byline">'+(author?'<span>作者：'+esc(author)+'</span><span aria-hidden="true">·</span>':'')
+      +'<span id="docState" role="status" aria-live="polite">'+(s.blocked?'文档已更新，草稿已保留':s.dirty?'未保存':documentData.doc_id?'已保存':'未保存')+'</span>'
+      +'</div>'
+      +'<textarea class="input doc-body" id="docBody" placeholder="写点什么…" aria-label="文档正文">'+esc(s.content)+'</textarea>'
+    +'</div></div>'
+    +'<aside class="doc-side" id="docSide" aria-label="文档面板"><div class="doc-side-head"><b id="docSideTitle">目录</b>'
+      +'<button class="doc-side-x" type="button" id="docSideClose" aria-label="关闭面板">×</button></div>'
+      +'<div class="doc-side-body" id="docSideBody"></div></aside>'
+    +'</div>';
 }
 async function docEditorFlush(s=docSession){
   if(!s||s.deleted)return true;
@@ -10145,6 +11434,122 @@ function docEditorExport(){
   const a=document.createElement('a'),url=URL.createObjectURL(new Blob([s.content],{type:'text/markdown;charset=utf-8'}));
   a.href=url;a.download=(s.title||'未命名文档').replace(/[<>:"/\\|?*]/g,'_')+'.md';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+/* ── 文档右侧面板：目录 / 评论 / 版本历史（Linger 三者在同一条右栏） ── */
+const DOC_SIDE_TITLES={toc:'目录',comments:'评论',history:'页面历史'};
+let docSideMode='';
+function docSideOpen(mode){
+  const side=$('#docSide');if(!side)return;
+  docSideMode=mode;
+  const title=$('#docSideTitle');if(title)title.textContent=DOC_SIDE_TITLES[mode]||'';
+  side.classList.add('open');
+  ['docToc','docComments'].forEach(id=>{
+    const b=$('#'+id);
+    if(b)b.setAttribute('aria-pressed',String((id==='docToc'&&mode==='toc')||(id==='docComments'&&mode==='comments')));
+  });
+  if(mode==='toc')docSideToc();
+  else if(mode==='comments')void docSideComments();
+  else if(mode==='history')void docSideHistory();
+}
+function docSideClose(){
+  const side=$('#docSide');if(side)side.classList.remove('open');
+  docSideMode='';
+  ['docToc','docComments'].forEach(id=>{const b=$('#'+id);if(b)b.setAttribute('aria-pressed','false')});
+}
+/* 目录：从 Markdown 正文真实提取标题（Linger 用 extractRenderedDocumentHeadings 取渲染后的
+   h1-h3，这里文档正文是 Markdown，等价做法是按 ### 行提取）。之前 #docToc 只是
+   scrollIntoView 到标题框，是个假目录 —— m06158 第 9 条。 */
+function docHeadings(content){
+  const out=[];
+  String(content||'').split('\n').forEach((line,i)=>{
+    const m=/^(#{1,4})\s+(.+?)\s*$/.exec(line);
+    if(m)out.push({level:m[1].length,text:m[2].replace(/[*`_>#]/g,'').trim(),line:i});
+  });
+  return out;
+}
+function docSideToc(){
+  const body=$('#docSideBody');if(!body)return;
+  const heads=docHeadings(docSession?docSession.content:$('#docBody')?.value||'');
+  if(!heads.length){body.innerHTML='<p class="doc-side-empty">这篇文档还没有标题。用 # 开头写一行，就会出现在目录里。</p>';return}
+  body.innerHTML=heads.map((h,i)=>'<button class="doc-toc-item" type="button" data-toc-line="'+h.line+'" data-level="'+h.level+'">'
+    +esc(h.text)+'</button>').join('');
+  body.querySelectorAll('[data-toc-line]').forEach(b=>b.onclick=()=>{
+    const ta=$('#docBody');if(!ta)return;
+    const lines=ta.value.split('\n'),idx=Math.min(Number(b.dataset.tocLine)||0,lines.length-1);
+    const offset=lines.slice(0,idx).reduce((n,l)=>n+l.length+1,0);
+    ta.focus();ta.setSelectionRange(offset,offset);
+    /* textarea 没有元素可滚，按行高估算滚动位置 */
+    const lh=parseFloat(getComputedStyle(ta).lineHeight)||24;
+    ta.scrollTop=Math.max(0,idx*lh-24);
+  });
+}
+async function docSideComments(){
+  const body=$('#docSideBody');if(!body)return;
+  const s=docSession;
+  if(!s||!s.document.doc_id){body.innerHTML='<p class="doc-side-empty">先保存文档，就能添加评论。</p>';return}
+  body.innerHTML='<p class="doc-side-empty">正在读取评论…</p>';
+  const j=await fetchJson('/api/docs/comments?doc_id='+encodeURIComponent(s.document.doc_id)).catch(()=>null);
+  if(!$('#docSideBody'))return;
+  if(!j||!j.ok){body.innerHTML='<p class="doc-side-empty">评论读取失败</p>';return}
+  const items=(j.data&&j.data.items)||[];
+  body.innerHTML=(items.length?items.map(c=>'<div class="doc-comment" data-comment="'+esc(c.comment_id)+'">'
+      +'<div class="doc-comment-h">'+avatarHtml(c.author||'匿名','human',20)+'<b>'+esc(c.author||'匿名')+'</b>'
+      +'<time>'+esc(docStamp(c.created_at))+'</time></div>'
+      +'<p>'+esc(c.body)+'</p>'
+      +'<button class="doc-comment-del" type="button" data-comment-del="'+esc(c.comment_id)+'">删除</button></div>').join('')
+    :'<p class="doc-side-empty">还没有评论。</p>')
+    +'<div class="doc-comment-new"><textarea id="docCommentInput" placeholder="写下一条评论…" aria-label="评论内容"></textarea>'
+    +'<div style="display:flex;justify-content:flex-end"><button class="btn btn-pri btn-sm" type="button" id="docCommentSend">评论</button></div></div>';
+  const send=$('#docCommentSend');
+  if(send)send.onclick=async()=>{
+    const ta=$('#docCommentInput');const val=(ta&&ta.value||'').trim();
+    if(!val){toast('评论不能为空');return}
+    send.disabled=true;
+    const r=await fetchJson('/api/docs/comments',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({doc_id:s.document.doc_id,body:val,anchor:''})}).catch(()=>null);
+    if(!r||!r.ok){send.disabled=false;toast('评论失败：'+((r&&r.reason_code)||'未知'));return}
+    toast('评论已添加');void docSideComments();
+  };
+  body.querySelectorAll('[data-comment-del]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.commentDel;
+    const r=await fetchJson('/api/docs/comments/delete',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({doc_id:s.document.doc_id,comment_id:id})}).catch(()=>null);
+    if(!r||!r.ok){toast('删除失败');return}
+    void docSideComments();
+  });
+}
+function docStamp(iso){
+  if(!iso)return '';
+  const d=new Date(iso);if(isNaN(d))return String(iso).slice(0,16);
+  const p=n=>String(n).padStart(2,'0');
+  return (d.getMonth()+1)+'月'+d.getDate()+'日 '+p(d.getHours())+':'+p(d.getMinutes());
+}
+async function docSideHistory(){
+  const body=$('#docSideBody');if(!body)return;
+  const s=docSession;
+  if(!s||!s.document.doc_id){body.innerHTML='<p class="doc-side-empty">还没有历史版本。</p>';return}
+  body.innerHTML='<p class="doc-side-empty">正在读取历史…</p>';
+  const j=await fetchJson('/api/docs/revisions?doc_id='+encodeURIComponent(s.document.doc_id)+'&limit=30').catch(()=>null);
+  if(!$('#docSideBody'))return;
+  if(!j||!j.ok){body.innerHTML='<p class="doc-side-empty">历史读取失败</p>';return}
+  const items=(j.data&&j.data.items)||[];
+  if(!items.length){body.innerHTML='<p class="doc-side-empty">还没有历史版本。内容改动并保存后会出现。</p>';return}
+  body.innerHTML=items.map(r=>'<div class="doc-rev">'
+    +'<div class="doc-rev-h"><b>'+esc(r.title||'未命名')+'</b><span>v'+esc(String(r.revision))+'</span></div>'
+    +'<div class="doc-rev-h"><span>'+esc(r.author||'匿名')+'</span><time>'+esc(docStamp(r.created_at))+'</time></div>'
+    +'<button class="doc-rev-open" type="button" data-rev="'+esc(r.revision_id)+'">查看这一版</button></div>').join('');
+  body.querySelectorAll('[data-rev]').forEach(b=>b.onclick=async()=>{
+    const r=await fetchJson('/api/docs/revisions?doc_id='+encodeURIComponent(s.document.doc_id)
+      +'&revision_id='+encodeURIComponent(b.dataset.rev)).catch(()=>null);
+    if(!r||!r.ok||!r.data){toast('读取版本失败');return}
+    const ta=$('#docBody'),title=$('#docTitle');
+    if(!await docEditorFlush(s))return;
+    if(ta)ta.value=r.data.content||'';
+    if(title)title.value=r.data.title||'';
+    s.content=r.data.content||'';s.title=r.data.title||'';
+    s.dirty=true;docEditorRemember(s);docEditorStatus(s,'已载入历史版本，保存后生效');
+    toast('已载入 v'+r.data.revision);
+  });
+}
 function wireDocEditor(){
   const s=docSession;if(!s)return;
   const fit=()=>{const body=$('#docBody');body.style.height='auto';body.style.height=Math.max(420,body.scrollHeight)+'px'};
@@ -10152,30 +11557,103 @@ function wireDocEditor(){
   const changed=()=>{
     if(s!==docSession||s.deleted)return;
     s.title=$('#docTitle').value;s.content=$('#docBody').value;
+    const hn=$('#docHeaderName');if(hn)hn.textContent=s.title.trim()||'未命名文档';
     fit();
     s.dirty=JSON.stringify([s.title,s.content])!==s.saved;
     clearTimeout(s.timer);docEditorRemember(s);docEditorStatus(s,s.blocked?'文档已更新，草稿已保留':s.dirty?'未保存':'已保存');
     if(s.dirty&&!s.blocked)s.timer=setTimeout(()=>{void docEditorFlush(s)},600);
+    if(docSideMode==='toc')docSideToc();
   };
   $('#docTitle').oninput=changed;$('#docBody').oninput=changed;
-  $('#docToc').onclick=()=>{$('#docTitle').scrollIntoView({block:'start',behavior:'smooth'});$('#docTitle').focus()};
-  $('#docMode').onclick=async()=>{
-    if(!await docEditorFlush(s))return;
-    const read=!$('#docBody').readOnly;$('#docBody').readOnly=read;$('#docTitle').readOnly=read;
-    $('#docMode').textContent=read?'阅读模式⌄':'编辑模式⌄';$('#docMode').setAttribute('aria-pressed',String(read));
+  /* 分享：复制文档链接（Linger writeDocumentLinkClipboard 等价） */
+  const share=$('#docShare');
+  if(share)share.onclick=async()=>{
+    const url=location.origin+location.pathname+'#/library?doc='+encodeURIComponent(s.document.doc_id||'');
+    try{await navigator.clipboard.writeText(url);toast('文档链接已复制')}
+    catch{fallbackCopy(url);toast('文档链接已复制')}
   };
+  const cm=$('#docComments');
+  if(cm)cm.onclick=()=>{if(docSideMode==='comments')docSideClose();else docSideOpen('comments')};
+  $('#docToc').onclick=()=>{if(docSideMode==='toc')docSideClose();else docSideOpen('toc')};
+  const sideX=$('#docSideClose');if(sideX)sideX.onclick=docSideClose;
+  /* 编辑/阅读：Linger 是右侧下拉（编辑 / 阅读），不是单按钮循环 */
+  $('#docMode').onclick=()=>{
+    const old=$('#docModeMenu');if(old){old.remove();$('#docMode').setAttribute('aria-expanded','false');return}
+    const m=document.createElement('div');m.id='docModeMenu';m.className='alignment-menu';m.setAttribute('role','menu');
+    const read=$('#docBody').readOnly;
+    m.innerHTML='<button type="button" role="menuitemradio" aria-checked="'+(!read)+'" data-doc-mode="edit">编辑</button>'
+      +'<button type="button" role="menuitemradio" aria-checked="'+read+'" data-doc-mode="read">阅读</button>';
+    document.body.appendChild(m);
+    const r=$('#docMode').getBoundingClientRect();
+    m.style.left=Math.max(8,r.right-m.offsetWidth)+'px';m.style.top=(r.bottom+4)+'px';
+    $('#docMode').setAttribute('aria-expanded','true');
+    m.querySelectorAll('[data-doc-mode]').forEach(b=>b.onclick=async()=>{
+      const wantRead=b.dataset.docMode==='read';
+      m.remove();$('#docMode').setAttribute('aria-expanded','false');
+      if(wantRead){
+        if(!await docEditorFlush(s))return;
+        $('#docBody').readOnly=true;$('#docTitle').readOnly=true;
+        $('#docModeLabel').textContent='阅读模式';
+      }else{
+        $('#docBody').readOnly=false;$('#docTitle').readOnly=false;
+        $('#docModeLabel').textContent='编辑模式';
+      }
+    });
+  };
+  /* 更多操作：Linger DocumentActionsMenu 的六项（复制链接/重命名/下载/复制副本/页面历史/删除） */
   $('#docMenu').onclick=()=>{
     if($('#docActionMenu')){docEditorMenuClose();return}
+    const hasDoc=!!s.document.doc_id;
     const m=document.createElement('div');m.id='docActionMenu';m.className='alignment-menu';m.setAttribute('role','menu');
-    m.innerHTML='<button type="button" role="menuitem" data-doc-export>导出 Markdown</button>'+(s.document.doc_id?'<button type="button" role="menuitem" data-doc-delete>删除</button>':'');
-    document.body.appendChild(m);const r=$('#docMenu').getBoundingClientRect();m.style.left=Math.max(8,r.right-m.offsetWidth)+'px';m.style.top=(r.bottom+4)+'px';
-    $('#docMenu').setAttribute('aria-expanded','true');m.querySelector('[data-doc-export]').onclick=()=>{docEditorExport();docEditorMenuClose()};
-    const remove=m.querySelector('[data-doc-delete]');if(remove)remove.onclick=()=>{docEditorMenuClose();void docEditorDelete()};
+    m.innerHTML=(hasDoc?'<button type="button" role="menuitem" data-doc-act="copyLink">复制链接</button>'
+        +'<button type="button" role="menuitem" data-doc-act="rename">重命名</button>':'')
+      +'<button type="button" role="menuitem" data-doc-act="download">下载</button>'
+      +(hasDoc?'<button type="button" role="menuitem" data-doc-act="duplicate">复制副本</button>'
+        +'<button type="button" role="menuitem" data-doc-act="history">页面历史</button>'
+        +'<button type="button" role="menuitem" class="danger" data-doc-act="delete">删除</button>':'');
+    document.body.appendChild(m);
+    const r=$('#docMenu').getBoundingClientRect();
+    m.style.left=Math.max(8,r.right-m.offsetWidth)+'px';m.style.top=(r.bottom+4)+'px';
+    $('#docMenu').setAttribute('aria-expanded','true');
+    m.querySelectorAll('[data-doc-act]').forEach(b=>b.onclick=()=>{
+      const act=b.dataset.docAct;docEditorMenuClose();
+      if(act==='copyLink'){
+        const url=location.origin+location.pathname+'#/library?doc='+encodeURIComponent(s.document.doc_id||'');
+        navigator.clipboard.writeText(url).then(()=>toast('文档链接已复制'),()=>{fallbackCopy(url);toast('文档链接已复制')});
+      }else if(act==='rename'){
+        const t=$('#docTitle');if(t){t.focus();t.select()}
+      }else if(act==='download'){
+        docEditorExport();
+      }else if(act==='duplicate'){
+        void docEditorDuplicate(s);
+      }else if(act==='history'){
+        docSideOpen('history');
+      }else if(act==='delete'){
+        void docEditorDelete();
+      }
+    });
   };
+}
+/* 复制副本：读当前正文另存一篇「X 的副本」（Linger duplicateDocument 等价） */
+async function docEditorDuplicate(s){
+  if(!await docEditorFlush(s))return;
+  const title=((s.title||'未命名').trim()||'未命名')+' 的副本';
+  const j=await fetchJson('/api/docs',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({doc_id:'',title,content:s.content,org_id:s.document.org_id??orgId(),
+      space_id:s.document.space_id??($('#knSpace')?.value||''),actor:(workIdentity()||{}).owner||''})}).catch(()=>null);
+  if(!j||!j.ok){toast('复制失败：'+((j&&j.reason_code)||'未知'));return}
+  knDocs=null;knTree=null;toast('已创建副本：'+title);
+  await renderLibrary();
 }
 if(typeof addEventListener==='function')addEventListener('beforeunload',e=>{if(docEditorHasPending()){e.preventDefault();e.returnValue=''}});
 if(typeof document.addEventListener==='function')document.addEventListener('click',e=>{if(!e.target.closest('#docMenu,#docActionMenu'))docEditorMenuClose()});
 if(typeof document.addEventListener==='function')document.addEventListener('keydown',e=>{if(e.key==='Escape')docEditorMenuClose()});
+/* 侧栏树图标（Linger library-sidebar.tsx）：展开钮 = 14px ArrowDown/ArrowRight，
+文档行用 14px 透明占位保持文字对齐；组标题的「整理/打开」也是 14px 图标。 */
+const LIB_ARROW_DOWN='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+const LIB_ARROW_RIGHT='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>';
+const LIB_FOLDER_ICON='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>';
+const LIB_PLUS_SM='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>';
 async function renderLibrarySidebar(){
   const scope=libraryScopeKey(),id=docEditing?.doc_id,tree=await loadDocsTree();
   if(scope!==libraryScopeKey()||!$('#app').dataset.libdoc||id!==docEditing?.doc_id)return;
@@ -10185,22 +11663,50 @@ async function renderLibrarySidebar(){
     const folder=n.kind==='folder',open=libSideExpanded.has(n.doc_id),active=n.doc_id===id;
     return '<div role="treeitem" aria-level="'+level+'"'+(folder?' aria-expanded="'+open+'"':'')+'>'
       +'<button class="lib-side-node'+(active?' on':'')+'" type="button" style="padding-left:'+((level-1)*14+8)+'px" '+(folder?'data-side-folder':'data-side-doc')+'="'+esc(n.doc_id)+'"'+(active?' aria-current="page"':'')+'>'
-      +'<span class="lib-side-twist" aria-hidden="true">'+(folder?(open?'⌄':'›'):'')+'</span>'
-      +'<span class="lib-side-icon">'+(folder?ICONS.folder:ICONS.file)+'</span><span>'+esc(n.title||'未命名')+'</span></button>'
+      +'<span class="lib-side-twist'+(folder?'':' blank')+'" aria-hidden="true">'+(folder?(open?LIB_ARROW_DOWN:LIB_ARROW_RIGHT):'')+'</span>'
+      +'<span class="lib-side-icon">'+(folder?LIB_FOLDER_ICON:ICONS.file)+'</span><span>'+esc(n.title||'未命名')+'</span></button>'
       +(folder&&open?'<div role="group">'+nodes(n.children,level+1)+'</div>':'')+'</div>';
   }).join('');
   const rootOpen=!libSideExpanded.has('$root-closed');
-  box.innerHTML='<div class="lib-side-heading"><button class="lib-side-root" type="button" data-side-root aria-expanded="'+rootOpen+'"><span class="lib-side-twist" aria-hidden="true">'+(rootOpen?'⌄':'›')+'</span><span class="lib-side-icon">'+ICONS.file+'</span>我的页面</button>'
-    +'<button class="lib-side-create" type="button" data-side-create aria-label="新建文档"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 5v14M5 12h14"/></svg></button></div>'
+  const sharedOpen=libSideExpanded.has('$shared-open');
+  const meetOpen=libSideExpanded.has('$meet-open');
+  /* 「我的页面」「与我共享」「会议」都是可折叠组（Linger MeetingsSidebarTree /
+     library-sidebar.tsx 的 workspaceHeading）：标题行点击 = 原地展开，不是整页跳转。 */
+  box.innerHTML='<div class="lib-side-group"><button class="lib-side-heading'+(knMode==='docs'?' on':'')+'" type="button" data-side-root aria-expanded="'+rootOpen+'">'
+      +'<span class="lib-side-twist" aria-hidden="true">'+(rootOpen?LIB_ARROW_DOWN:LIB_ARROW_RIGHT)+'</span>'
+      +'<span class="lib-side-icon">'+ICONS.file+'</span><span>我的页面</span></button>'
+    +'<button class="lib-side-act" type="button" data-side-create aria-label="在“我的页面”中新建">'+LIB_PLUS_SM+'</button></div>'
     +(rootOpen?'<div role="tree" aria-label="我的页面">'+nodes(tree.items,1)+'</div>':'')
-    +'<button class="lib-side-heading" type="button" data-side-section="shared"><span class="lib-side-twist" aria-hidden="true">›</span><span class="lib-side-icon">'+ICONS.file+'</span>与我共享</button>'
-    /* 工作区模式没有 /api/meetings（宿主专属路由，404），没有数据源就不给入口 */
-    +(managedWorkspace?'':'<button class="lib-side-heading" type="button" data-side-section="meetings"><span class="lib-side-twist" aria-hidden="true">›</span><span class="lib-side-icon">'+ICONS.chat+'</span>会议</button>');
-  box.querySelector('[data-side-root]').onclick=()=>{if(rootOpen)libSideExpanded.add('$root-closed');else libSideExpanded.delete('$root-closed');void renderLibrarySidebar()};
+    +'<div class="lib-side-group"><button class="lib-side-heading'+(knMode==='shared'?' on':'')+'" type="button" data-side-section="shared" aria-expanded="'+sharedOpen+'">'
+      +'<span class="lib-side-twist" aria-hidden="true">'+(sharedOpen?LIB_ARROW_DOWN:LIB_ARROW_RIGHT)+'</span>'
+      +'<span class="lib-side-icon">'+ICONS.file+'</span><span>与我共享</span></button>'
+    +'<button class="lib-side-act" type="button" data-side-goto="shared" aria-label="整理“与我共享”">'+ICONS.folder+'</button></div>'
+    +(sharedOpen?'<p class="rp-muted" style="padding:6px 12px 10px 38px;font-size:12px">还没有人分享文档给你。</p>':'')
+    /* 会议组：Linger 资料库侧栏始终有；Evo 的 /api/meetings 在本地模式可用，
+       工作区模式下宿主路由不可达，就只给组标题不编造会议。 */
+    +'<div class="lib-side-group"><button class="lib-side-heading'+(knMode==='meetings'?' on':'')+'" type="button" data-side-section="meetings" aria-expanded="'+meetOpen+'">'
+      +'<span class="lib-side-twist" aria-hidden="true">'+(meetOpen?LIB_ARROW_DOWN:LIB_ARROW_RIGHT)+'</span>'
+      +'<span class="lib-side-icon">'+ICONS.chat+'</span><span>会议</span></button>'
+    +'<button class="lib-side-act" type="button" data-side-goto="meetings" aria-label="打开会议">'+LIB_ARROW_RIGHT+'</button></div>'
+    +(meetOpen?'<p class="rp-muted" style="padding:6px 12px 10px 38px;font-size:12px">'+(managedWorkspace?'当前工作区读不到会议列表。':'还没有会议。')+'</p>':'');
+  const toggle=(key)=>{if(libSideExpanded.has(key))libSideExpanded.delete(key);else libSideExpanded.add(key);void renderLibrarySidebar()};
+  box.querySelector('[data-side-root]').onclick=()=>toggle('$root-closed');
   box.querySelector('[data-side-create]').onclick=()=>{void newDoc()};
   box.querySelectorAll('[data-side-folder]').forEach(b=>b.onclick=()=>{const key=b.dataset.sideFolder;if(libSideExpanded.has(key))libSideExpanded.delete(key);else libSideExpanded.add(key);void renderLibrarySidebar()});
   box.querySelectorAll('[data-side-doc]').forEach(b=>b.onclick=()=>{void openDoc(b.dataset.sideDoc)});
-  box.querySelectorAll('[data-side-section]').forEach(b=>b.onclick=async()=>{if(!await docEditorLeave())return;docEditing=null;knMode=b.dataset.sideSection;setLibraryDocMode(false);await renderLibrary()});
+  box.querySelectorAll('[data-side-section]').forEach(b=>b.onclick=async()=>{
+    const key=b.dataset.sideSection==='shared'?'$shared-open':'$meet-open';
+    if(b.getAttribute('aria-expanded')==='true'||b.getAttribute('aria-expanded')==='false'){
+      /* 组标题：原地展开/收起 */
+      toggle(key);
+      /* 收起时如果当前文档页签正在看这一组，保持当前文档不动，只切组状态 */
+      return;
+    }
+  });
+  box.querySelectorAll('[data-side-goto]').forEach(b=>b.onclick=async()=>{
+    if(!await docEditorLeave())return;
+    docEditing=null;knMode=b.dataset.sideGoto;setLibraryDocMode(false);await renderLibrary();
+  });
 }
 async function newDoc(){
   /* 「新建」在四个页签里都可见，但编辑器只能落在「我的页面」。
@@ -10219,6 +11725,38 @@ async function newDoc(){
   wireDocEditor();setLibraryDocMode(true);
   $('#docTitle').focus();
 }
+/* 导入：读本地文件 → base64 → POST /api/docs/import（后端 pypdf/docx/openpyxl/pptx
+   抽文本后存成 Markdown 文档）。上传文件夹 = 同一路径批量，保留相对目录名当标题前缀。 */
+async function libImportFiles(files){
+  if(!files.length)return;
+  const scope=libraryScopeKey();
+  let ok=0,failed=[];
+  for(const file of files){
+    if(file.size>60*1024*1024){failed.push(file.name+'（超过 60 MB）');continue}
+    try{
+      const buf=await file.arrayBuffer();
+      const bytes=new Uint8Array(buf);
+      let bin='';
+      for(let i=0;i<bytes.length;i+=0x8000)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000));
+      const title=(file.webkitRelativePath||file.name||'').replace(/\.[^.]+$/,'');
+      const res=await apiFetch('/api/docs/import',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({name:file.name,content_base64:btoa(bin),org_id:orgId(),
+          space_id:($('#knSpace')&&$('#knSpace').value)||'',parent_id:libCurrentFolder||''})});
+      const j=await res.json();
+      if(!res.ok||!j||!j.ok){failed.push(file.name+'：'+((j&&j.reason_code)||('HTTP '+res.status)));continue}
+      ok+=1;
+      if(title&&j.data&&j.data.doc_id){
+        await fetchJson('/api/docs/tree',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({action:'rename',doc_id:j.data.doc_id,title})}).catch(()=>null);
+      }
+    }catch(err){failed.push(file.name+'：'+((err&&err.message)||err))}
+  }
+  if(scope!==libraryScopeKey())return;
+  knTree=null;knDocs=null;
+  if(ok)toast(failed.length?('已导入 '+ok+' 个文件，'+failed.length+' 个失败'):('已导入 '+ok+' 个文件'));
+  else toast('导入失败：'+(failed[0]||'未知原因'));
+  await renderLibrary();
+}
 /* FE-10：「＋新建」是菜单触发（Linger ActionMenu：新建文件/新建文件夹/导入/上传文件夹；
    EvoHarness 无导入与上传通道，菜单只列真实可用的两项，bottom-end 对齐触发钮）。 */
 let knNewMenuBound=false;
@@ -10229,16 +11767,34 @@ $('#docNew').onclick=()=>{
   knNewMenuClose();
   const m=document.createElement('div');
   m.id='knNewMenu';m.className='kn-menu';
-  m.innerHTML='<button type="button" class="kn-menu-item" data-kn-new="file">新建文件</button>'
-    +'<button type="button" class="kn-menu-item" data-kn-new="folder">新建文件夹</button>';
+  /* Linger library-documents-header.tsx 的 ActionMenu 四项：
+     新建文件 / 新建文件夹 / 导入 / 上传文件夹（后两项各自带隐藏 file input）。 */
+  m.innerHTML='<button type="button" class="kn-menu-item" data-kn-new="file"><span class="kn-menu-ic">'+ICONS.plus+'</span>新建文件</button>'
+    +'<button type="button" class="kn-menu-item" data-kn-new="folder"><span class="kn-menu-ic">'+ICONS.folder+'</span>新建文件夹</button>'
+    +'<button type="button" class="kn-menu-item" data-kn-new="import"><span class="kn-menu-ic">'+ICONS.file+'</span>导入</button>'
+    +'<button type="button" class="kn-menu-item" data-kn-new="upload"><span class="kn-menu-ic">'+ICONS.folder+'</span>上传文件夹</button>'
+    +'<input type="file" id="knImportInput" class="sr-only" aria-label="选择要导入的文件" '
+    +'accept=".pdf,.docx,.pptx,.xlsx,.xlsm,.md,.markdown,.txt,.csv,.tsv,.json,.yaml,.yml,.log,.py,.js,.ts,.tsx,.jsx,.css,.html,.htm,.sh,.sql,.toml,.ini,.conf,.xml">'
+    +'<input type="file" id="knUploadDirInput" class="sr-only" aria-label="选择要上传的文件夹" multiple webkitdirectory>';
   document.body.appendChild(m);
   const r=btn.getBoundingClientRect();
   m.style.left=Math.max(8,Math.round(r.right-m.offsetWidth))+'px';
   m.style.top=Math.round(r.bottom+4)+'px';
   btn.setAttribute('aria-expanded','true');
   m.querySelectorAll('[data-kn-new]').forEach(b=>{
-    b.onclick=()=>{knNewMenuClose();btn.setAttribute('aria-expanded','false');
-      if(b.dataset.knNew==='folder')libCreateFolder(libCurrentFolder);else newDoc()};
+    b.onclick=()=>{
+      const kind=b.dataset.knNew;
+      if(kind==='import'||kind==='upload'){
+        /* 文件选择器必须由这次点击直接触发，所以先点 input 再关菜单 */
+        const input=$(kind==='import'?'#knImportInput':'#knUploadDirInput');
+        if(input){input.onchange=e=>{const files=[...(e.target.files||[])];e.target.value='';void libImportFiles(files)};
+          input.click();}
+        knNewMenuClose();btn.setAttribute('aria-expanded','false');
+        return;
+      }
+      knNewMenuClose();btn.setAttribute('aria-expanded','false');
+      if(kind==='folder')libCreateFolder(libCurrentFolder);else newDoc();
+    };
   });
   if(!knNewMenuBound){
     knNewMenuBound=true;

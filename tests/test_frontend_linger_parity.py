@@ -61,8 +61,22 @@ def test_settings_is_a_full_page_view_with_linger_layout():
     assert "@media (max-width:760px){" in t and 'body[data-view="settings"] #settingsView{flex-direction:column}' in t
     # 设置页是整页视图：右栏（Agent 侧栏）不参与布局，否则会把设置内容挤到右边
     assert 'body[data-view="settings"] #rpanel{display:none}' in t
-    for section in ("profile", "org"):
-        assert f'data-set-sec="{section}"' in t
+    # Linger 0.2.1 实测导航 6 项：账号/电脑/模型/手机/语音/语言（33px 高、14px 图标、228px 栏宽）；
+    # 工作区多一个「组织」。不能只有 profile/org 两项，那是自创布局。
+    nav = _block(t, "const SET_NAV=[", "function setPageHead")
+    for key, label in (
+        ("account", "账号"),
+        ("computer", "电脑"),
+        ("model", "模型"),
+        ("phone", "手机"),
+        ("voice", "语音"),
+        ("language", "语言"),
+    ):
+        assert f"['{key}','{label}'," in nav, key
+    assert "data-set-sec=\"'+it[0]+'\"" in t
+    # 账号页必须有 Linger 的三张 API 密钥卡，而不是一句说明
+    for provider in ("Composio", "Soniox", "xAI"):
+        assert provider in t, provider
 
 
 def test_account_menu_is_anchored_to_the_avatar_like_linger():
@@ -146,7 +160,12 @@ def test_wiki_profile_tab_shows_the_empty_state_instead_of_raw_identity():
     # 名字与组织名都来自账号资料，不再拼主体 / 租户 / 空间 ID
     assert "id.tenant" not in profile and "id.owner" not in profile and ".space" not in profile
     assert "未设置工作台身份" not in profile
-    assert "const go=()=>setView('apps');" in profile, "「添加来源」与「+」都去连接器页"
+    # Linger wiki-profile-sources.tsx：点「添加来源」打开 AccountMoreDialog（账号/文件/其他 AI），
+    # 不跳路由。之前跳到连接器页是自创行为（m06158 第 4 条）。
+    assert "const go=()=>openAddSourceDialog();" in profile, "「添加来源」应打开来源对话框"
+    dialog = _block(t, "function openAddSourceDialog(tab){", "function addSourcePaint(){")
+    for tab, label in (("accounts", "账号"), ("files", "文件"), ("ai", "其他 AI")):
+        assert f'data-add-tab="{tab}">{label}</button>' in dialog, tab
 
 
 # ── 连接器（U-10：点「应用」弹窗与 Linger 不一致、留着空的网页搜索分类） ──
@@ -158,10 +177,15 @@ def test_connector_cards_open_a_centered_dialog_and_empty_groups_are_not_shown()
     assert "box.querySelectorAll('[data-conn-connect]').forEach(b=>b.onclick=e=>{\n    e.stopPropagation();\n    openConnManage(b.dataset.connConnect);\n  });" in t
     dialog = _block(t, "function openConnManage(appId){", "function orgDisplayName(")
     assert "dialog.className='conn-dialog-mask';" in dialog
-    assert '<div class="conn-dialog" role="dialog" aria-modal="true"' in dialog
+    assert '<div class="conn-dialog app-manage-dialog" role="dialog" aria-modal="true">' in dialog
     assert 'id="connDialogClose" aria-label="关闭"' in dialog and 'id="connDialogCancel">取消' in dialog
-    assert "还没有接入这台服务器" in dialog and "尚未验证授权" in dialog
-    assert "<input" not in dialog, "没有真实 OAuth 就不摆一个保存不了的密钥框"
+    assert "尚未验证授权" in dialog
+    # Linger connect-app-flow.tsx：没配 Composio 密钥时弹的就是「Composio API 密钥」表单，
+    # 保存到 POST /api/connectors/composio/key 加密存储；不是一句「没接入」的死说明。
+    assert 'id="connKeyInput" class="conn-key-input" type=' in dialog
+    assert 'placeholder="粘贴 API 密钥"' in dialog
+    assert "Composio API" in dialog and "Read All" in dialog and "Write All" in dialog
+    assert "/api/connectors/composio/key" in dialog
     # 目录里没有 web-search 应用，就不画这个分类：页签、说明块、样式一起不出现
     # （2026-12-05 实测：后端 catalog 无该组，却留着「网页搜索」h2 + 一段说明）
     assert "网页搜索" not in t
@@ -241,7 +265,14 @@ const form=block('function openSkillImport(){','function openVoiceDialog(){');
 const mask={innerHTML:'',className:'',id:'',addEventListener(){},querySelector(){return null},querySelectorAll(){return []},remove(){}};
 ctx.document={createElement(){return mask},body:{appendChild(){}},
   activeElement:null,addEventListener(){},removeEventListener(){}};
-ctx.$=(sel)=>sel==='#skSpace'?{value:'space-1'}:null;
+ctx.$=(sel)=>{
+  const el={value:'',focus(){},setSelectionRange(){},hidden:false,disabled:false,
+    textContent:'',querySelectorAll:()=>[],dataset:{},addEventListener(){},remove(){}};
+  el.elements={name:{value:'',focus(){}},description:{value:''},content:{value:''}};
+  el.requestSubmit=()=>{};
+  el.value=sel==='#skSpace'?'space-1':'';
+  return el;
+};
 ctx.toast=()=>{};
 vm.runInContext(form,ctx);
 ctx.openSkillImport();
@@ -278,7 +309,7 @@ def test_meeting_button_only_opens_the_recording_window():
     assert t.count("fetchJson('/api/meetings?days=7')") == 1
     assert "const res=managedWorkspace?null:await fetchJson('/api/meetings?days=7').catch(()=>null);" in t
     # 资料库侧栏与页签：工作区模式没有数据源就不给入口
-    assert "+(managedWorkspace?'':'<button class=\"lib-side-heading\" type=\"button\" data-side-section=\"meetings\">" in t
+    assert """<button class="lib-side-heading'+(knMode==='meetings'?' on':'')+'" type="button" data-side-section="meetings" aria-expanded="'+meetOpen+'">""" in t
 
 
 # ── 名称（U-11：原始 ID 当名字） ──
@@ -529,12 +560,25 @@ const fnOf=(name)=>{
 function harness(){
   const listeners=new Set();
   const opener={focused:0,focus(){this.focused++}};
-  const makeEl=()=>({className:'',id:'',innerHTML:'',handlers:{},
-    addEventListener(t,f){this.handlers[t]=f},remove(){this.removed=true}});
+  const makeEl=()=>({className:'',id:'',innerHTML:'',handlers:{},dataset:{},hidden:false,
+    disabled:false,textContent:'',value:'',
+    addEventListener(t,f){this.handlers[t]=f},remove(){this.removed=true},
+    querySelectorAll:()=>[],querySelector:()=>null,focus(){},click(){},removeChild(){}});
   const ctx={};vm.createContext(ctx);
   ctx.window={__connCatalog:[]};
   ctx.esc=(s)=>String(s);ctx.APP_LOGO={};ctx.toast=()=>{};
-  ctx.$=(sel)=>sel==='#skSpace'?{value:'space-1'}:null;
+  ctx.CONN_EYE='<svg></svg>';ctx.CONN_EYE_OFF='<svg></svg>';
+  ctx.VOICE_MODES=[['local','本机运行 (推荐)'],['xai','xAI'],['soniox','Soniox']];
+  ctx.voiceMode='local';ctx.voiceModeAvailable=()=>true;ctx.localStore={getItem:()=>null,setItem:()=>{}};
+  ctx.window._voiceEnabled=true;
+  ctx.$=(sel)=>{
+    const el=makeEl();
+    el.value=sel==='#skSpace'?'space-1':'';
+    el.focus=()=>{};el.setSelectionRange=()=>{};el.hidden=false;el.disabled=false;
+    el.textContent='';el.querySelectorAll=()=>[];el.dataset={};
+    el.elements={name:{value:'',focus(){}},description:{value:''},content:{value:''}};el.requestSubmit=()=>{};
+    return el;
+  };
   ctx.document={activeElement:opener,createElement(){return makeEl()},body:{appendChild(){}},
     addEventListener(t,f){listeners.add(f)},removeEventListener(t,f){listeners.delete(f)}};
   return {ctx,listeners,opener};
@@ -645,7 +689,7 @@ def test_agent_identity_block_matches_linger_measurements():
     assert ".agent-hero .rp-badge i{width:8px;height:8px}" in t
     assert (".rp-badge{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;color:var(--app-muted)}") in t
     # 6px 内缩落在 section（Linger Skill 区块：section px-1.5 + 标题行 px-1.5）
-    assert ".agent-sec{margin:0 0 16px;padding:0 6px}" in t
+    assert ".agent-sec{display:flex;flex-direction:column;gap:0;margin:0;padding:0 6px}" in t
     assert '.agent-sec[aria-label="Skill"] h4{padding:0 6px}' in t
 
 
@@ -779,7 +823,7 @@ def test_library_sidebar_is_a_tree_in_document_mode():
     assert "aria-current" in side, "当前文档要在树里高亮"
     # 未接入的数据源不硬塞入口（工作区模式没有 /api/meetings）
     assert "data-side-section=\"meetings\"" in side
-    assert "managedWorkspace?'':" in side
+    assert "knMode==='meetings'" in side, "会议组要有当前态"
 
 
 def test_settings_entry_opens_the_settings_page_in_every_mode():
@@ -799,9 +843,10 @@ def test_settings_entry_opens_the_settings_page_in_every_mode():
     # 设置页：本地身份只渲染「个人资料」，组织行显示个人空间
     page = _block(t, "async function renderAccountSettings(){", "/* ── Wiki 集合页")
     assert "const ws=Boolean(managedWorkspace);" in page
-    assert "(ws?'<button type=\"button\" data-set-sec=\"org\"" in page, "组织导航只对工作区渲染"
-    assert "'个人空间'" in page
+    assert "SET_NAV.filter(it=>it[0]!=='org'||ws)" in page, "组织导航只对工作区渲染"
+    org = _block(t, "function orgDisplayName(id){", "function accountDisplayName(")
+    assert "'个人空间'" in org, "非工作区显示个人空间"
     # 模型 API 入口保留在顶栏/右栏，不随账号菜单一起改掉
     assert "function openWorkbenchSettings(){" in t
-    assert "$('#chatModel').addEventListener('click',()=>{if(!managedWorkspace)openWorkbenchSettings()});" in t
+    assert "$('#chatModel').addEventListener('click',()=>{openModelPicker()});" in t
     assert "if(t.id==='rpOpenModel'){openWorkbenchSettings();return}" in t
