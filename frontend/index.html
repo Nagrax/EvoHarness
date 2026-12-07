@@ -3142,8 +3142,17 @@ body[data-view="settings"] #rpanel{display:none}
 .set-kv{display:flex;flex-direction:column;border-radius:12px;background:var(--app-surface);box-shadow:var(--town-shadow-outline);overflow:hidden}
 .set-langcard{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:12px;padding:24px;border-radius:16px;border:1px solid var(--app-border);background:rgb(253,253,252)}
 @media(min-width:640px){.set-langcard{flex-direction:row;align-items:center;justify-content:space-between}}
-.set-langcard b{display:block;font-size:14px;font-weight:580;color:var(--app-ink)}
-.set-langcard p{margin:2px 0 0;font-size:12.5px;line-height:18px;color:var(--app-muted)}
+.set-langcard p{margin:0;font-size:14px;line-height:21px}
+.set-langcard .set-langtitle{color:var(--app-ink)}
+.set-langcard .set-langdesc{color:var(--app-muted)}
+#setSec.set-sec-lang{gap:32px}
+/* Linger dropdown-options：贴控件下方、r6、p4、三层阴影、项 33 高 pad 6px 8px */
+.set-langpop{position:fixed;z-index:100;margin:0;padding:4px;border-radius:6px;background:var(--app-surface);
+box-shadow:0 0 0 1px rgb(26 25 26/.05),0 2px 8px rgb(0 0 0/.06),0 0 2px rgb(0 0 0/.04)}
+.set-langpop button{display:block;width:100%;text-align:left;min-height:33px;padding:6px 8px;border:0;border-radius:4px;
+background:none;font:inherit;font-size:14px;font-weight:400;line-height:21px;color:var(--app-ink);cursor:pointer}
+.set-langpop button:hover{background:var(--app-hover)}
+.set-langpop button[aria-selected="true"]{background:rgb(244,244,245)}
 .set-langcard select{width:176px;height:36px;border-radius:8px;border:1px solid var(--app-border);background:var(--app-surface);font-size:14px;color:var(--app-ink);font-family:inherit}
 /* ── 设置页：电脑 / 模型 / 语音 / 语言（照 Linger computers/models/voice/language-settings.tsx）── */
 .set-status{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;
@@ -11249,16 +11258,39 @@ async function renderSettingsVoice(sec){
   sec.innerHTML=voiceSettingsHtml();
   bindVoiceSettings(sec);
 }
+/* Linger language-settings.tsx 实测：卡 832×92 pad24 r16 bg rgb(253,253,252)，
+   左两行 14/21（标题 ink、说明 muted），右 176×36 combobox（bg 白 / r6 / pad 6px 12px）；
+   点开是 dropdown-options：贴控件下方 176 宽、r6、p4、三层阴影、项 168×33 pad 6px 8px。 */
+const APP_LANGS=[['zh-CN','简体中文'],['en','English']];
+function appLang(){try{return localStore.getItem('evo.lang')||'zh-CN'}catch{return 'zh-CN'}}
+function appLangLabel(){const l=APP_LANGS.find(x=>x[0]===appLang());return l?l[1]:'简体中文'}
+function closeLangPop(){const el=document.getElementById('setLangPop');if(el)el.remove();document.removeEventListener('mousedown',onLangOutside,true);document.removeEventListener('keydown',onLangKey,true)}
+function onLangOutside(e){const el=document.getElementById('setLangPop');const btn=document.getElementById('setLangPick');
+  if(el&&!el.contains(e.target)&&!(btn&&btn.contains(e.target)))closeLangPop()}
+function onLangKey(e){if(e.key==='Escape'){e.stopPropagation();closeLangPop()}}
+function openLangPop(btn){
+  if(document.getElementById('setLangPop')){closeLangPop();return}
+  const r=btn.getBoundingClientRect();
+  const pop=document.createElement('div');
+  pop.id='setLangPop';pop.className='set-langpop';pop.setAttribute('role','listbox');pop.setAttribute('aria-label','界面语言');
+  pop.style.left=Math.round(r.left)+'px';pop.style.top=Math.round(r.bottom+4)+'px';pop.style.width=Math.round(r.width)+'px';
+  pop.innerHTML=APP_LANGS.map(([v,t])=>'<button type="button" role="option" data-lang="'+v+'" aria-selected="'+(v===appLang()?'true':'false')+'">'+esc(t)+'</button>').join('');
+  document.body.appendChild(pop);
+  pop.addEventListener('click',e=>{const b=e.target.closest('[data-lang]');if(!b)return;
+    try{localStore.setItem('evo.lang',b.dataset.lang)}catch{}
+    document.documentElement.lang=b.dataset.lang;
+    closeLangPop();renderAccountSettings();});
+  setTimeout(()=>{document.addEventListener('mousedown',onLangOutside,true);document.addEventListener('keydown',onLangKey,true)},0);
+}
 function renderSettingsLanguage(sec){
+  sec.classList.add('set-sec-lang');
   sec.innerHTML=setPageHead('语言','')
-    /* Linger language-settings.tsx：rounded-2xl border bg-background p-6（92 高），
-       左两行文案、右 176×36 的下拉控件。 */
     +'<section class="set-langcard"><div class="set-langtx"><p class="set-langtitle">界面语言</p>'
     +'<p class="set-langdesc">仅保存在本设备。</p></div>'
-    +'<button class="set-field" type="button" id="setLangPick" aria-haspopup="listbox">'
-    +'<span>简体中文</span>'+DOWN_ICON+'</button></section>';
+    +'<button class="set-field" type="button" id="setLangPick" aria-haspopup="listbox" aria-expanded="false">'
+    +'<span>'+esc(appLangLabel())+'</span>'+DOWN_ICON+'</button></section>';
   const p=sec.querySelector('#setLangPick');
-  if(p)p.onclick=()=>toast('当前版本只有简体中文，其它语言还没接。');
+  if(p)p.onclick=()=>{const open=!document.getElementById('setLangPop');p.setAttribute('aria-expanded',open?'true':'false');openLangPop(p);};
 }
 async function renderSettingsOrg(sec){
   const orgs=(managedWorkspace&&managedWorkspace.organizations)||[],cur=orgId(),curRow=orgs.find(o=>o.id===cur);
@@ -13214,6 +13246,8 @@ async function loadManagedSessions(){
   /* R4-03：轨底部账户头像首载绘制（Linger room-navigation.tsx L230-232 首载即渲染 accountMenu；
      Evo 的 updateRailIdentity 原先只在保存身份/换头像/退出等交互路径调用，首屏恒为空色块）。 */
   updateRailIdentity();
+  /* 设置›语言 只保存在本设备：启动时把 <html lang> 同步到用户选择（Linger 同款持久化口径）。 */
+  try{document.documentElement.lang=appLang()}catch{}
   /* Linger 启动后进消息，工作台只是连接器板块里的一个页签 */
   const initialView=viewFromHash(location.hash,'chat');
   setView(initialView,true);
