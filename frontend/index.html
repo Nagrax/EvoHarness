@@ -3087,28 +3087,29 @@ body[data-view="settings"] #rpanel{display:none}
 .set-sec-head{display:flex;flex-direction:column}
 /* ── 账号页（Linger 0.2.1 实测：白卡 316 高 = 封面 112 + 身份行 80 + 凭据两行 122；r16 边框 1px #ECECE9）── */
 .set-card{border-radius:16px;border:1px solid var(--app-border);background:var(--app-surface);overflow:hidden}
-.set-cover{position:relative;height:112px;background:hsl(var(--town-muted)/.7) url(assets/profile-background.png) center/cover no-repeat;background-size:cover;background-position:center}
+.set-cover{position:relative;height:112px;border-bottom:1px solid var(--app-border);box-sizing:border-box;background:rgb(244,244,240) url(assets/profile-background.png) center/cover no-repeat;background-size:cover;background-position:center}
 .set-cover-btn{position:absolute;right:14px;top:12px;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--app-border);background:var(--app-surface);color:var(--app-ink);font-size:12px;font-weight:470;box-shadow:0 1px 2px rgb(0 0 0/.06)}
 .set-cover-btn svg{width:14px;height:14px}
 .set-ident{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px;padding:0 24px 22px}
-.set-av-frame{flex:none;margin-top:-32px;padding:4px;border-radius:17px;background:var(--app-surface);box-shadow:0 1px 3px rgb(0 0 0/.12)}
-.set-av{width:64px;height:64px;border-radius:20%;overflow:hidden;display:grid;place-items:center;border:0;padding:0;cursor:pointer;background:var(--app-hover);color:var(--app-ink);font-size:18px;font-weight:580}
+.set-ident>.set-btn{align-self:flex-end;margin-bottom:4px}
+.set-av-frame{flex:none;margin-top:-32px;padding:4px;border-radius:17px;background:var(--app-surface);box-shadow:0 1px 4px rgb(26 25 23/.07),0 0 0 1px rgb(26 25 23/.04)}
+.set-av{width:64px;height:64px;border-radius:20%;overflow:hidden;display:grid;place-items:center;border:0;padding:0;cursor:pointer;background:rgb(244,244,240);color:var(--app-ink);font-size:18px;font-weight:580}
 .set-av img{width:100%;height:100%;object-fit:cover;display:block}
 .set-ident-tx{flex:1;min-width:0;padding-top:12px;display:flex;flex-direction:column}
 .set-ident-name{display:flex;align-items:center;gap:8px;margin:0;font-size:20px;font-weight:580;line-height:26px;letter-spacing:-.4px;color:var(--app-ink)}
-.set-ident-desc{margin:2px 0 0;font-size:12.5px;line-height:18px;color:var(--app-muted)}
-.set-badge{flex:none;display:inline-flex;align-items:center;height:19px;padding:0 6px;border-radius:4px;border:1px solid hsl(36 100% 39%/.3);background:hsl(36 100% 39%/.1);color:hsl(36 100% 39%);font-size:11px;font-weight:470;line-height:1}
-.set-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 10px;border-radius:6px;border:1px solid var(--app-border);background:var(--app-surface);color:var(--app-ink);font-size:12px;font-weight:470;font-family:inherit;cursor:pointer;transition:background .15s}
+.set-ident-desc{margin:0;font-size:12.5px;line-height:18px;letter-spacing:.28px;color:var(--app-muted)}
+.set-badge{flex:none;display:inline-flex;align-items:center;height:19px;padding:0 6px;border-radius:4px;border:1px solid hsl(37 100% 39%/.3);background:hsl(37 100% 39%/.1);color:hsl(37 100% 39%);font-size:11px;font-weight:470;line-height:1;letter-spacing:.28px}
+.set-btn{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:32px;padding:0 12px;border-radius:6px;border:1px solid var(--app-border);background:var(--app-surface);color:var(--app-ink);font-size:12px;font-weight:470;letter-spacing:.24px;font-family:inherit;cursor:pointer;transition:background .15s}
 .set-btn:hover{background:var(--app-hover)}
 .set-btn svg{width:14px;height:14px}
-.set-btn-plain{height:32px;padding:0 10px;border:0;background:none;color:var(--app-muted);font-size:12px;font-weight:470;font-family:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.set-btn-plain{height:32px;padding:0 12px;border:0;background:none;color:var(--app-muted);font-size:12px;font-weight:470;letter-spacing:.24px;font-family:inherit;cursor:pointer;display:inline-flex;align-items:center;gap:8px}
 .set-btn-plain:hover{color:var(--app-ink)}
 .set-credrows{border-top:1px solid var(--app-border);background:hsl(var(--town-muted)/.35)}
 .set-credrow{display:flex;align-items:center;gap:16px;min-height:60px;padding:14px 24px}
 .set-credrow+.set-credrow{border-top:1px solid var(--app-border)}
 .set-credrow .set-k{flex:none;width:72px;font-size:13px;font-weight:470;color:var(--app-muted)}
 .set-credrow .set-v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--app-font-mono);font-size:13.5px;font-weight:470;letter-spacing:-.01em;color:var(--app-ink)}
-.set-credrow .set-v.set-dots{letter-spacing:.14em}
+.set-credrow .set-v.set-dots{font-family:var(--app-font-mono);font-size:13px;font-weight:400;letter-spacing:.14em;color:var(--app-muted)}
 .set-acts{flex:none;display:flex;align-items:center;gap:6px}
 /* ── API 密钥三行（Linger 实测：76/76/75 高、pad 16px 24px、40×40 图标位、divide-y r16 容器）── */
 /* 其余设置页（电脑/模型/语音/组织）仍用 kv 行：保留与账号页一致的 60 高行 */
@@ -3117,23 +3118,27 @@ body[data-view="settings"] #rpanel{display:none}
 .set-rowline .k2{flex:none;width:72px;font-size:13px;font-weight:470;color:var(--app-muted)}
 .set-rowline .v2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--app-ink)}
 .set-keys{display:flex;flex-direction:column;gap:12px}
-.set-keylist{display:flex;flex-direction:column;border-radius:16px;border:1px solid var(--app-border);background:var(--app-surface);overflow:hidden}
-.set-keyrow{display:flex;align-items:center;gap:12px;padding:16px 24px;min-height:76px}
-.set-keyrow+.set-keyrow{border-top:1px solid var(--app-border)}
+.set-keys .set-h2{margin:0}
+.set-keylist{display:block;border-radius:16px;border:1px solid rgb(236 236 233/.6);background:var(--app-surface);overflow:hidden}
+.set-keyrow{display:flex;align-items:center;gap:12px;padding:16px 24px;border-bottom:1px solid rgb(236 236 233/.5)}
+.set-keyrow:last-child{border-bottom:0}
 .set-keyic{flex:none;width:40px;height:40px;display:grid;place-items:center}
 .set-keyic img{width:24px;height:24px;object-fit:contain;display:block}
 .set-keyic .set-keyfb{width:24px;height:24px;border-radius:6px;background:var(--app-hover);color:var(--app-muted);display:grid;place-items:center;font-size:12px;font-weight:580}
-.set-keytx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.set-keyname{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;font-weight:400;line-height:20px;color:var(--app-ink)}
-.set-keydesc{margin:0;font-size:14px;line-height:20px;color:var(--app-muted)}
+.set-keyic .set-keyfb[hidden]{display:none}
+.set-keytx{flex:1;min-width:0;display:block}
+.set-keyname{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;font-weight:400;line-height:21px;color:var(--app-ink)}
+.set-keydesc{margin:0;font-size:14px;line-height:21px;color:var(--app-muted)}
 .set-keyacts{flex:none;display:flex;align-items:center;gap:8px}
+.set-keyacts .set-btn{padding:0 12px;gap:8px;background:transparent}
 .set-row .btn{flex:none}
 .set-keycard{border-radius:12px;background:var(--app-surface);box-shadow:var(--town-shadow-outline);padding:14px 16px;display:flex;align-items:center;gap:14px}
 .set-keycard .kc-main{flex:1;min-width:0}
 .set-keycard h3{font-size:14px;font-weight:580;line-height:20px;margin:0 0 2px;color:var(--app-ink)}
 .set-keycard p{font-size:12.5px;line-height:18px;margin:0;color:var(--app-muted)}
 .set-keycard .kc-acts{display:flex;gap:8px;flex:none;align-items:center}
-.set-pill{height:20px;display:inline-flex;align-items:center;padding:0 8px;border-radius:4px;font-size:12px;font-weight:400;background:hsl(var(--town-muted)/.9);color:var(--app-ink)}
+.set-pill{height:22px;display:inline-flex;align-items:center;gap:6px;padding:0 8px;border-radius:4px;font-size:12px;font-weight:400;line-height:16px;letter-spacing:.28px;background:rgb(244,244,240);color:rgb(115,114,102)}
+.set-pill::before{content:"";display:block;flex:none;width:6px;height:6px;border-radius:999px;background:currentColor}
 .set-pill.on{background:hsl(var(--town-success,#4e842e)/.16);color:hsl(var(--town-success,#4e842e))}
 .set-form{display:flex;flex-direction:column;gap:10px}
 .set-form label{font-size:13px;font-weight:500;color:var(--app-ink)}
@@ -3146,6 +3151,7 @@ body[data-view="settings"] #rpanel{display:none}
 .set-langcard .set-langtitle{color:var(--app-ink)}
 .set-langcard .set-langdesc{color:var(--app-muted)}
 #setSec.set-sec-lang{gap:32px}
+#setSec.set-sec-account{gap:32px}
 /* Linger dropdown-options：贴控件下方、r6、p4、三层阴影、项 33 高 pad 6px 8px */
 .set-langpop{position:fixed;z-index:100;margin:0;padding:4px;border-radius:6px;background:var(--app-surface);
 box-shadow:0 0 0 1px rgb(26 25 26/.05),0 2px 8px rgb(0 0 0/.06),0 0 2px rgb(0 0 0/.04)}
@@ -10822,6 +10828,7 @@ async function renderSettingsAccount(sec){
     +'<div class="set-keytx"><p class="set-keyname">'+esc(title)+'<span class="set-pill">'+(configured?'已设置'+(hint?' '+esc(hint):''):'未设置')+'</span></p>'
     +'<p class="set-keydesc">'+esc(desc)+'</p></div>'
     +'<div class="set-keyacts">'+acts+'</div></div>';
+  sec.classList.add('set-sec-account');
   sec.innerHTML='<div class="set-sec-head">'+setPageHead('账号','')
     +'</div>'
     +'<div class="set-card">'
@@ -10831,7 +10838,7 @@ async function renderSettingsAccount(sec){
     +'<div class="set-ident">'
     +'<div class="set-av-frame"><button class="set-av" type="button" id="setAvatar" aria-label="修改头像" title="点击上传头像">'
     +(up?'<img src="'+esc(up)+'" alt="">':'<span>'+esc(initialsText(who))+'</span>')+'</button></div>'
-    +'<div class="set-ident-tx"><h2 class="set-ident-name">'+esc(who)+'<span class="set-badge">'+(managedWorkspace?'工作区':'默认')+'</span></h2>'
+    +'<div class="set-ident-tx"><h2 class="set-ident-name">'+esc(who)+'<span class="set-badge">'+'默认'+'</span></h2>'
     +'<p class="set-ident-desc">在对话消息、协作 Room 与 @提及 中显示的用户名</p></div>'
     +'<button class="set-btn" type="button" id="setRenameBtn">修改用户名</button>'
     +'</div>'
