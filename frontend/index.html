@@ -3882,8 +3882,8 @@ background:transparent;font-size:14px;line-height:21px;color:var(--app-ink);font
            我的页面 / 与我共享 / 会议（library-workspace-tabs.tsx UnderlineTabs），
            其下两个筛选下拉（library-folder-listing.tsx workspace-file-filters）。
            #knSpace 是 EvoHarness 自有的归属空间（新建文档要落空间），Linger 没有，
-           按界面减法对用户隐藏但保留给 JS 与测试；#knSkillsLink 技能是 EvoHarness
-           特有功能入口（skillsView 唯一入口），登记例外保留。 -->
+           按界面减法对用户隐藏但保留给 JS 与测试。技能入口在左栏
+           panel-row[data-view="skills"]，资料库页头不再重复放按钮（Linger 页头只有「新建」）。 -->
       <div class="scroll">
         <div class="page kn-page" id="knPage">
           <div class="kn-head">
@@ -3891,7 +3891,6 @@ background:transparent;font-size:14px;line-height:21px;color:var(--app-ink);font
             <div class="spacer"></div>
             <div class="tools">
               <select hidden class="select btn-sm" id="knSpace" aria-label="空间"></select>
-              <button class="btn kn-new" id="knSkillsLink" type="button"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><rect x="14" y="14" width="7" height="7" rx="1.2"/></svg>技能</button>
               <button class="btn btn-pri kn-new" id="docNew" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="在“我的页面”中新建"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>新建</button>
             </div>
           </div>
@@ -4482,7 +4481,6 @@ document.querySelectorAll('#wikiHomeTabs [data-wiki-tab]').forEach(tab=>{
 /* 事件委托：Wiki 页头与资料库页签条会被反复重渲染，
    直绑到节点上的处理器会随节点一起被替换掉（实测点不到）。 */
 document.addEventListener('click',e=>{
-  if(e.target.closest('#knSkillsLink')){setView('skills');return}
   if(e.target.closest('#ogBack')||e.target.closest('#glBack')){setView('daily');return}
 },true);
 const _pnDailyRow=$('#pnDailyRow');
