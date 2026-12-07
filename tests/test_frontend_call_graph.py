@@ -68,6 +68,8 @@ ALLOW = {
     "u0000": "正则/转义片段",
     "Highlights": "Intl 相关构造的误报",
     "Next": "框架/全局构造的误报",
+    "repeat": "内联样式字符串 grid-template-columns:repeat(...) 被当成函数调用扫描",
+    "minmax": "内联样式字符串 minmax(...) 被当成函数调用扫描",
 }
 
 
