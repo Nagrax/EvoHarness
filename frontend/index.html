@@ -2913,7 +2913,7 @@ overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Linger workspace-file-owner（实测 [895,433,66,22]）：胶囊 pad 2px 6px 2px 4px、r999、bg rgb(244,244,240)、gap4 */
 .lib-row-owner{display:inline-flex;align-items:center;gap:4px;padding:2px 6px 2px 4px;border-radius:999px;
 background:rgb(244,244,240);color:var(--app-muted);font-size:12px;line-height:18px;white-space:nowrap}
-.lib-row-owner .avatar,.lib-row-owner>span:first-child{width:16px;height:16px;border-radius:20%;font-size:7px;font-weight:580}
+.lib-row-owner .avatar,.lib-row-owner>span:first-child{width:16px;height:16px;border-radius:20%;font-size:7px;font-weight:580;letter-spacing:.02em}
 /* Linger workspace-recent-card：235×139、pad16、r16、1px 边框、白底；hover bg accent/40 */
 .lib-card{display:flex;align-items:flex-start;gap:14px;padding:16px;border:1px solid var(--app-border);
 border-radius:16px;background:var(--app-surface);min-width:0;position:relative}
@@ -2940,7 +2940,7 @@ background:transparent;color:var(--app-muted);display:grid;place-items:center;cu
 .rp-collab-empty svg{display:block;margin:0 auto;color:var(--app-muted);opacity:.8}
 .rp-collab-empty h3{margin:12px 0 0;font-size:14px;font-weight:470;line-height:21px;color:var(--app-ink)}
 .rp-collab-empty p{margin:8px 0 0;font-size:12px;line-height:20px;color:var(--app-muted)}
-.lib-row-owner{display:inline-flex;align-items:center;gap:4px;padding:2px 6px 2px 4px;line-height:18px;border-radius:999px;background:var(--app-hover);max-width:180px}
+.lib-row-owner{display:inline-flex;align-items:center;gap:4px;padding:2px 6px 2px 4px;line-height:18px;border-radius:999px;background:rgb(244,244,240);color:rgb(65,64,56);max-width:180px}
 .lib-row-owner>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lib-row-owner .avo{font-size:7px}
 .lib-row-context{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:400;line-height:16px;color:var(--app-muted)}
@@ -4205,6 +4205,8 @@ const ICONS={
   chevronDown:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>',
   download:svg('<path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/>'),
   more:svg('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>'),
+  /* Linger 资料库行末「更多」是 16px、stroke-width 2 的横三点 */
+  dots:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6.00449 12.5V12M12.0045 12.5V12M18.0045 12.5V12"/><circle cx="6" cy="12.5" r="1"/><circle cx="12" cy="12.5" r="1"/><circle cx="18" cy="12.5" r="1"/></svg>',
   copy:svg('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>'),
   close:svg('<path d="M18 6 6 18M6 6l12 12"/>'),
 };
@@ -12249,7 +12251,7 @@ function libNodeIcon(n,isFolder){
     :('<span class="lib-card-icon" data-file-kind="'+knFileKind(n)+'">'+ICONS.file+'</span>');
 }
 function libRowActions(n){
-  return '<span class="lib-node-acts"><button class="lib-act lib-actions-toggle" type="button" data-lib-menu="'+esc(n.doc_id)+'" aria-label="'+esc(n.title||'文档')+'的更多操作" aria-haspopup="menu" aria-expanded="false">⋯</button></span>';
+  return '<span class="lib-node-acts"><button class="lib-act lib-actions-toggle" type="button" data-lib-menu="'+esc(n.doc_id)+'" aria-label="'+esc(n.title||'文档')+'的更多操作" aria-haspopup="menu" aria-expanded="false">'+ICONS.dots+'</button></span>';
 }
 function libActionMenuClose(){
   $('#libActionMenu')?.remove();
@@ -12296,7 +12298,7 @@ function renderLibNodes(nodes){
     return '<div class="lib-node"><button class="lib-row" data-doc-id="'+esc(n.doc_id)+'">'
       +libNodeIcon(n,false)
       +'<span class="lib-row-main"><span class="lib-row-title">'+esc(n.title||'未命名文档')+'</span>'
-      +'</span></button><span class="lib-row-metadata">'
+      +'<span class="lib-row-context">可见于 个人 Wiki</span></span></button><span class="lib-row-metadata">'
       +(n.created_by?'<span class="lib-row-owner" title="'+esc(n.created_by)+'">'+avatarHtml(n.created_by,'human',16)+'<span>'+esc(n.created_by)+'</span></span>':'')
       +'<time class="lib-row-date" datetime="'+esc(n.updated_at||'')+'">'+esc(fmtRel(Date.parse(n.updated_at))||'刚刚')+'</time></span>'
       +libRowActions(n)+'</div>';
