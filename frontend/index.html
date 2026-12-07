@@ -1730,7 +1730,6 @@ font-size:12px;line-height:1;opacity:0;transition:opacity .12s ease,background-c
 .rp-ls-ic{display:grid;place-items:center;width:44px;height:44px;margin-bottom:16px;
   border-radius:12px;background:hsl(var(--town-muted));color:var(--app-muted)}
 .rp-ls-head h2{font-size:16px;font-weight:580;line-height:24px;color:var(--app-ink)}
-.rp-ls-desc{margin-top:4px;font-size:14px;line-height:21px;color:var(--app-muted)}
 .rp-ls-rows{display:flex;flex-direction:column;gap:8px}
 .rp-ls-row{display:flex;align-items:center;gap:12px;width:100%;padding:12px;text-align:left;
   border:0;border-radius:12px;background:var(--app-surface);box-shadow:var(--town-shadow-outline);
@@ -1741,16 +1740,14 @@ font-size:12px;line-height:1;opacity:0;transition:opacity .12s ease,background-c
 .rp-ls-ico.doc{background:#698cc7}
 .rp-ls-ico.collab{background:#a17cb9}
 .rp-ls-av{display:grid;place-items:center;flex:none;width:32px;height:32px;overflow:hidden;
-  border-radius:8px;background:var(--agent-tile,hsl(var(--town-muted)));color:#fff;
+  border-radius:20%;background:var(--agent-tile,hsl(var(--town-muted)));color:#fff;
   font-size:12px;font-weight:600;letter-spacing:.02em}
 .rp-ls-av img,.rp-ls-av svg{width:28px;height:28px;display:block}
 .rp-ls-tx{min-width:0;flex:1}
-.rp-ls-t{display:block;font-weight:600;color:var(--app-ink)}
+.rp-ls-t{display:block;font-weight:580;line-height:21px;color:var(--app-ink)}
 .rp-ls-h{display:block;margin-top:2px;font-size:12px;line-height:18px;color:var(--app-muted);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rp-ls-ar{flex:none;color:var(--app-muted)}
-.rp-ls-ft{margin-top:24px;padding:16px 0 0;font-size:12px;line-height:18px;color:var(--app-muted);
-  letter-spacing:.2px;border-top:1px solid color-mix(in oklab,var(--app-border) 60%,transparent)}
 .rp-sec{margin:0 0 16px}
 .rp-sec h4{font-size:11.5px;font-weight:500;color:var(--app-muted);margin:0 0 8px;letter-spacing:.02em}
 .rp-row{display:flex;align-items:center;gap:8px;min-height:28px;font-size:13px;color:var(--app-ink)}
@@ -1825,7 +1822,7 @@ padding:7px 8px;border-radius:8px;font-size:12.5px;color:var(--app-ink)}
 .rpanel-file-chrome{flex:none;padding:10px 12px}
 .rpanel-file-title{display:flex;align-items:center;gap:8px;margin:0;font-size:14px;font-weight:580;line-height:21px;color:var(--app-ink)}
 .rpanel-file-title svg{width:14px;height:14px;color:var(--app-muted)}
-.rpanel-file-sub{margin:2px 0 0 22px;font-size:12px;line-height:16px;color:var(--app-muted)}
+.rpanel-file-sub{margin:2px 0 0;padding-left:22px;font-size:12px;line-height:16px;color:var(--app-muted)}
 .rpanel-file-list{flex:1;min-height:0;overflow-y:auto;padding:8px 6px}
 /* 照 Linger globals.css:5007 .workspace-file-row 基础规则（右栏 room-file-library 用的就是它，
    只有 .workspace-file-list 里的资料库列表才升到 56px/8px 12px）：
@@ -2212,6 +2209,9 @@ font-size:14px;font-weight:500;color:var(--app-ink);text-align:left}
 #rpanelBody[data-kind='agentInfo']{background:hsl(var(--town-sidebar)/.5)}
 /* 文件页签自己画 chrome 头与滚动列表（Linger panel-content-surface 无 padding） */
 #rpanelBody[data-kind='file']{display:flex;flex-direction:column;overflow:hidden;padding:0}
+/* 协作页签同样自画工具行（Linger collaboration-panel.tsx 顶层
+   `div.flex.h-full.min-h-0.flex-col` + 工具行 px-4 pt-3.5，面板本身没有外层 padding）。 */
+#rpanelBody[data-kind='collaboration']{padding:0}
 .rp-skill-toggle:hover{background:var(--app-hover)}
 .rp-skill-toggle svg{color:var(--app-muted);flex:none}
 /* 欢迎卡/建议项里的内联图标必须限尺寸：未设尺寸的 svg 会撑满容器，
@@ -2819,7 +2819,7 @@ background:transparent;color:var(--app-muted);display:grid;place-items:center;cu
 .rp-collab-refresh:hover{background:var(--app-hover);color:var(--app-ink)}
 .rp-collab-empty{padding:48px 24px;text-align:center;color:var(--app-muted)}
 .rp-collab-empty svg{display:block;margin:0 auto;color:var(--app-muted);opacity:.8}
-.rp-collab-empty h3{margin:16px 0 0;font-size:14px;font-weight:470;line-height:21px;color:var(--app-ink)}
+.rp-collab-empty h3{margin:12px 0 0;font-size:14px;font-weight:470;line-height:21px;color:var(--app-ink)}
 .rp-collab-empty p{margin:8px 0 0;font-size:12px;line-height:20px;color:var(--app-muted)}
 .lib-row-owner{display:inline-flex;align-items:center;gap:4px;padding:2px 6px 2px 4px;line-height:18px;border-radius:999px;background:var(--app-hover);max-width:180px}
 .lib-row-owner>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -6832,7 +6832,7 @@ const RC_KINDS={
   file:'文件',   /* Linger sidePanel.filesTab = 「文件」（资料库板块名仍叫资料库） */
   roomSettings:'会话设置',
   roomInfo:'会话信息',
-  collaboration:'协作方式',
+  collaboration:'协作',   /* Linger sidePanel.collaboration = 「协作」（不是「协作方式」） */
   url:'链接预览',
   notes:'随手记',
 };
@@ -7009,6 +7009,7 @@ function rpPaintTabs(){
       :'<span class="rpanel-tab-ic" aria-hidden="true">'+(RP_TAB_ICON[tab.kind]||ICONS.file)+'</span>';
     return '<div class="rpanel-tab-item'+(on?' on':'')+'">'
       +'<button class="rpanel-tab" role="tab" data-rp="'+esc(tab.key)+'"'
+      +' aria-label="'+esc(label)+'"'
       +' aria-selected="'+(on?'true':'false')+'" title="'+esc(label)+'">'
       +ic+'<span class="rpanel-tab-t">'+esc(nm)+'</span></button>'
       +'<button class="rpanel-tab-close" type="button" data-rpx="'+esc(tab.key)+'"'
@@ -7036,17 +7037,15 @@ function rpPaintLauncher(body){
   body.removeAttribute('data-kind');
   const agentName=($('#chatTitle')&&$('#chatTitle').textContent||'').trim();
   const hasAgent=Boolean(agentName);
-  const desc=hasAgent?'Agent 设置、Routine、活动和共享文档，都在对话旁边。':'共享文档和消息话题，都在对话旁边。';
   const agentHint=hasAgent?agentName+' · 设置与活动':'设置与活动';
   const chipAv=$('#chatChipAvatar');
   const media=chipAv&&(chipAv.querySelector('img')||chipAv.querySelector('svg'));
   const avHtml=media?media.outerHTML:esc((chipAv&&chipAv.textContent.trim())||initials(agentName||'EvoHarness'));
-  const arrow='<svg class="rp-ls-ar" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>';
+  const arrow='<svg class="rp-ls-ar" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.65C9 6.65 15.94 6.11 16.92 7.08C17.89 8.06 17.35 15 17.35 15M16.5 7.5 6.5 17.5"/></svg>';
   body.innerHTML='<div class="rp-ls-wrap">'
     +'<div class="rp-ls-head">'
     +'<span class="rp-ls-ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16"/></svg></span>'
     +'<h2>对话详情</h2>'
-    +'<p class="rp-ls-desc">'+esc(desc)+'</p>'
     +'</div>'
     +'<div class="rp-ls-rows">'
     +'<button type="button" class="rp-ls-row" data-rplaunch="agentInfo" aria-label="Agent 信息">'
@@ -7062,7 +7061,6 @@ function rpPaintLauncher(body){
     +'<span class="rp-ls-tx"><span class="rp-ls-t">协作</span><span class="rp-ls-h">Agent 的职责与关系</span></span>'
     +arrow+'</button>'
     +'</div>'
-    +'<p class="rp-ls-ft border-t">打开消息话题、文档或 Routine，就会显示在这里，对话保持原位。</p>'
     +'</div>';
   body.querySelectorAll('[data-rplaunch]').forEach(btn=>{
     btn.onclick=()=>rpOpenTab(btn.dataset.rplaunch);
