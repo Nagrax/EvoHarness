@@ -2260,17 +2260,135 @@ border-radius:12px;border:1px solid var(--app-border);background:var(--app-surfa
 .voice-card-size{font-size:11px;color:hsl(var(--town-muted-foreground)/.8)}
 .voice-card-d{font-size:12px;line-height:17px;color:var(--app-muted)}
 .voice-fine{margin:12px 0 0;font-size:12px;line-height:17px;color:var(--app-muted)}
-.voice-settings-dialog{width:min(560px,calc(100vw - 40px))}
-.voice-sh{margin:18px 0 8px;font-size:12px;font-weight:500;line-height:18px;color:var(--app-muted)}
-.voice-sgroup{border-radius:12px;background:var(--app-surface);box-shadow:var(--town-shadow-outline);overflow:hidden}
-.voice-srow{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 14px}
-.voice-srow+.voice-srow{border-top:1px solid var(--app-border)}
-.voice-srow-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.voice-srow-tx b{font-size:14px;font-weight:500;line-height:18px}
-.voice-srow-tx span{font-size:12px;line-height:17px;color:var(--app-muted)}
-.voice-select{height:36px;min-width:144px;padding:0 10px;border-radius:8px;border:1px solid var(--app-border);
-background:var(--app-surface);font-size:14px;text-align:left;color:var(--app-ink)}
-.voice-pill{font-size:12px;color:var(--app-muted)}
+/* ── 设置 › 语音（Linger voice-settings-page 实测：四段，832 内容列，段间 28px） ──
+   段1 驱动方式 117 高（头行 28 + 两卡 410×69 r16）+ 「添加密钥」内联表单 159 高；
+   段2 语音转文字 215 高（头行 23 + 分组 182 = 61+60+60 行）；
+   段3 文字转语音 200 高（整段 opacity .55）；段4 高级与硬件 42 高折叠。 */
+.vset{display:flex;flex-direction:column;gap:28px;padding-bottom:8px}
+.vset-sec{display:flex;flex-direction:column;gap:10px}
+.vset-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.vset-h2{margin:0;font-size:12px;font-weight:580;line-height:18px;letter-spacing:.3px;text-transform:uppercase;color:var(--app-muted)}
+.vset-head-side{display:flex;align-items:center;gap:10px}
+.vset-key{display:inline-flex;align-items:center;gap:6px}
+.vset-dot{width:6px;height:6px;border-radius:999px;background:hsl(var(--town-muted-foreground)/.5);flex:none}
+.vset-dot.ok{background:var(--app-success)}
+.vset-side-tx{font-size:12px;line-height:18px;color:var(--app-muted)}
+.vset-chip{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 10px;
+border:0;border-radius:999px;background:rgb(244,244,245);color:rgb(65,64,56);font-size:12px;font-weight:470;
+line-height:18px;letter-spacing:.24px;font-family:inherit;cursor:pointer}
+.vset-chip:hover{background:rgb(236,236,233)}
+.vset-chip[hidden]{display:none}
+.vset-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.vset-card{display:flex;flex-direction:column;align-items:stretch;padding:12px 16px;border-radius:16px;
+border:1px solid var(--app-border);background:var(--app-surface);
+box-shadow:0 0 0 1px rgb(26 25 26/.05),0 1px 3px rgb(0 0 0/.04),0 0 1px rgb(0 0 0/.04);
+font-family:inherit;text-align:left;cursor:pointer;transition:border-color .15s}
+.vset-card:hover{border-color:hsl(var(--town-border-hover))}
+.vset-card[aria-checked="true"]{border-color:var(--app-ink)}
+.vset-card.off{opacity:.5;cursor:not-allowed}
+.vset-card-t{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;
+font-size:14px;font-weight:470;line-height:21px;color:var(--app-ink)}
+.vset-radio{position:relative;width:16px;height:16px;flex:none;border-radius:999px;border:2px solid var(--app-border)}
+.vset-card[aria-checked="true"] .vset-radio{border-color:var(--app-ink)}
+.vset-card[aria-checked="true"] .vset-radio::after{content:"";position:absolute;inset:2px;border-radius:999px;background:var(--app-ink)}
+.vset-card-d{margin-top:4px;font-size:12px;line-height:18px;color:var(--app-muted)}
+.vset-inline[hidden]{display:none}
+.vset-inline.is-closed{height:0;opacity:0;overflow:hidden;visibility:hidden;pointer-events:none}
+.vset-inline-card{display:flex;flex-direction:column;gap:12px;padding:14px 16px;border-radius:16px;
+border:1px solid var(--app-border);background:var(--app-surface);box-shadow:0 1px 3px rgb(0 0 0/.04)}
+.vset-inline-top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.vset-inline-label{font-size:14px;font-weight:470;line-height:21px;color:var(--app-ink)}
+.vset-inline-link{font-size:12px;font-weight:470;line-height:18px;color:#0975ce;text-decoration:none}
+.vset-inline-link:hover{text-decoration:underline}
+.vset-field{position:relative;display:flex;align-items:center}
+.vset-input{width:100%;min-height:36px;padding:6px 44px 6px 12px;border-radius:6px;
+border:1px solid var(--app-border);background:var(--app-surface);font-size:14px;line-height:21px;
+color:var(--app-ink);font-family:inherit}
+.vset-input:focus{outline:none;border-color:hsl(var(--town-foreground)/.35);box-shadow:0 0 0 2px var(--app-ring)}
+.vset-eye{position:absolute;right:0;top:0;bottom:0;width:44px;display:grid;place-items:center;
+border:0;background:none;color:var(--app-muted);cursor:pointer}
+.vset-eye svg{width:14px;height:14px}
+.vset-inline-note{margin:0;font-size:12px;line-height:18px;color:var(--app-muted)}
+.vset-err{margin:0;font-size:12px;line-height:18px;color:#c0392b}
+.vset-err:empty{display:none}
+.vset-inline-foot{display:flex;justify-content:flex-end;gap:8px}
+.vset-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 12px;
+border-radius:6px;border:1px solid var(--app-border);background:var(--app-surface);color:var(--app-ink);
+font-size:12px;font-weight:470;font-family:inherit;cursor:pointer;transition:background .15s}
+.vset-btn:hover{background:var(--app-hover)}
+.vset-btn-pri{border-color:transparent;background:var(--app-ink);color:var(--app-surface)}
+.vset-btn-pri:hover{background:var(--app-ink);opacity:.88}
+.vset-btn[disabled]{opacity:.5;cursor:not-allowed}
+.vset-off{display:inline-flex;align-items:center;border-radius:999px;border:1px solid var(--app-border);
+padding:2px 8px;font-size:11px;font-weight:470;line-height:16.5px;letter-spacing:.28px;color:var(--app-muted)}
+.vset-off.on{color:var(--app-ink);border-color:hsl(var(--town-border-hover))}
+.vset-switch{position:relative;display:inline-flex;flex:none;width:28px;height:16px;cursor:pointer}
+.vset-switch input{position:absolute;inset:0;width:28px;height:16px;margin:0;appearance:none;-webkit-appearance:none;
+border-radius:999px;border:2px solid transparent;background:hsl(var(--town-border));cursor:pointer}
+.vset-switch input::before{content:"";position:absolute;top:0;left:0;width:12px;height:12px;border-radius:999px;
+background:#fff;transition:transform .15s}
+.vset-switch input:checked{background:var(--app-ink)}
+.vset-switch input:checked::before{transform:translateX(12px)}
+.vset-switch input:disabled{opacity:.5;cursor:not-allowed}
+.vset-group{border-radius:16px;border:0;background:var(--app-surface);overflow:hidden;
+box-shadow:0 0 0 1px rgb(26 25 26/.05),0 1px 3px rgb(0 0 0/.04),0 0 1px rgb(0 0 0/.04)}
+.vset-group>*+*{border-top:1px solid var(--app-border)}
+.vset-dim{opacity:.55}
+.vset-row{display:flex;align-items:center;gap:12px;padding:12px 16px}
+.vset-row-l{flex:1;min-width:0;margin:0;font-size:14px;font-weight:470;line-height:21px;color:var(--app-ink)}
+.vset-row-ctl{display:flex;flex:none;align-items:center;gap:8px}
+.vset-sel{position:relative;display:inline-flex;flex:none;width:144px;min-width:0}
+.vset-sel.wide{width:208px}
+.vset-sel.sm .vset-combo{height:28px;padding:0 28px 0 10px;border-radius:999px;font-size:12px;line-height:18px}
+.vset-sel.sm svg{right:8px;width:12px;height:12px}
+.vset-sel svg{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:14px;height:14px;
+color:var(--app-muted);pointer-events:none}
+.vset-combo{width:100%;height:36px;padding:6px 34px 6px 12px;border-radius:8px;
+border:1px solid var(--app-border);background:var(--app-surface);font-size:14px;line-height:21px;
+color:var(--app-ink);font-family:inherit;cursor:pointer;appearance:none;-webkit-appearance:none}
+.vset-combo:focus{outline:none;border-color:hsl(var(--town-foreground)/.35);box-shadow:0 0 0 2px var(--app-ring)}
+.vset-combo[disabled]{opacity:.55;cursor:not-allowed}
+.vset-pill-pri{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:28px;padding:0 10px;
+border:0;border-radius:999px;background:var(--app-ink);color:var(--app-surface);font-size:12px;font-weight:470;
+line-height:18px;letter-spacing:.24px;font-family:inherit;cursor:pointer;box-shadow:0 1px 3px rgb(0 0 0/.1)}
+.vset-pill-pri[disabled]{opacity:.5;cursor:not-allowed}
+.vset-meter{margin:0 16px 14px;padding:12px 14px;border-radius:8px;border:1px solid var(--app-border);
+background:hsl(var(--town-muted)/.35)}
+.vset-meter[hidden]{display:none}
+.vset-meter-top{display:flex;align-items:center;justify-content:space-between;gap:8px;
+font-size:12px;line-height:18px;color:var(--app-muted)}
+.vset-meter-v{font-variant-numeric:tabular-nums}
+.vset-meter-bar{height:8px;width:100%;margin-top:8px;border-radius:999px;background:hsl(var(--town-border));overflow:hidden}
+.vset-meter-bar i{display:block;height:100%;width:0;border-radius:999px;background:var(--app-success);transition:width .08s linear}
+.vset-range{flex:1;min-width:0;height:4px;margin:0;appearance:none;-webkit-appearance:none;border-radius:999px;
+background:hsl(var(--town-border));cursor:pointer}
+.vset-range[disabled]{opacity:.55;cursor:not-allowed}
+.vset-range::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:12px;height:12px;
+border-radius:999px;background:var(--app-ink);border:0}
+.vset-range-v{flex:none;width:48px;text-align:right;font-size:12px;line-height:18px;font-weight:470;
+font-variant-numeric:tabular-nums;color:var(--app-ink)}
+.vset-rate{display:flex;flex:none;align-items:center;gap:12px;width:256px;max-width:100%;height:18px}
+.vset-adv{border-radius:16px;border:0;background:var(--app-surface);overflow:hidden;
+box-shadow:0 0 0 1px rgb(26 25 26/.05),0 1px 3px rgb(0 0 0/.04),0 0 1px rgb(0 0 0/.04)}
+.vset-adv-btn{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;
+padding:12px 16px;border:0;background:none;font-family:inherit;cursor:pointer;text-align:left}
+.vset-adv-tx{display:flex;min-width:0;flex-wrap:wrap;align-items:center;gap:8px;
+font-size:12px;font-weight:470;line-height:18px;color:var(--app-muted)}
+.vset-adv-tx b{font-weight:470;color:var(--app-ink)}
+.vset-adv-btn svg{width:14px;height:14px;flex:none;color:var(--app-muted);
+transform:rotate(-90deg);transition:transform .15s}
+.vset-adv-btn[aria-expanded="true"] svg{transform:rotate(0deg)}
+.vset-adv-body[hidden]{display:none}
+.vset-adv-body{border-top:1px solid var(--app-border)}
+.vset-adv-body>*+*{border-top:1px solid var(--app-border)}
+.vset-adv-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+gap:12px;padding:14px 16px}
+.vset-adv-l{margin:0;font-size:14px;font-weight:470;line-height:21px;color:var(--app-ink)}
+.vset-adv-d{margin:2px 0 0;font-size:12px;line-height:18px;color:var(--app-muted)}
+.vset-host{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;
+border:1px solid var(--app-border);background:hsl(var(--town-muted)/.3);
+font-size:12px;font-weight:470;line-height:18px;color:var(--app-ink)}
+.vset-host i{width:6px;height:6px;border-radius:999px;background:var(--app-success)}
 .composer-attachments{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 8px}
 .composer-attachments[hidden]{display:none}
 .composer-att{display:inline-flex;align-items:center;gap:5px;max-width:240px;
@@ -2960,8 +3078,8 @@ body[data-view="settings"] #rpanel{display:none}
 /* 设置页：照 Linger settings（228 导航 / 832 内容 / 33px 行高 / 14px 图标） */
 .set-nav button{display:flex;align-items:center;gap:8px;height:33px;padding:0 8px;border-radius:6px;font-size:14px}
 .set-nav button svg{width:14px;height:14px;flex:none;opacity:.85}
-.set-body{padding:68px 32px 24px;scrollbar-gutter:stable}
-.set-sec{max-width:832px;gap:32px;margin:0 auto;width:100%}
+.set-body{padding:68px 38px 24px 32px;scrollbar-gutter:stable}
+.set-sec{max-width:832px;gap:28px;margin:0 auto;width:100%}
 .set-page-h1{font-size:24px;font-weight:580;line-height:33.6px;letter-spacing:-.6px;margin:0;color:var(--app-ink)}
 .set-page-desc{font-size:14px;line-height:20px;color:var(--app-muted);margin:6px 0 0}
 .set-h2{font-size:16px;font-weight:470;line-height:24px;margin:0 0 12px;color:var(--app-ink)}
@@ -10847,23 +10965,250 @@ function renderSettingsPhone(sec){
     +'<section class="set-card" style="padding:24px"><h2 class="set-h2" style="margin:0 0 6px">还没有手机配对</h2>'
     +'<p class="set-note" style="margin:0">Linger 的手机端尚未发布，这个服务端也没有配对通道。上线后再在这里扫码配对。</p></section>';
 }
-function renderSettingsVoice(sec){
+/* ── 设置 › 语音：照 Linger voice-settings-page 的四段结构 ──
+   段1 驱动方式（头行 28 + 单选卡）+「添加密钥」内联表单（Linger 是内联展开，不是弹窗）；
+   段2 语音转文字（「已关闭」胶囊 + 28×16 开关 + 61/60/60 三行 + 麦克风音量条）；
+   段3 文字转语音（整段 opacity .55：服务端没有 TTS 端点，如实置灰而不是假装可用）；
+   段4 高级与硬件（42 高折叠，两行）。 */
+let voiceLang=(()=>{try{return localStore.getItem('evo.voiceLang')||'auto'}catch{return 'auto'}})();
+let voiceInputDev=(()=>{try{return localStore.getItem('evo.voiceInput')||'__system_default__'}catch{return '__system_default__'}})();
+let voiceTtsRate=1;
+let voiceKeyOpen=false,voiceAdvOpen=false,voiceMeterOn=false;
+let voiceMeterCtx=null,voiceMeterStream=null,voiceMeterRaf=0;
+const VOICE_LANGS=[['auto','自动检测'],['zh','中文'],['en','English']];
+const VOICE_EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+function voiceDriverMeta(k){
+  return ({local:{title:'本机运行',desc:'服务端 Whisper 转写，不需要 API 密钥。',ready:!!window._voiceEnabled},
+    xai:{title:'xAI',desc:'实时双向语音对话，需要 xAI API 密钥。',ready:!!(window.__voiceCreds&&window.__voiceCreds.xai)},
+    soniox:{title:'Soniox',desc:'会议转写与听写，需要 Soniox API 密钥。',ready:!!(window.__voiceCreds&&window.__voiceCreds.soniox)}})[k]||null;
+}
+function voiceSettingsHtml(){
   const ready=!!window._voiceEnabled;
-  const mode=(localStore.getItem('evo.voiceMode')||'local');
-  const modeName={local:'本机运行 (推荐)',xai:'xAI',soniox:'Soniox'}[mode]||'本机运行 (推荐)';
-  const statusPill=(text,ok)=>'<span class="set-status'+(ok?' ok':'')+'">'+(ok?'<i></i>':'')+esc(text)+'</span>';
-  sec.innerHTML=setPageHead('语音','')
-    /* Linger voice-settings.tsx：卡片里一行「语音转写」+ 状态 + 右侧按钮组 */
-    +'<section class="set-card set-vrow">'
-    +'<span class="set-keyic"><span class="set-keyfb">'+MIC_ICON+'</span></span>'
-    +'<div class="set-vtx"><p class="set-keyname">语音转写'+statusPill(ready?'可用':'未配置',ready)+'</p>'
-    +'<p class="set-keydesc">'+(ready?'录音只在本机处理；本机转写不需要 API 密钥。':'服务端没有可用的语音识别后端。')+'</p></div>'
-    +'<div class="set-keyacts"><button class="set-pill-btn" type="button" id="setVoiceMore">语音设置</button>'
-    +'<button class="set-btn" type="button" id="setVoiceOpen">开启语音</button></div></section>'
-    +'<section class="set-card" style="padding:24px"><div class="set-vrow" style="padding:0">'
-    +'<div class="set-vtx"><p class="set-keyname">驱动方式</p><p class="set-keydesc">'+esc(modeName)+' · 语言自动检测</p></div></div></section>';
-  const a=sec.querySelector('#setVoiceOpen');if(a)a.onclick=()=>openVoiceDialog();
-  const b=sec.querySelector('#setVoiceMore');if(b)b.onclick=()=>openVoiceSettings('local');
+  const creds=window.__voiceCreds||{};
+  const keyProvider=voiceMode==='soniox'?'soniox':'xai';
+  const keyReady=!!creds[keyProvider];
+  const cards=VOICE_MODES.map(([k])=>{
+    const m=voiceDriverMeta(k),on=voiceMode===k;
+    return '<button type="button" class="vset-card'+(on?'':' off')+'" role="radio" aria-checked="'+(on?'true':'false')+'"'
+      +' data-vset-driver="'+k+'"'+(m.ready?'':' disabled')+'>'
+      +'<span class="vset-card-t">'+esc(m.title)+'<span class="vset-radio"></span></span>'
+      +'<span class="vset-card-d">'+esc(m.desc)+'</span></button>';
+  }).join('');
+  const langOpts=VOICE_LANGS.map(([v,l])=>'<option value="'+v+'"'+(voiceLang===v?' selected':'')+'>'+esc(l)+'</option>').join('');
+  const sttModel=ready?'服务端 Whisper':'未配置';
+  return setPageHead('语音','')
+    +'<div class="vset">'
+    /* 段1：驱动方式 */
+    +'<section class="vset-sec"><div class="vset-head"><h2 class="vset-h2">Voice Mode 驱动方式</h2>'
+    +'<div class="vset-head-side"><span class="vset-dot'+(keyReady?' ok':'')+'" aria-hidden="true"></span>'
+    +'<span class="vset-side-tx">'+(keyReady?'已配置 '+keyProvider+' 密钥':'未配置 '+keyProvider+' 密钥')+'</span>'
+    +'<button class="vset-chip" type="button" id="vsetKeyAdd">添加密钥</button></div></div>'
+    +'<div class="vset-cards" role="radiogroup" aria-label="驱动方式">'+cards+'</div>'
+    +'<div class="vset-inline'+(voiceKeyOpen?'':' is-closed')+'" id="vsetKeyInline">'
+    +'<div class="vset-inline-card"><form id="vsetKeyForm">'
+    +'<div class="vset-inline-top"><label class="vset-inline-label" for="vsetKeyInput">'+esc(keyProvider==='xai'?'xAI API 密钥':'Soniox API 密钥')+'</label>'
+    +'<a class="vset-inline-link" href="'+(keyProvider==='xai'?'https://console.x.ai/':'https://console.soniox.com/')+'" target="_blank" rel="noopener">获取密钥 ↗</a></div>'
+    +'<div class="vset-field"><input class="vset-input" id="vsetKeyInput" type="password" autocomplete="off" placeholder="粘贴 API 密钥" aria-label="API 密钥">'
+    +'<button class="vset-eye" type="button" id="vsetKeyEye" aria-label="显示 API 密钥">'+VOICE_EYE+'</button></div>'
+    +'<p class="vset-inline-note">'+(keyProvider==='xai'?'使用 xAI 开启实时双向语音对话。':'用于会议转写，以及随手记和对话中的听写。')+'</p>'
+    +'<p class="vset-err" id="vsetKeyErr" role="alert"></p>'
+    +'<div class="vset-inline-foot"><button class="vset-btn" type="button" id="vsetKeyCancel">取消</button>'
+    +'<button class="vset-btn vset-btn-pri" type="submit" id="vsetKeySave">保存密钥</button></div>'
+    +'</form></div></div></section>'
+    /* 段2：语音转文字 */
+    +'<section class="vset-sec"><div class="vset-head"><h2 class="vset-h2">语音转文字</h2>'
+    +'<div class="vset-head-side"><span class="vset-off'+(ready?' on':'')+'" id="vsetSttBadge">'+(ready?'已开启':'已关闭')+'</span>'
+    +'<span class="vset-switch"><input type="checkbox" id="vsetStt" role="switch" aria-label="语音转文字"'+(ready?' checked':'')+'></span></div></div>'
+    +'<div class="vset-group">'
+    +'<div class="vset-row vset-dim"><p class="vset-row-l">当前模型</p><div class="vset-row-ctl">'
+    +'<span class="vset-sel"><select class="vset-combo" id="vsetSttModel" aria-label="当前模型" disabled>'
+    +'<option>'+esc(sttModel)+'</option></select>'+DOWN_ICON+'</span>'
+    +'<button class="vset-pill-pri" type="button" id="vsetSttManage">管理模型…</button></div></div>'
+    +'<div class="vset-row"><p class="vset-row-l">语言</p><div class="vset-row-ctl">'
+    +'<span class="vset-sel wide"><select class="vset-combo" id="vsetSttLang" aria-label="语言">'+langOpts+'</select>'+DOWN_ICON+'</span></div></div>'
+    +'<div class="vset-row vset-dim"><p class="vset-row-l">输入设备</p><div class="vset-row-ctl">'
+    +'<span class="vset-sel wide sm"><select class="vset-combo" id="vsetSttDev" aria-label="输入设备"><option value="__system_default__">系统默认</option></select>'+DOWN_ICON+'</span>'
+    +'<button class="vset-chip" type="button" id="vsetMicTest">'+MIC_ICON+'测试</button></div></div></div>'
+    +'<div class="vset-meter" id="vsetMeter" hidden><div class="vset-meter-top">'
+    +'<span>请说话以测试麦克风输入音量（仅检测音量，不进行转写）。</span>'
+    +'<span class="vset-meter-v" id="vsetMeterV">0%</span></div>'
+    +'<div class="vset-meter-bar" role="meter" aria-label="麦克风输入音量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="vsetMeterFill"></i></div></div>'
+    +'</section>'
+    /* 段3：文字转语音 */
+    +'<section class="vset-sec"><div class="vset-head"><h2 class="vset-h2">文字转语音</h2>'
+    +'<div class="vset-head-side"><span class="vset-off">已关闭</span>'
+    +'<span class="vset-switch"><input type="checkbox" id="vsetTts" role="switch" aria-label="文字转语音" disabled></span></div></div>'
+    +'<div class="vset-group vset-dim">'
+    +'<div class="vset-row"><p class="vset-row-l">当前模型</p><div class="vset-row-ctl">'
+    +'<span class="vset-sel"><select class="vset-combo" aria-label="当前模型" disabled><option>未配置</option></select>'+DOWN_ICON+'</span>'
+    +'<button class="vset-pill-pri" type="button" id="vsetTtsManage" disabled>管理模型…</button></div></div>'
+    +'<div class="vset-row"><p class="vset-row-l">音色</p><div class="vset-row-ctl">'
+    +'<span class="vset-sel wide"><select class="vset-combo" aria-label="音色" disabled><option>Xiaoyi</option></select>'+DOWN_ICON+'</span>'
+    +'<button class="vset-chip" type="button" id="vsetTtsTry" disabled>试听</button></div></div>'
+    +'<div class="vset-row"><p class="vset-row-l">语速</p><div class="vset-rate">'
+    +'<input class="vset-range" id="vsetTtsRate" type="range" min="0.5" max="2" step="0.05" value="'+voiceTtsRate+'" aria-label="语速" aria-valuetext="'+voiceTtsRate.toFixed(2)+'x" disabled>'
+    +'<span class="vset-range-v" id="vsetTtsRateV">'+voiceTtsRate.toFixed(2)+'x</span></div></div></div>'
+    +'</section>'
+    /* 段4：高级与硬件 */
+    +'<section class="vset-adv"><button class="vset-adv-btn" type="button" id="vsetAdvBtn" aria-expanded="'+(voiceAdvOpen?'true':'false')+'">'
+    +'<span class="vset-adv-tx"><b>高级与硬件</b><span>·</span><span id="vsetAdvHost">服务端 · CPU</span></span>'+RIGHT_ICON+'</button>'
+    +'<div class="vset-adv-body" id="vsetAdvBody"'+(voiceAdvOpen?'':' hidden')+'>'
+    +'<div class="vset-adv-row"><div><p class="vset-adv-l">语音转写</p><p class="vset-adv-d">录音在服务端转写，浏览器只负责采集。</p></div>'
+    +'<span class="vset-host"><i></i><span id="vsetHostName">服务端</span></span></div>'
+    +'<div class="vset-adv-row"><div><p class="vset-adv-l">使用 GPU</p><p class="vset-adv-d">服务端部署决定，浏览器端不可切换。</p></div>'
+    +'<span class="vset-switch"><input type="checkbox" id="vsetGpu" role="switch" aria-label="使用 GPU" disabled></span></div></div>'
+    +'</section></div>';
+}
+function voiceMeterStop(){
+  voiceMeterOn=false;
+  if(voiceMeterRaf)cancelAnimationFrame(voiceMeterRaf),voiceMeterRaf=0;
+  if(voiceMeterStream){voiceMeterStream.getTracks().forEach(t=>{try{t.stop()}catch{}});voiceMeterStream=null}
+  if(voiceMeterCtx){try{voiceMeterCtx.close()}catch{};voiceMeterCtx=null}
+  const box=$('#vsetMeter');if(box)box.hidden=true;
+  const fill=$('#vsetMeterFill'),v=$('#vsetMeterV');
+  if(fill)fill.style.width='0%';
+  if(v)v.textContent='0%';
+  const bar=box&&box.querySelector('[role=meter]');if(bar)bar.setAttribute('aria-valuenow','0');
+}
+async function voiceMeterStart(){
+  const box=$('#vsetMeter'),btn=$('#vsetMicTest');
+  if(voiceMeterOn){voiceMeterStop();if(btn)btn.textContent='测试';return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('这个浏览器不支持麦克风采集。');return}
+  try{
+    voiceMeterStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const AC=window.AudioContext||window.webkitAudioContext;
+    voiceMeterCtx=new AC();
+    const src=voiceMeterCtx.createMediaStreamSource(voiceMeterStream);
+    const an=voiceMeterCtx.createAnalyser();an.fftSize=1024;
+    src.connect(an);
+    const buf=new Uint8Array(an.fftSize);
+    voiceMeterOn=true;
+    if(box)box.hidden=false;
+    if(btn)btn.textContent='停止测试';
+    const tick=()=>{
+      if(!voiceMeterOn)return;
+      an.getByteTimeDomainData(buf);
+      let sum=0;for(let i=0;i<buf.length;i++){const d=(buf[i]-128)/128;sum+=d*d}
+      const rms=Math.sqrt(sum/buf.length);
+      const pct=Math.min(100,Math.round(rms*260));
+      const fill=$('#vsetMeterFill'),v=$('#vsetMeterV'),bar=box&&box.querySelector('[role=meter]');
+      if(fill)fill.style.width=pct+'%';
+      if(v)v.textContent=pct+'%';
+      if(bar)bar.setAttribute('aria-valuenow',String(pct));
+      voiceMeterRaf=requestAnimationFrame(tick);
+    };
+    tick();
+  }catch(err){
+    const name=(err&&err.name)||'';
+    toast(name==='NotAllowedError'?'麦克风权限被拒绝：在地址栏的站点设置里允许后重试。'
+      :name==='NotFoundError'?'没找到麦克风设备。':'拿不到麦克风：'+(err&&err.message||name));
+    voiceMeterStop();
+  }
+}
+function voiceSettingsRefresh(sec){
+  /* 只在局部刷新：重建整段会丢输入焦点与正在录的音量条 */
+  const box=sec&&sec.querySelector('#vsetKeyInline');
+  if(box)box.classList.toggle('is-closed',!voiceKeyOpen);
+  const btn=sec&&sec.querySelector('#vsetAdvBtn'),body=sec&&sec.querySelector('#vsetAdvBody');
+  if(btn)btn.setAttribute('aria-expanded',voiceAdvOpen?'true':'false');
+  if(body)body.hidden=!voiceAdvOpen;
+}
+function bindVoiceSettings(sec){
+  if(!sec)return;
+  const host=sec.querySelector('#vsetHostName');
+  if(host){try{host.textContent=location.hostname||'服务端'}catch{}}
+  const advHost=sec.querySelector('#vsetAdvHost');
+  if(advHost){try{advHost.textContent=(location.hostname||'服务端')+' · CPU'}catch{}}
+  sec.querySelectorAll('[data-vset-driver]').forEach(b=>{
+    b.onclick=()=>{
+      if(b.disabled)return;
+      voiceMode=b.dataset.vsetDriver;
+      try{localStore.setItem('evo.voiceMode',voiceMode)}catch{}
+      sec.querySelectorAll('[data-vset-driver]').forEach(o=>{
+        const on=o.dataset.vsetDriver===voiceMode;
+        o.setAttribute('aria-checked',on?'true':'false');
+        o.classList.toggle('off',!on&&!!o.disabled);
+      });
+      renderSettingsVoice(sec);
+    };
+  });
+  const add=sec.querySelector('#vsetKeyAdd');
+  if(add)add.onclick=()=>{voiceKeyOpen=!voiceKeyOpen;voiceSettingsRefresh(sec);
+    if(voiceKeyOpen){const i=sec.querySelector('#vsetKeyInput');if(i)setTimeout(()=>i.focus(),20)}};
+  const cancel=sec.querySelector('#vsetKeyCancel');
+  if(cancel)cancel.onclick=()=>{voiceKeyOpen=false;voiceSettingsRefresh(sec)};
+  const eye=sec.querySelector('#vsetKeyEye');
+  if(eye)eye.onclick=()=>{const i=sec.querySelector('#vsetKeyInput');if(!i)return;
+    i.type=i.type==='password'?'text':'password';
+    eye.setAttribute('aria-label',i.type==='password'?'显示 API 密钥':'隐藏 API 密钥')};
+  const form=sec.querySelector('#vsetKeyForm');
+  if(form)form.onsubmit=async e=>{
+    e.preventDefault();
+    const input=sec.querySelector('#vsetKeyInput'),err=sec.querySelector('#vsetKeyErr'),save=sec.querySelector('#vsetKeySave');
+    const key=(input&&input.value||'').trim();
+    if(err)err.textContent='';
+    if(key.length<8){if(err)err.textContent='密钥太短了，检查一下有没有复制完整。';return}
+    const provider=voiceMode==='soniox'?'soniox':'xai';
+    if(save){save.disabled=true;save.textContent='保存…'}
+    try{
+      const r=await apiFetch('/api/credentials',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({provider,purpose:'语音（'+provider+'）',value:key})});
+      const j=await r.json().catch(()=>null);
+      if(!j||j.ok===false){if(err)err.textContent=(j&&j.reason_code)||'保存失败，请重试。';
+        if(save){save.disabled=false;save.textContent='保存密钥'}return}
+      window.__voiceCreds=Object.assign({},window.__voiceCreds||{},{[provider]:{provider,state:'active'}});
+      voiceKeyOpen=false;
+      toast('密钥已加密保存');
+      renderSettingsVoice(sec);
+    }catch(ex){if(err)err.textContent=ex.message||'保存失败，请重试。';
+      if(save){save.disabled=false;save.textContent='保存密钥'}}
+  };
+  const stt=sec.querySelector('#vsetStt');
+  if(stt)stt.onchange=()=>{
+    const badge=sec.querySelector('#vsetSttBadge');
+    if(badge){badge.textContent=stt.checked?'已开启':'已关闭';badge.classList.toggle('on',stt.checked)}
+    if(stt.checked&&!window._voiceEnabled)toast('服务端没有可用的语音识别后端：装上 whisper 与 ffmpeg 后即可开启。');
+  };
+  const lang=sec.querySelector('#vsetSttLang');
+  if(lang)lang.onchange=()=>{voiceLang=lang.value;try{localStore.setItem('evo.voiceLang',voiceLang)}catch{}};
+  const dev=sec.querySelector('#vsetSttDev');
+  if(dev)dev.onchange=()=>{voiceInputDev=dev.value;try{localStore.setItem('evo.voiceInput',voiceInputDev)}catch{}};
+  if(dev&&navigator.mediaDevices&&navigator.mediaDevices.enumerateDevices){
+    navigator.mediaDevices.enumerateDevices().then(list=>{
+      const mics=list.filter(d=>d.kind==='audioinput');
+      if(!mics.length||!dev.isConnected)return;
+      dev.innerHTML='<option value="__system_default__">系统默认</option>'
+        +mics.map((d,i)=>'<option value="'+esc(d.deviceId)+'">'+esc(d.label||('麦克风 '+(i+1)))+'</option>').join('');
+      dev.value=voiceInputDev;
+      if(dev.value!==voiceInputDev)dev.value='__system_default__';
+    }).catch(()=>{});
+  }
+  const test=sec.querySelector('#vsetMicTest');
+  if(test)test.onclick=()=>void voiceMeterStart();
+  const manage=sec.querySelector('#vsetSttManage');
+  if(manage)manage.onclick=()=>{if(window._voiceEnabled)openVoiceDialog();
+    else toast('服务端没有可用的语音识别后端：装上 whisper 与 ffmpeg 后即可使用。')};
+  const ttsManage=sec.querySelector('#vsetTtsManage');
+  if(ttsManage)ttsManage.onclick=()=>toast('文字转语音还没有接入：服务端没有 TTS 端点。');
+  const tryBtn=sec.querySelector('#vsetTtsTry');
+  if(tryBtn)tryBtn.onclick=()=>toast('文字转语音还没有接入：服务端没有 TTS 端点。');
+  const rate=sec.querySelector('#vsetTtsRate');
+  if(rate)rate.oninput=()=>{
+    voiceTtsRate=Number(rate.value)||1;
+    const v=sec.querySelector('#vsetTtsRateV');if(v)v.textContent=voiceTtsRate.toFixed(2)+'x';
+    rate.setAttribute('aria-valuetext',voiceTtsRate.toFixed(2)+'x');
+  };
+  const adv=sec.querySelector('#vsetAdvBtn');
+  if(adv)adv.onclick=()=>{voiceAdvOpen=!voiceAdvOpen;voiceSettingsRefresh(sec)};
+}
+async function renderSettingsVoice(sec){
+  if(voiceMeterOn)voiceMeterStop();
+  let creds={};
+  try{creds=await loadCredentialMeta()}catch{creds={}}
+  window.__voiceCreds=creds;
+  if(!sec||!sec.isConnected)return;
+  sec.innerHTML=voiceSettingsHtml();
+  bindVoiceSettings(sec);
 }
 function renderSettingsLanguage(sec){
   sec.innerHTML=setPageHead('语言','')
@@ -10935,7 +11280,7 @@ async function renderAccountSettings(){
   else if(secName==='computer')await renderSettingsComputer(sec);
   else if(secName==='model')renderSettingsModel(sec);
   else if(secName==='phone')renderSettingsPhone(sec);
-  else if(secName==='voice')renderSettingsVoice(sec);
+  else if(secName==='voice')await renderSettingsVoice(sec);
   else if(secName==='language')renderSettingsLanguage(sec);
   else if(secName==='org')await renderSettingsOrg(sec);
 }
@@ -11162,62 +11507,13 @@ async function voiceBegin(){
 }
 /* 设置 › 语音：驱动方式 / 语音转文字 / 文字转语音 / 高级与硬件（Linger voice-settings-page） */
 function openVoiceSettings(focusMode){
-  const old=$('#voiceSettingsMask');if(old)old.remove();
-  const localOk=!!window._voiceEnabled;
-  const mask=document.createElement('div');
-  mask.id='voiceSettingsMask';mask.className='conn-dialog-mask';
-  const row=(title,desc,control)=>'<div class="voice-srow"><span class="voice-srow-tx"><b>'+esc(title)+'</b>'
-    +(desc?'<span>'+esc(desc)+'</span>':'')+'</span>'+control+'</div>';
-  const sel=(label,value)=>'<button class="voice-select" type="button" aria-label="'+esc(label)+'">'+esc(value)+'</button>';
-  mask.innerHTML='<div class="conn-dialog voice-settings-dialog" role="dialog" aria-modal="true" aria-label="语音设置">'
-    +'<div class="conn-dialog-head"><b>语音</b><span class="spacer"></span>'
-    +'<button class="x" id="voiceSetClose" aria-label="关闭">×</button></div>'
-    +'<div class="conn-dialog-body">'
-    +'<h4 class="voice-sh">驱动方式</h4>'
-    +'<div class="voice-modes" role="radiogroup" aria-label="驱动方式">'
-    +VOICE_MODES.map(([k,l])=>'<button class="voice-mode'+(voiceMode===k?' on':'')+'" type="button" role="radio" '
-      +'aria-checked="'+(voiceMode===k)+'" data-vset-mode="'+k+'">'+esc(l)+'</button>').join('')
-    +'</div>'
-    +'<h4 class="voice-sh">语音转文字</h4>'
-    +'<div class="voice-sgroup">'
-    +row('当前模型','本地 Whisper（base）',sel('当前模型',localOk?'可用':'未配置'))
-    +row('语言','',' ' +sel('语言','自动检测'))
-    +row('输入设备','',' '+sel('输入设备','系统默认'))
-    +'</div>'
-    +'<h4 class="voice-sh">文字转语音</h4>'
-    +'<div class="voice-sgroup">'
-    +row('音色','',' '+sel('音色','Xiaoyi'))
-    +row('语速','',' '+sel('语速','1.0x'))
-    +'</div>'
-    +'<h4 class="voice-sh">高级与硬件</h4>'
-    +'<div class="voice-sgroup"><div class="voice-srow"><span class="voice-srow-tx">'
-    +'<b>本地电脑</b><span>LAPTOP · 使用 CPU 推理</span></span>'
-    +'<span class="voice-pill">'+(localOk?'已就绪':'未安装')+'</span></div></div>'
-    +'<p class="voice-fine">语音转写在本机完成，录音不会离开这台电脑。</p>'
-    +'</div>'
-    +'<div class="conn-dialog-foot"><span class="spacer"></span>'
-    +'<button class="btn btn-pri btn-sm" type="button" id="voiceSetDone">完成</button></div></div>';
-  document.body.appendChild(mask);
-  const opener=document.activeElement;
-  const close=()=>{mask.remove();document.removeEventListener('keydown',onKey);
-    if(opener&&opener.focus)opener.focus()};
-  const onKey=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
-  document.addEventListener('keydown',onKey);
-  mask.addEventListener('click',e=>{if(e.target===mask)close()});
-  $('#voiceSetClose').onclick=close;
-  $('#voiceSetDone').onclick=close;
-  mask.querySelectorAll('[data-vset-mode]').forEach(b=>{
-    b.onclick=()=>{
-      voiceMode=b.dataset.vsetMode;
-      localStore.setItem('evo.voiceMode',voiceMode);
-      mask.querySelectorAll('[data-vset-mode]').forEach(o=>{
-        const on=o.dataset.vsetMode===voiceMode;
-        o.classList.toggle('on',on);o.setAttribute('aria-checked',on?'true':'false');
-      });
-    };
-  });
-  const first=mask.querySelector('.voice-mode')||$('#voiceSetClose');
-  if(first&&first.focus)first.focus();
+  /* 设置页的语音段现在是整页四段（Linger voice-settings-page），这里只做跳转，
+     不再弹 560 宽的旧对话框；8 处调用点语义保持不变。 */
+  if(focusMode)voiceMode=focusMode;
+  try{localStore.setItem('evo.voiceMode',voiceMode)}catch{}
+  settingsSection='voice';
+  setView('settings');
+  renderAccountSettings();
 }
 /* 录音 → 16k 单声道 WAV（浏览器内解码，服务商不必支持 webm，服务器也不需要 ffmpeg） */
 async function audioBlobToWav(blob){
@@ -11247,8 +11543,10 @@ async function voiceRequest(blob,fmt){
   const bytes=managedWorkspace?new Uint8Array(await audioBlobToWav(blob)):new Uint8Array(await blob.arrayBuffer());
   let bin='';const CH=0x8000;
   for(let i=0;i<bytes.length;i+=CH)bin+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));
-  if(managedWorkspace)return {url:'/api/access/voice/transcribe',body:{audio_base64:btoa(bin),format:'wav',language:'zh'}};
-  return {url:'/api/voice/transcribe',body:{audio_base64:btoa(bin),format:/mp4/.test(fmt||'')?'m4a':(/ogg/.test(fmt||'')?'ogg':'webm'),language:'zh',provider:'local'}};
+  /* 语音页的「语言」下拉选自动检测时传空串：后端只在 language 非空时才把它发给转写服务 */
+  const lang=voiceLang==='auto'?'':(voiceLang||'');
+  if(managedWorkspace)return {url:'/api/access/voice/transcribe',body:{audio_base64:btoa(bin),format:'wav',language:lang}};
+  return {url:'/api/voice/transcribe',body:{audio_base64:btoa(bin),format:/mp4/.test(fmt||'')?'m4a':(/ogg/.test(fmt||'')?'ogg':'webm'),language:lang,provider:'local'}};
 }
 function grantLabel(code){
   return ({'work.execute':'执行任务','work.approve':'验收任务','knowledge.read':'读取知识','knowledge.write':'写入知识',
