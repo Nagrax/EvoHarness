@@ -3289,6 +3289,12 @@ background:hsl(var(--town-muted)/.6);color:var(--app-muted)}
 .set-vrow2 .set-vtx b{display:block;font-size:14px;font-weight:470;line-height:21px;color:var(--app-ink)}
 .set-vrow2 .set-vtx p{margin:1px 0 0;font-size:12px;line-height:18px;color:var(--app-muted)}
 .set-empty{margin:0;padding:12px 4px;font-size:13px;line-height:19px;color:var(--app-muted)}
+.set-phone-empty{display:flex;flex-direction:column;align-items:center;gap:12px;padding:48px 24px;border-radius:16px;border:1px solid rgb(236,236,233);background:rgb(253,253,252);text-align:center;color:rgb(115,114,102)}
+.set-phone-ic{display:flex;width:40px;height:40px;flex:none;align-items:center;justify-content:center}
+.set-phone-ic svg{width:20px;height:20px}
+.set-phone-t{margin:0;font-size:14px;font-weight:470;line-height:21px;color:var(--app-ink)}
+.set-phone-d{margin:0;max-width:448px;font-size:14px;line-height:21px;color:rgb(115,114,102)}
+#setSec.set-sec-phone{gap:32px}
 .set-vhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 0;padding:0 4px}
 .set-vhead .set-subhead{margin:0;padding:0}
 .set-vmore{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 4px;border:0;border-radius:6px;
@@ -11005,11 +11011,19 @@ function renderSettingsModel(sec){
   const p=q('setModelPick');if(p)p.onclick=()=>openRuntimeDialog();
   const v=q('setVoiceInstall');if(v)v.onclick=()=>openVoiceSettings('local');
 }
+/* Linger settings/phones 实测（1512×900）：卡片 section.flex.flex-col.items-center.gap-3
+   `[477,133.59,832,204]`，padding 48px 24px、r16、bg rgb(253,253,252)、
+   border 1px rgb(236,236,233)、gap 12px；图标 20×20（Phone01Icon，stroke 1.5、
+   color rgb(115,114,102)）→ 标题 14/470/21 居中 → 说明 14/400/21 muted 居中。
+   Evo 之前是一张左对齐普通卡，和 Linger 对不上。 */
 function renderSettingsPhone(sec){
-  /* Linger settings/phones 路由本身是「找不到页面」；这里如实说明未实现，不做假界面。 */
+  sec.classList.add('set-sec-phone');
   sec.innerHTML=setPageHead('手机','')
-    +'<section class="set-card" style="padding:24px"><h2 class="set-h2" style="margin:0 0 6px">还没有手机配对</h2>'
-    +'<p class="set-note" style="margin:0">Linger 的手机端尚未发布，这个服务端也没有配对通道。上线后再在这里扫码配对。</p></section>';
+    +'<section class="set-phone-empty">'
+    +'<span class="set-phone-ic"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 2H10.5C8.14298 2 6.96447 2 6.23223 2.73223C5.5 3.46447 5.5 4.64298 5.5 7V17C5.5 19.357 5.5 20.5355 6.23223 21.2678C6.96447 22 8.14298 22 10.5 22H13.5C15.857 22 17.0355 22 17.7678 21.2678C18.5 20.5355 18.5 19.357 18.5 17V7C18.5 4.64298 18.5 3.46447 17.7678 2.73223C17.0355 2 15.857 2 13.5 2Z"/><path d="M12.125 19H12"/></svg></span>'
+    +'<h2 class="set-phone-t">手机版即将推出</h2>'
+    +'<p class="set-phone-d">这个服务端还没有手机配对通道；上线后可以在这里扫码配对手机。</p>'
+    +'</section>';
 }
 /* ── 设置 › 语音：照 Linger voice-settings-page 的四段结构 ──
    段1 驱动方式（头行 28 + 单选卡）+「添加密钥」内联表单（Linger 是内联展开，不是弹窗）；
