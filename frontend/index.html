@@ -2799,7 +2799,8 @@ background:rgb(244,244,240);color:var(--app-muted);font-size:12px;line-height:18
 /* Linger workspace-recent-card：235×139、pad16、r16、1px 边框、白底；hover bg accent/40 */
 .lib-card{display:flex;align-items:flex-start;gap:14px;padding:16px;border:1px solid var(--app-border);
 border-radius:16px;background:var(--app-surface);min-width:0;position:relative}
-.lib-card:hover{background:rgb(244,244,245)}
+.lib-card{transition:transform .2s ease,background-color .15s ease,border-color .15s ease}
+.lib-card:hover,.lib-card:focus-within{background:hsl(var(--town-muted)/.5);border-color:var(--app-border-strong);transform:scale(1.02)}
 .lib-card-link{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1;text-align:left;color:inherit;text-decoration:none}
 .lib-card-icon{width:16px;height:16px;margin-bottom:10px;display:block;color:hsl(262 60% 60%)}
 .lib-card-icon svg{width:16px;height:16px;display:block}
@@ -2807,7 +2808,7 @@ border-radius:16px;background:var(--app-surface);min-width:0;position:relative}
 overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lib-card-meta{font-size:12px;line-height:18px;color:var(--app-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lib-card-time{margin-top:10px;font-size:12px;line-height:18px;color:var(--app-muted)}
-.lib-card-more{position:absolute;right:16px;top:16px;width:28px;height:28px;border-radius:6px;border:0;
+.lib-card-more{position:absolute;right:10px;top:10px;width:28px;height:28px;border-radius:6px;border:0;
 background:transparent;color:var(--app-muted);display:grid;place-items:center;cursor:pointer;font-family:inherit}
 .lib-card-more:hover{background:var(--app-hover)}
 /* Linger collaboration-panel.tsx 实测：工具行 46 高（pad 14px 16px 0、gap 8）、
