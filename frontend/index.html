@@ -512,7 +512,17 @@ transition:opacity var(--dur) var(--ease-town),scale var(--dur) var(--ease-town)
 padding:0 6px;font-size:14px;line-height:22px;font-weight:470;color:var(--app-ink);
 font-family:inherit;outline:none;box-shadow:0 0 0 2px var(--app-ring)}
 .room-row-wrap.renaming{padding:0 6px}
-.session-menu{min-width:132px;padding:4px}
+/* 会话菜单项：Linger ActionMenu 是左对齐 33 高行 + accent 高亮。
+   直接复用 .kn-menu-item 的度量，但按钮文字必须显式左对齐（button 默认居中）。 */
+/* 用 .kn-menu.session-menu 双类提高优先级：.kn-menu 定义在本规则之后，
+   单类会被它的 232px 宽度与 flex 布局覆盖（实测菜单仍是 232 宽、文字居中）。 */
+.kn-menu.session-menu{width:180px;min-width:180px;padding:4px;display:block}
+.kn-menu.session-menu [data-sess-act]{display:block;width:100%;min-height:33px;padding:6px 8px;
+border:0;border-radius:4px;background:transparent;text-align:left;font-size:14px;line-height:21px;
+font-weight:400;color:var(--app-ink);font-family:inherit}
+.kn-menu.session-menu [data-sess-act]:hover,
+.kn-menu.session-menu [data-sess-act]:focus-visible{background:hsl(var(--town-accent));outline:none}
+.kn-menu.session-menu [data-sess-act].danger{color:hsl(var(--town-destructive))}
 .room-row .x{margin-left:auto;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;color:var(--app-muted);opacity:0;flex:none}
 .room-row:hover .x{opacity:1}
 .room-row .x:hover{background:hsl(var(--town-destructive)/.1);color:var(--app-danger)}
