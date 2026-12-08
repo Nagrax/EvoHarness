@@ -4785,7 +4785,7 @@ function renderSessions(){
           +'<span class="row-status" aria-hidden="true"></span>'
           +'</button>')
       +''
-      +'<span class="row-acts">'
+      +(renaming?'':'<span class="row-acts">'
       /* Linger 行悬停动作（room-nav-actions.tsx）：置顶 RoomPinButton L82-105 + 更多操作 */
       +'<button data-pin="'+esc(s.id)+'" aria-label="'+(s.pinned?'取消置顶 ':'置顶 ')+esc(s.title||'新消息')+'" title="'+(s.pinned?'取消置顶':'置顶')+'">'
       +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3.5h5l-.9 5.1 2.9 2.9H7.5l2.9-2.9-.9-5.1Z"/><path d="M12 11.5V20.5"/></svg>'
@@ -4793,7 +4793,7 @@ function renderSessions(){
       +'<button class="row-more" data-more="'+esc(s.id)+'" aria-label="'+esc(s.title||'新消息')+' 的更多操作" aria-haspopup="menu" aria-expanded="false" title="更多操作">'
       +'<svg viewBox="0 0 24 24" fill="currentColor">'
       +'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>'
-      +'</button></span></div>';
+      +'</button>'+'</span>')+'</div>';
     }).join(''):'<div class="panel-note">'+(state.sessionsReadFailed?'会话加载失败，请刷新重试':'还没有会话')+'</div>';
   bindSessionRenameInputs();
 }
