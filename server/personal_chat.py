@@ -72,6 +72,17 @@ class StopRequest(BaseModel):
     session_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
 
 
+class RenameRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    session_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
+    title: str = Field(min_length=1, max_length=200)
+
+
+class DeleteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    session_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
+
+
 def _event(kind, **payload):
     return "data: " + json.dumps({"type": kind, **payload}, ensure_ascii=False) + "\n\n"
 
@@ -135,6 +146,44 @@ def install(app, get_api, config_resolver):
             return {"ok": True, "stopped": stopped}
         except ChatError:
             return _error("personal_chat_invalid_request", 422)
+
+    @app.post("/api/access/chat/rename", include_in_schema=False)
+    async def rename_session(request: Request):
+        """改会话标题（Linger 会话行菜单的「重命名」）。只作用于自己的会话。"""
+        try:
+            principal = _principal(request)
+        except ChatError:
+            return _error("personal_chat_login_required", 401)
+        try:
+            body = await _body(request, RenameRequest)
+            renamed = store().rename(principal, body.session_id, body.title)
+        except ChatError as exc:
+            code = str(exc)
+            return _error(code, 422 if code == "personal_chat_title_required" else 400)
+        except Exception:
+            return _error("personal_chat_storage_unavailable", 503)
+        if not renamed:
+            return _error("personal_chat_session_not_found", 404)
+        return {"ok": True, "data": {"session_id": body.session_id,
+                                     "title": body.title.strip()[:80]}}
+
+    @app.post("/api/access/chat/delete", include_in_schema=False)
+    async def delete_session(request: Request):
+        """删会话（Linger 会话行菜单的「删除」）。生成中拒绝，不回滚其他主体。"""
+        try:
+            principal = _principal(request)
+        except ChatError:
+            return _error("personal_chat_login_required", 401)
+        try:
+            body = await _body(request, DeleteRequest)
+            deleted = store().delete(principal, body.session_id)
+        except ChatError as exc:
+            return _error(str(exc), 409 if str(exc) == "personal_chat_busy" else 400)
+        except Exception:
+            return _error("personal_chat_storage_unavailable", 503)
+        if not deleted:
+            return _error("personal_chat_session_not_found", 404)
+        return {"ok": True, "data": {"session_id": body.session_id}}
 
     @app.post("/api/access/chat", include_in_schema=False)
     async def chat(request: Request):

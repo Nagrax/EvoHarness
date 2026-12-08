@@ -53,6 +53,16 @@ color-scheme:light;
 --town-shadow-lg:0 0 0 1px #1a191a0d,0 4px 16px #00000012,0 2px 6px -2px #0000000a;
 --town-shadow-xl:0 0 0 1px #1a191a0d,0 8px 32px #00000014,0 2px 8px -4px #0000000a;
 --town-shadow-button:0 1px 3px rgba(0,0,0,.1),0 1px 2px -1px rgba(0,0,0,.1);
+/* 表单控件令牌：与 Linger visual-theme.css 的 --app-field-* 同值同义。
+   input / combobox / textarea 共用，改一处即可整体换观感。 */
+--app-field-surface:hsl(var(--town-card));
+--app-field-border:hsl(var(--town-input,72 9% 92%));
+--app-field-border-hover:hsl(var(--town-input-hover,72 9% 85%));
+--app-field-focus:hsl(var(--town-foreground));
+--app-field-disabled-surface:hsl(var(--town-muted));
+--app-field-disabled-text:hsl(var(--town-muted-foreground));
+--app-overlay:hsl(var(--town-background)/.2);
+--app-modal-radius:16px;
 --app-canvas:hsl(var(--town-card));
 --app-surface:hsl(var(--town-card));
 --app-shell:hsl(var(--town-sidebar));
@@ -497,6 +507,12 @@ transition:opacity var(--dur) var(--ease-town),scale var(--dur) var(--ease-town)
 .row-acts>button{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--app-muted);flex:none}
 .row-acts>button:hover{background:hsl(var(--town-foreground)/.05);color:var(--app-ink)}
 .row-acts svg{width:14px;height:14px}
+/* 行内改名（Linger room 行内编辑：占满文字列、透明底、无边框，回车提交） */
+.sess-rename{width:100%;height:22px;border:0;border-radius:6px;background:var(--app-surface);
+padding:0 6px;font-size:14px;line-height:22px;font-weight:470;color:var(--app-ink);
+font-family:inherit;outline:none;box-shadow:0 0 0 2px var(--app-ring)}
+.room-row-wrap.renaming{padding:0 6px}
+.session-menu{min-width:132px;padding:4px}
 .room-row .x{margin-left:auto;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;color:var(--app-muted);opacity:0;flex:none}
 .room-row:hover .x{opacity:1}
 .room-row .x:hover{background:hsl(var(--town-destructive)/.1);color:var(--app-danger)}
@@ -1909,16 +1925,20 @@ transition:background var(--dur) var(--ease-town)} /* Linger L292-299：rounded-
 .conn-card:hover{background:var(--app-hover)}
 .conn-card.on{background:var(--app-surface)} /* FE-11：Linger 已连接卡无特殊底色（L291-299 仅 selected 有 muted 底）；EvoHarness 连接状态由 meta 绿点表达 */
 .conn-card-main{display:flex;align-items:center;gap:12px;min-width:0;flex:1;text-align:left;border-radius:6px;min-height:41px} /* Linger 实测 appCardMain0 h=41（卡 67=41+24+border 2） */ /* Linger L303：gap-3 rounded-md */
-/* 40px logo 块：与 Linger 的 size-10 圆角块一致 */
-.conn-logo{width:40px;height:40px;border-radius:8px;flex:none;display:flex;align-items:center;justify-content:center;
-background:var(--app-surface);box-shadow:var(--town-shadow-outline);overflow:hidden} /* Linger L307：size-10 rounded-lg bg-card shadow-outline；实测 40×40 圆角 8、flex 居中 */
+/* 40px logo 位：Linger 的 size-10 只是排版位，裸图居中、没有白底/描边/圆角。
+   2026-12-08 实测 Linger 0.2.2 连接器卡：span.size-10 {border-radius:0;background:transparent;
+   box-shadow:none} > span.inline-flex 24×24 > img.size-6 24×24。
+   Evo 之前给这块加了 background+shadow+radius，把 24px 图裹在 40px 白框里，
+   图案显得比 Linger 小一圈 —— 用户反馈的「LOGO 都是缩小版的」就是这个。 */
+.conn-logo{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;
+background:transparent;box-shadow:none;border-radius:0;overflow:visible}
 .conn-logo svg{width:20px;height:20px;display:block}
 /* Linger app-logo.tsx：logo_url 渲染 size-6 object-contain（24×24），不是撑满 40px 块 */
 .conn-logo-img{width:24px;height:24px;object-fit:contain;display:block}
 .app-manage-logo .conn-logo-img{width:28px;height:28px}
 .conn-logo-fb{font-size:11.5px;font-weight:600;color:var(--app-muted);
-background:hsl(var(--town-muted));width:100%;height:100%;display:grid;place-items:center;
-text-transform:uppercase;letter-spacing:.02em}
+background:hsl(var(--town-muted));width:40px;height:40px;border-radius:8px;display:grid;
+place-items:center;text-transform:uppercase;letter-spacing:.02em}
 .conn-logo-fb[hidden]{display:none} /* 作者样式的 display:grid 会盖掉 UA 的 [hidden]{display:none}，必须显式声明 */
 .conn-body{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
 .conn-name{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:470;
@@ -2222,25 +2242,99 @@ font-size:14px;font-weight:500;color:var(--app-ink);text-align:left}
 /* ── composer 附件与模型胶囊（Linger message-composer.tsx L1348-1451）───── */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
 clip:rect(0,0,0,0);white-space:nowrap;border:0}
-/* Runtime 设置对话框（Linger runtime-settings-dialog.tsx） */
-.runtime-dialog{width:min(520px,calc(100vw - 40px))}
-.runtime-row{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 12px;
-margin-bottom:8px;border-radius:6px;border:1px solid var(--app-border);background:var(--app-surface);
-font-size:14px;text-align:left}
-.runtime-row:last-of-type{margin-bottom:0}
-.runtime-row[disabled]{opacity:1;color:var(--app-ink);background:hsl(var(--town-muted)/.45)}
-.runtime-row[data-runtime-row]:not([disabled]){cursor:pointer}
-.runtime-row[data-runtime-row]:not([disabled]):hover{background:hsl(var(--town-muted))}
-.runtime-pick{flex-wrap:wrap;gap:4px;justify-content:flex-start;max-height:220px;overflow-y:auto}
-.runtime-opt{height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--app-border);
-background:transparent;font-size:12px;line-height:18px;font-weight:470;color:var(--app-muted)}
-.runtime-opt:hover{background:var(--app-hover);color:var(--app-ink)}
-.runtime-opt.on{background:hsl(var(--town-sidebar-muted));color:var(--app-ink);border-color:transparent}
-.runtime-l{flex:none;width:76px;font-weight:470;color:var(--app-muted)}
-.runtime-v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.runtime-row svg{width:14px;height:14px;flex:none;color:var(--app-muted)}
-.runtime-field{display:flex;flex-direction:column;gap:6px;width:100%;font-size:12px;color:var(--app-muted)}
-.runtime-field .rp-input{height:36px}
+/* ── Linger 基础层：对话框 / 表单控件 / 下拉列表 ───────────────────────
+   这三样在 Linger 里是全局语义（ModalDialog + fieldControlClassName +
+   DropdownOptions），谁都能用，视觉只有一份。Evo 之前每个对话框各写一套
+   几何，导致同一个「设置」在不同页面长得不一样。这里补齐一套，新弹窗只用类名。 */
+.app-dialog{border:0;border-radius:var(--app-modal-radius);background:hsl(var(--town-popover));
+color:hsl(var(--town-foreground));text-align:left;box-shadow:var(--town-shadow-lg);
+padding:0;animation:app-dialog-in .1s ease both}
+.app-dialog-standard{display:flex;flex-direction:column;margin:auto;
+max-height:calc(100dvh - 32px)}
+.app-dialog[data-size="sm"]{width:min(400px,calc(100vw - 32px))}
+.app-dialog[data-size="md"]{width:min(520px,calc(100vw - 32px))}
+.app-dialog[data-size="lg"]{width:min(720px,calc(100vw - 32px))}
+@keyframes app-dialog-in{from{opacity:0;transform:scale(.95)}}
+@media (prefers-reduced-motion:reduce){.app-dialog{animation:none}}
+.app-dialog-header{display:flex;align-items:flex-start;gap:12px;
+padding:16px 16px 12px 20px;border-bottom:1px solid hsl(var(--town-border))}
+.app-dialog-title{margin:0;font-size:16px;line-height:24px;font-weight:580;
+letter-spacing:.0175em;color:hsl(var(--town-foreground))}
+/* app-dialog 的正文表单不吃全局 dialog form 的 20px 内距：
+   Linger 的内距只由 fieldset 的 px-3/pb-1 提供，多一层会让控件比 Linger 右移 20px。 */
+.app-dialog .app-dialog-body form{padding:0;display:block;gap:0}
+/* 头部左侧标题容器自己吃掉剩余宽度，关闭钮才能贴到右端（Linger 用 flex-1）。 */
+.app-dialog-header>div:first-child{flex:1;min-width:0}
+.app-dialog-close{display:flex;flex-shrink:0;align-items:center;justify-content:center;
+width:28px;height:28px;border-radius:8px;border:0;background:none;
+color:hsl(var(--town-muted-foreground));transition:background-color .12s,color .12s}
+.app-dialog-close:hover{background:hsl(var(--town-accent));color:hsl(var(--town-accent-foreground))}
+.app-dialog-close:focus-visible{outline:none;box-shadow:0 0 0 2px var(--app-ring)}
+.app-dialog-close svg{width:16px;height:16px}
+.app-dialog-body{flex:0 1 auto;min-height:0;overflow-y:auto}
+.app-dialog-footer{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px 16px}
+/* 字段控件：Linger fieldControlClassName。高度 36、r6、hover 只换边框、focus 加 ring。 */
+.ui-field-control{min-height:36px;border:1px solid var(--app-field-border);border-radius:6px;
+background:var(--app-field-surface);padding:6px 12px;font-size:14px;line-height:21px;
+color:hsl(var(--town-foreground));font-family:inherit;outline:none;
+transition:border-color .12s,background-color .12s,box-shadow .12s}
+.ui-field-control:hover:not(:disabled){border-color:var(--app-field-border-hover)}
+.ui-field-control:focus-visible,.ui-field-control[aria-expanded="true"]{
+border-color:var(--app-field-focus);box-shadow:0 0 0 2px var(--app-ring)}
+.ui-field-control:disabled{background:var(--app-field-disabled-surface);
+color:var(--app-field-disabled-text);cursor:not-allowed;opacity:1}
+.ui-field-control[aria-invalid="true"]{border-color:hsl(var(--town-destructive))}
+.ui-field-control::placeholder{color:hsl(var(--town-foreground)/.4)}
+/* combobox 触发钮（Select）：内容左对齐、箭头右端、文字截断。 */
+.ui-field-select{display:flex;min-width:0;align-items:center;justify-content:space-between;
+gap:8px;text-align:left;cursor:pointer}
+.ui-field-select>span{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ui-field-select>svg{width:14px;height:14px;flex:none;color:hsl(var(--town-muted-foreground))}
+/* 下拉面板：Linger DropdownOptions（pad4 r6 popover shadow-md，选项 min-h33 pad6/8 r4）。 */
+.dropdown-options{position:fixed;z-index:96;padding:4px;border-radius:6px;
+background:hsl(var(--town-popover));box-shadow:var(--town-shadow-md);
+animation:rt-menu-in .15s ease both}
+.dropdown-options-list{display:flex;flex-direction:column;max-height:min(18rem,calc(100dvh - 20px));
+overflow:hidden auto;border-radius:4px}
+.dropdown-option{display:flex;flex-shrink:0;align-items:center;width:100%;min-width:128px;
+min-height:33px;padding:6px 8px;border:0;border-radius:4px;background:transparent;
+color:hsl(var(--town-foreground));font-size:14px;line-height:1.5;text-align:left;
+font-family:inherit;cursor:default;user-select:none;outline:none;
+transition:background-color .12s}
+.dropdown-option:hover,.dropdown-option:focus-visible{background:hsl(var(--town-accent))}
+.dropdown-option[aria-selected="true"]{background:hsl(var(--town-accent));font-weight:470}
+.dropdown-option-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Runtime 对话框的旧实现（.runtime-row 卡片 + .runtime-pick pill 选项）已删除：
+   0.2.2 实测 Linger 用的是 ui-field-control combobox + dropdown-options 浮层，
+   两套并存会让同一个对话框在不同入口长得不一样。 */
+/* Runtime 设置：Linger edit-agent-runtime-dialog 的几何（0.2.2 实测）
+   520×?、header 56、body fieldset pad 0 12 4、四行 py-0.5 gap-3、
+   标签列 112 宽（pl-10px, fs14 muted）、控件 flex-1 h36、footer 60 pad 12/20/16、
+   按钮 h32 r6 fs12/470（secondary 描边 / primary 墨底白字）。 */
+.rt-fieldset{margin:0;padding:0 12px 4px;border:0;min-width:0;display:flex;flex-direction:column}
+.rt-line{display:flex;align-items:center;gap:12px;padding:2px 0}
+.rt-label{width:112px;flex:none;padding-left:10px;font-size:14px;line-height:21px;
+color:hsl(var(--town-muted-foreground));white-space:nowrap}
+.rt-line .ui-field-control{flex:1;min-width:0;width:auto;display:flex;align-items:center;
+justify-content:space-between;gap:8px;text-align:left;cursor:pointer;font-size:14px;line-height:21px;
+color:hsl(var(--town-foreground))}
+.rt-line .ui-field-control[disabled]{cursor:not-allowed}
+.rt-dot-wrap{display:flex;min-width:0;align-items:center;gap:8px}
+.rt-dot{width:7px;height:7px;flex:none;border-radius:50%;background:hsl(var(--town-success))}
+.rt-trunc{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rt-note{margin:8px 10px 2px;font-size:14px;line-height:20px}
+.rt-note[data-tone="error"]{color:hsl(var(--town-destructive))}
+.rt-note[data-tone="warn"]{color:hsl(var(--town-muted-foreground))}
+.rt-btn{display:inline-flex;align-items:center;justify-content:center;height:32px;
+padding:0 12px;border-radius:6px;border:1px solid hsl(var(--town-border));background:transparent;
+font-size:12px;line-height:18px;font-weight:470;color:hsl(var(--town-foreground));
+font-family:inherit;transition:background-color .12s,border-color .12s,transform .15s}
+.rt-btn:hover{background:hsl(var(--town-accent));border-color:hsl(var(--town-foreground)/.15)}
+.rt-btn:active{transform:scale(.97)}
+.rt-btn.rt-btn-pri{background:hsl(var(--town-primary));border-color:hsl(var(--town-primary));
+color:hsl(var(--town-primary-foreground));box-shadow:var(--town-shadow-button)}
+.rt-btn.rt-btn-pri:hover{background:hsl(var(--town-primary)/.9)}
+.rt-btn[disabled]{opacity:.5;pointer-events:none}
 /* 语音对话框（Linger voice-setup-dialog.tsx / voice-settings-page.tsx） */
 .voice-dialog{width:min(520px,calc(100vw - 40px))}
 .voice-modes{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:8px;
@@ -3294,6 +3388,67 @@ background:hsl(var(--town-muted)/.6);color:var(--app-muted)}
 .set-vrow2 .set-vtx{flex:1;min-width:0}
 .set-vrow2 .set-vtx b{display:block;font-size:14px;font-weight:470;line-height:21px;color:var(--app-ink)}
 .set-vrow2 .set-vtx p{margin:1px 0 0;font-size:12px;line-height:18px;color:var(--app-muted)}
+/* ── 设置 › 组织（Linger SettingsGroup 结构：一张卡一种用途）────────────
+   卡：白底 r16 + 1px 描边；卡头 pad 14/16/10，标题 14/470，说明 12.5/18 muted；
+   卡内行 pad 14/16，行间 1px divider；动作按钮 28 高 r999（与 Linger compact 一致）。 */
+.set-sec-org .set-org-card{border-radius:16px;border:1px solid var(--app-border);
+background:var(--app-surface);overflow:hidden;margin-top:16px}
+.set-org-head{display:flex;align-items:flex-start;gap:12px;padding:14px 16px 10px}
+.set-org-head-tx{flex:1;min-width:0}
+.set-org-title{margin:0;font-size:14px;line-height:21px;font-weight:470;color:var(--app-ink)}
+.set-org-desc{margin:2px 0 0;font-size:12.5px;line-height:18px;color:var(--app-muted)}
+.set-org-body{border-top:1px solid var(--app-border)}
+.set-org-row{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 16px;
+border-top:1px solid var(--app-border)}  /* Linger SettingsRow：min-h-11(44) + py-2 + 行间 hairline */
+.set-org-body>.set-org-row:first-child{border-top:0}
+.set-org-row.on{background:hsl(var(--town-muted)/.4)}
+.set-org-row-main{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.set-org-row-name{font-size:14px;line-height:21px;font-weight:470;color:var(--app-ink);
+overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.set-org-row-meta{font-size:12px;line-height:18px;color:var(--app-muted)}
+.set-org-tag{flex:none;height:22px;padding:0 8px;border-radius:999px;display:inline-flex;
+align-items:center;font-size:11px;font-weight:470;color:var(--app-muted);
+background:hsl(var(--town-muted))}
+.set-org-btn{flex:none;height:28px;padding:0 12px;border-radius:999px;border:1px solid var(--app-border);
+background:transparent;font-size:12px;line-height:18px;font-weight:470;color:var(--app-ink);font-family:inherit}
+.set-org-btn:hover{background:hsl(var(--town-accent));border-color:hsl(var(--town-foreground)/.15)}
+.set-org-empty{margin:0;padding:16px;font-size:13px;line-height:20px;color:var(--app-muted)}
+.set-org-form{display:flex;flex-direction:column;gap:6px;padding:14px 16px}
+.set-org-form .rt-btn{height:36px;font-size:13px}
+.set-org-label{font-size:12px;line-height:18px;font-weight:470;color:var(--app-muted)}
+.set-org-inline{display:flex;align-items:center;gap:8px}
+.set-org-inline .ui-field-control{flex:1;min-width:0;height:36px}
+.set-org-invite{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid var(--app-border)}
+.set-org-invite[hidden]{display:none}
+.set-org-invite .ui-field-control{flex:1;min-width:0;height:32px;font-family:var(--app-font-mono);font-size:12.5px}
+.set-org-invite .rt-btn{height:32px}
+.set-org-status{margin:12px 2px 0;font-size:12.5px;line-height:18px;color:var(--app-muted);min-height:1em}
+.set-org-status[data-tone="error"]{color:hsl(var(--town-destructive))}
+.set-org-status[data-tone="ok"]{color:hsl(var(--town-success))}
+/* 模型 › BYOK 表单（Linger byok-panel 的字段排布）：卡片 r16 描边、字段组 pad16 gap16、
+   标签 14/470、控件 h36 r6、密钥框右侧 28×28 显示钮、footer 右对齐两个按钮。 */
+.set-sec-model .set-model-body{margin-top:20px}
+.byok-card{border-radius:16px;border:1px solid var(--app-border);background:var(--app-surface);
+padding:16px 16px 0}
+.byok-row{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.byok-label{font-size:14px;line-height:21px;font-weight:470;color:var(--app-ink)}
+.byok-input{width:100%;height:36px;box-sizing:border-box}
+.byok-hint{margin:0;font-size:12px;line-height:18px;color:var(--app-muted)}
+.byok-keywrap{position:relative;display:flex;align-items:center}
+.byok-keywrap .byok-input{padding-right:44px}
+.byok-eye{position:absolute;right:4px;width:28px;height:28px;border-radius:6px;border:0;
+background:none;display:grid;place-items:center;color:var(--app-muted)}
+.byok-eye:hover{background:var(--app-hover);color:var(--app-ink)}
+.byok-eye svg{width:16px;height:16px}
+.byok-modelrow{display:flex;align-items:center;gap:8px}
+.byok-modelrow .byok-input{flex:1;min-width:0}
+.byok-iconbtn{width:36px;height:36px;flex:none;border-radius:6px;border:1px solid var(--app-border);
+background:transparent;display:grid;place-items:center;color:var(--app-muted)}
+.byok-iconbtn:hover{background:var(--app-hover);color:var(--app-ink)}
+.byok-iconbtn svg{width:14px;height:14px}
+.byok-foot{display:flex;justify-content:flex-end;gap:8px;margin:0 -16px;padding:12px 16px;
+border-top:1px solid var(--app-border);background:hsl(var(--town-muted)/.4);
+border-radius:0 0 15px 15px}
 .set-empty{margin:0;padding:12px 4px;font-size:13px;line-height:19px;color:var(--app-muted)}
 .set-phone-empty{display:flex;flex-direction:column;align-items:center;gap:12px;padding:48px 24px;border-radius:16px;border:1px solid rgb(236,236,233);background:rgb(253,253,252);text-align:center;color:rgb(115,114,102)}
 .set-phone-ic{display:flex;width:40px;height:40px;flex:none;align-items:center;justify-content:center}
@@ -4607,23 +4762,46 @@ function renderSessions(){
   }
   $('#sessList').innerHTML=list.length?list.map(s=>{
       const on=s.id===state.sid;
-      return '<div class="room-row-wrap'+(on?' on':'')+'">'
-      +'<button class="room-row" data-id="'+esc(s.id)+'">'
-      +'<span class="avatar face">'+initials(s.title)+'</span>'
-      +'<span class="txt"><span class="name"><span>'+esc(s.title||'新消息')+'</span></span>'
-      +'<span class="sub">'+esc(latestLine(s))+'</span></span>'
-      +'<span class="row-status" aria-hidden="true"></span>'
-      +'</button>'
+      const renaming=sessionRenaming===s.id;
+      return '<div class="room-row-wrap'+(on?' on':'')+(renaming?' renaming':'')+'">'
+      +(renaming
+        ?'<div class="room-row"><span class="avatar face">'+initials(s.title)+'</span>'
+          +'<span class="txt"><input class="sess-rename" data-sess-rename="'+esc(s.id)+'"'
+          +' value="'+esc(s.title||'')+'" aria-label="重命名会话" spellcheck="false"></span></div>'
+        :'<button class="room-row" data-id="'+esc(s.id)+'">'
+          +'<span class="avatar face">'+initials(s.title)+'</span>'
+          +'<span class="txt"><span class="name"><span>'+esc(s.title||'新消息')+'</span></span>'
+          +'<span class="sub">'+esc(latestLine(s))+'</span></span>'
+          +'<span class="row-status" aria-hidden="true"></span>'
+          +'</button>')
+      +''
       +'<span class="row-acts">'
       /* Linger 行悬停动作（room-nav-actions.tsx）：置顶 RoomPinButton L82-105 + 更多操作 */
       +'<button data-pin="'+esc(s.id)+'" aria-label="'+(s.pinned?'取消置顶 ':'置顶 ')+esc(s.title||'新消息')+'" title="'+(s.pinned?'取消置顶':'置顶')+'">'
       +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3.5h5l-.9 5.1 2.9 2.9H7.5l2.9-2.9-.9-5.1Z"/><path d="M12 11.5V20.5"/></svg>'
       +'</button>'
-      +'<button class="row-more" data-more="'+esc(s.id)+'" aria-label="'+esc(s.title||'新消息')+' 的更多操作" title="更多操作">'
+      +'<button class="row-more" data-more="'+esc(s.id)+'" aria-label="'+esc(s.title||'新消息')+' 的更多操作" aria-haspopup="menu" aria-expanded="false" title="更多操作">'
       +'<svg viewBox="0 0 24 24" fill="currentColor">'
       +'<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>'
       +'</button></span></div>';
     }).join(''):'<div class="panel-note">'+(state.sessionsReadFailed?'会话加载失败，请刷新重试':'还没有会话')+'</div>';
+  bindSessionRenameInputs();
+}
+/* 行内改名输入：Enter 提交、Esc 取消、失焦提交（Linger 行内改名的交互） */
+function bindSessionRenameInputs(){
+  document.querySelectorAll('[data-sess-rename]').forEach(input=>{
+    if(input.dataset.bound)return;
+    input.dataset.bound='1';
+    const id=input.dataset.sessRename;
+    let done=false;
+    const commit=()=>{if(done)return;done=true;void sessionRenameCommit(id,input.value)};
+    const cancel=()=>{if(done)return;done=true;sessionRenaming='';renderSessions()};
+    input.addEventListener('keydown',e=>{
+      if(e.key==='Enter'){e.preventDefault();commit()}
+      else if(e.key==='Escape'){e.preventDefault();cancel()}
+    });
+    input.addEventListener('blur',commit);
+  });
 }
 /* 最新消息摘要：优先用后端回填的 last 文本，其次本地缓存的 sub，最后给相对时间 */
 function latestLine(session){
@@ -4637,6 +4815,7 @@ $('#sessList').addEventListener('click',e=>{
   const more=e.target.closest('[data-more]');
   if(more){e.stopPropagation();sessionActions(more.dataset.more);return}
   const it=e.target.closest('.room-row');
+  if(e.target.closest('[data-sess-rename]'))return;
   if(it&&it.dataset.id&&it.dataset.id!==state.sid)openSession(it.dataset.id);
   else if(it&&compactNav.matches)setPanel(false);
 });
@@ -4648,25 +4827,101 @@ function toggleSessionPin(id){
   s.pinned=!s.pinned;
   saveSessions();renderSessions();
 }
+/* 会话行菜单（Linger room-nav-actions.tsx 的 AgentRowMenu）：
+   置顶 / 重命名 / 删除。菜单从行末三点展开，bottom-end 对齐，Esc 与外部点击关闭。 */
+let sessionMenuBound=false;
+function sessionMenuClose(){
+  const m=document.getElementById('sessionMenu');
+  if(m)m.remove();
+  document.querySelectorAll('.row-acts [aria-expanded="true"]').forEach(b=>b.setAttribute('aria-expanded','false'));
+}
 function sessionActions(id){
-  if(managedWorkspace){toast('当前工作区暂不支持重命名或删除会话');return}
   const s=state.sessions.find(x=>x.id===id);
   if(!s)return;
-  const choice=prompt('重命名会话（留空则删除）',s.title||'');
-  if(choice===null)return;
-  const title=choice.trim();
-  if(!title){
-    if(!confirm('删除会话「'+(s.title||'新消息')+'」？'))return;
-    state.sessions=state.sessions.filter(x=>x.id!==id);
+  if(document.getElementById('sessionMenu')){sessionMenuClose();return}
+  sessionMenuClose();
+  const btn=document.querySelector('[data-more="'+CSS.escape(String(id))+'"]');
+  const m=document.createElement('div');
+  m.id='sessionMenu';m.className='kn-menu session-menu';m.setAttribute('role','menu');
+  m.innerHTML='<button type="button" role="menuitem" data-sess-act="pin">'+(s.pinned?'取消置顶':'置顶')+'</button>'
+    +'<button type="button" role="menuitem" data-sess-act="rename">重命名</button>'
+    +'<button type="button" role="menuitem" class="danger" data-sess-act="delete">删除</button>';
+  document.body.appendChild(m);
+  const r=btn?btn.getBoundingClientRect():{right:window.innerWidth-16,bottom:120,width:28};
+  m.style.left=Math.max(8,Math.round(r.right-m.offsetWidth))+'px';
+  m.style.top=Math.round(r.bottom+4)+'px';
+  if(btn)btn.setAttribute('aria-expanded','true');
+  m.querySelectorAll('[data-sess-act]').forEach(b=>b.onclick=()=>{
+    const act=b.dataset.sessAct;
+    sessionMenuClose();
+    if(act==='pin'){toggleSessionPin(id);return}
+    if(act==='rename'){sessionRenameStart(id);return}
+    if(act==='delete'){void sessionDelete(id);return}
+  });
+  if(!sessionMenuBound){
+    sessionMenuBound=true;
+    document.addEventListener('click',e=>{
+      const menu=document.getElementById('sessionMenu');
+      if(menu&&!menu.contains(e.target)&&!e.target.closest('[data-more]'))sessionMenuClose();
+    });
+    document.addEventListener('keydown',e=>{if(e.key==='Escape')sessionMenuClose()});
+  }
+}
+/* 行内改名：会话行变成输入框（Enter 提交 / Esc 取消 / 失焦提交），不用 prompt()。 */
+let sessionRenaming='';
+function sessionRenameStart(id){
+  sessionRenaming=id;
+  renderSessions();
+  const input=document.querySelector('[data-sess-rename="'+CSS.escape(String(id))+'"]');
+  if(input){input.focus();input.select()}
+}
+async function sessionRenameCommit(id,value){
+  const title=String(value||'').trim();
+  sessionRenaming='';
+  if(!title){renderSessions();return}
+  const s=state.sessions.find(x=>x.id===id);
+  if(!s){renderSessions();return}
+  if(managedWorkspace){
+    const res=await fetchJson('/api/access/chat/rename',{method:'POST',
+      body:JSON.stringify({session_id:id,title})});
+    if(!res||!res.ok){
+      toast('重命名失败：'+({personal_chat_title_required:'标题不能为空。',
+        personal_chat_session_not_found:'这个会话已经不在了。',
+        personal_chat_login_required:'登录已过期，请重新登录。'}[((res&&res.reason_code)||'')]||((res&&res.reason_code)||'服务端未响应')));
+      renderSessions();return;
+    }
+    s.title=(res.data&&res.data.title)||title;
     saveSessions();renderSessions();
-    if(state.sid===id)newSession();
-    toast('会话已删除');
+    if(state.sid===id)$('#chatTitle').textContent=s.title;
+    toast('已重命名');
     return;
   }
   s.title=title;
   saveSessions();renderSessions();
   if(state.sid===id)$('#chatTitle').textContent=title;
   toast('已重命名');
+}
+/* 删除：确认后调后端；工作区会话真的从服务端删掉，刷新也不会回来。 */
+async function sessionDelete(id){
+  const s=state.sessions.find(x=>x.id===id);
+  if(!s)return;
+  const title=s.title||'新消息';
+  if(!confirm('删除会话「'+title+'」？删除后无法恢复。'))return;
+  if(managedWorkspace){
+    const res=await fetchJson('/api/access/chat/delete',{method:'POST',
+      body:JSON.stringify({session_id:id})});
+    if(!res||!res.ok){
+      toast({personal_chat_busy:'这个会话正在生成回复，先停止再删。',
+        personal_chat_session_not_found:'这个会话已经不在了。',
+        personal_chat_login_required:'登录已过期，请重新登录。'}[((res&&res.reason_code)||'')]
+        ||('删除失败：'+((res&&res.reason_code)||'服务端未响应')));
+      return;
+    }
+  }
+  state.sessions=state.sessions.filter(x=>x.id!==id);
+  saveSessions();renderSessions();
+  if(state.sid===id)newSession();
+  toast('会话已删除');
 }
 $('#sessSearch').addEventListener('input',()=>{sessQuery=$('#sessSearch').value.trim();renderSessions()});
 function newSession(){
@@ -5371,9 +5626,12 @@ async function finishNoteDictation(){
    这里全部落成真实行为，不留死按钮。 */
 /* Linger message-row.tsx L822-850/L906-917：回复与转发在 overflowItems（「更多」菜单）里，
    可见条只有 表情 / 复制 / 更多 三颗 24×24。 */
-const MSG_VISIBLE_ACTIONS=['reaction','copy'];
-const MSG_OVERFLOW_ACTIONS=['reply','forward'];
+/* Linger message-actions：朗读消息 / 复制消息 / 添加表情回应。
+   朗读走浏览器 speechSynthesis（见 ttsSpeak），不是占位按钮。 */
+const MSG_VISIBLE_ACTIONS=['speak','copy'];
+const MSG_OVERFLOW_ACTIONS=['reply','forward','reaction'];
 const MSG_ACTIONS=[
+  {key:'speak',label:'朗读消息',icon:'<path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/>'},
   {key:'reply',label:'回复',icon:'<path d="M9 17H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v4"/><path d="m9 21 6-6-6-6"/>'},
   {key:'forward',label:'转发',icon:'<path d="M4 4v7a4 4 0 0 0 4 4h12"/><path d="m15 10 5 5-5 5"/>'},
   {key:'reaction',label:'表情',icon:'<path d="M21.3 10.5C21.4311 11.1462 21.5 11.8151 21.5 12.5C21.5 18.0228 17.0228 22.5 11.5 22.5C5.97715 22.5 1.5 18.0228 1.5 12.5C1.5 6.97715 5.97715 2.5 11.5 2.5C12.1849 2.5 12.8538 2.56886 13.5 2.70004"/><path d="M19.494 1.5V7.5M22.5 4.494L16.5 4.494"/><path d="M7.5 15.5C8.41212 16.7144 9.86433 17.5 11.5 17.5C13.1357 17.5 14.5879 16.7144 15.5 15.5"/><path d="M15.125 8.887V9.41649M7.875 8.887V9.41649M8.25 9.25C8.25 8.83579 8.08211 8.5 7.875 8.5C7.66789 8.5 7.5 8.83579 7.5 9.25C7.5 9.66421 7.66789 10 7.875 10C8.08211 10 8.25 9.66421 8.25 9.25ZM15.5 9.25C15.5 8.83579 15.3321 8.5 15.125 8.5C14.9179 8.5 14.75 8.83579 14.75 9.25C14.75 9.66421 14.9179 10 15.125 10C15.3321 10 15.5 9.66421 15.5 9.25Z"/>'},
@@ -5480,6 +5738,22 @@ function attachMsgActions(el,message,idx){
       e.stopPropagation();
       const act=btn.dataset.msgAct;
       const text=(message&&message.content)||(el.querySelector('.md')||{}).textContent||'';
+      if(act==='speak'){
+        /* 朗读消息（Linger 有这颗按钮）：再点一次停下。 */
+        if(window._ttsReading&&window._ttsReading===btn){
+          ttsStop();window._ttsReading=null;
+          btn.classList.remove('on');btn.setAttribute('aria-pressed','false');
+          return;
+        }
+        const body=String(text||'').trim();
+        if(!body){toast('这条消息没有可朗读的内容');return}
+        if(ttsSpeak(body.replace(/[`*_#>\-]/g,''))){
+          document.querySelectorAll('.msg-act.on').forEach(b=>{b.classList.remove('on');b.setAttribute('aria-pressed','false')});
+          window._ttsReading=btn;
+          btn.classList.add('on');btn.setAttribute('aria-pressed','true');
+        }
+        return;
+      }
       if(act==='copy'){
         /* 复制消息正文（Linger copyMessage） */
         const body=String(text).trim();
@@ -8933,126 +9207,189 @@ function runtimeCatalogModels(){
    本机账号存本地，工作区账号存服务端（POST /api/agent/runtime），
    保存后下一轮对话真的换模型，而不是只改显示。 */
 function openRuntimeDialog(){
-  const old=$('#runtimeDialogMask');if(old)old.remove();
+  /* Linger Runtime 设置（edit-agent-runtime-dialog.tsx + 0.2.2 实测）：
+     app-dialog 520 宽 / header 56 / 四行「电脑·Runtime·模型·思考强度」/ footer 60。
+     电脑与 Runtime 是运行环境事实（只读），模型与思考强度可选；
+     本机账号存 localStorage，工作区账号存服务端（POST /api/agent/runtime），
+     保存后下一轮对话真的换模型，而不是只改显示。 */
+  const previous=document.querySelector('#runtimeDialogMask');if(previous)previous.remove();
   const managed=Boolean(managedWorkspace);
   const cfg=loadApiCfg()||{};
-  const opts=runtimesFromServer();
-  const cur=opts[0]||{};
+  const facts=runtimesFromServer();
+  const cur=facts[0]||{};
   const sel={
     model:managed?(window._serverModel||''):((cfg.model||window._serverModel||'')),
-    effort:managed?(window._serverReasoningEffort||''):(cfg.effort||window._serverReasoningEffort||'')
+    effort:managed?(window._serverReasoningEffort||''):(cfg.effort||window._serverReasoningEffort||''),
+    base_url:''
   };
-  const avail=!!(window._online!==false);
+  /* BYOK：账号在模型页配过端点时，这里如实显示「自带端点」，不假装还是服务端模型。 */
+  let byok={configured:false,has_key:false,base_url:'',key_hint:''};
+  let models=[];let efforts=(Array.isArray(window._runtimeEfforts)&&window._runtimeEfforts.length)
+    ?window._runtimeEfforts.slice():['none','low','medium','high','xhigh','max','ultra'];
   const mask=document.createElement('div');
   mask.id='runtimeDialogMask';mask.className='conn-dialog-mask';
+  mask.innerHTML='<dialog class="app-dialog app-dialog-standard" data-size="md" open aria-labelledby="runtimeTitle">'
+    +'<header class="app-dialog-header"><div class="min-w-0 flex-1">'
+    +'<h2 class="app-dialog-title" id="runtimeTitle">Runtime 设置</h2></div>'
+    +'<button class="app-dialog-close" type="button" id="runtimeClose" aria-label="关闭">'+ICONS.x+'</button></header>'
+    +'<div class="app-dialog-body"><form id="runtimeForm" novalidate><fieldset class="rt-fieldset">'
+    +'<div class="rt-line"><span class="rt-label">电脑</span>'
+    +'<button class="ui-field-control ui-field-select" type="button" role="combobox" aria-expanded="false" disabled>'
+    +'<span class="rt-dot-wrap"><i class="rt-dot" aria-hidden="true"></i><span class="rt-trunc">'+esc(cur.computer||'这台电脑')+'</span></span>'
+    +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>'
+    +'<div class="rt-line"><span class="rt-label">Runtime</span>'
+    +'<button class="ui-field-control ui-field-select" type="button" role="combobox" aria-expanded="false" disabled>'
+    +'<span class="rt-trunc">'+esc(cur.runtime||'EvoHarness')+'</span>'
+    +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>'
+    +'<div class="rt-line"><span class="rt-label">模型</span>'
+    +'<button class="ui-field-control ui-field-select" type="button" role="combobox" aria-expanded="false" aria-label="Agent 的模型" id="runtimeModel">'
+    +'<span class="rt-trunc" id="runtimeModelValue"></span>'
+    +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>'
+    +'<div class="rt-line"><span class="rt-label">思考强度</span>'
+    +'<button class="ui-field-control ui-field-select" type="button" role="combobox" aria-expanded="false" aria-label="Agent 的思考强度" id="runtimeEffort">'
+    +'<span class="rt-trunc" id="runtimeEffortValue"></span>'
+    +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>'
+    +'<div class="rt-note" id="runtimeNote" role="status" hidden></div>'
+    +'</fieldset></form></div>'
+    +'<footer class="app-dialog-footer">'
+    +'<button class="rt-btn" type="button" id="runtimeCancel">取消</button>'
+    +'<button class="rt-btn rt-btn-pri" type="button" id="runtimeSave">'+(managed?'保存 Runtime':'保存')+'</button>'
+    +'</footer></dialog>';
   document.body.appendChild(mask);
+  const dlg=mask.querySelector('dialog');
   const opener=document.activeElement;
-  const close=()=>{mask.remove();document.removeEventListener('keydown',onKey);
-    if(opener&&opener.focus)opener.focus()};
-  const onKey=e=>{if(e.key==='Escape'){e.stopPropagation();close()}};
-  document.addEventListener('keydown',onKey);
+  const onKey=e=>{if(e.key==='Escape'){e.stopPropagation();closeDialog()}};
+  const closeDialog=()=>{document.removeEventListener('keydown',onKey,true);closeRuntimePick();
+    mask.remove();try{if(opener&&opener.focus)opener.focus()}catch{}};
+  document.addEventListener('keydown',onKey,true);
+  mask.addEventListener('mousedown',e=>{if(e.target===mask)closeDialog()});
+  const note=dlg.querySelector('#runtimeNote');
+  const setNote=(text,tone)=>{if(!note)return;note.hidden=!text;note.textContent=text||'';
+    note.dataset.tone=tone||''};
   const paint=()=>{
-    const row=(label,value,disabled,act)=>'<button class="runtime-row" type="button" aria-label="'+esc(label)+'"'
-      +(disabled?' disabled':'')+(act?' data-runtime-row="'+act+'"':'')
-      +'><span class="runtime-l">'+esc(label)+'</span>'
-      +'<span class="runtime-v">'+esc(value)+'</span>'
-      +'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button>';
-    const modelText=sel.model||'服务端默认';
-    mask.innerHTML='<div class="conn-dialog runtime-dialog" role="dialog" aria-modal="true" aria-label="Runtime 设置">'
-      +'<div class="conn-dialog-head"><b>Runtime 设置</b><span class="spacer"></span>'
-      +'<button class="x" id="runtimeClose" aria-label="关闭">×</button></div>'
-      +'<div class="conn-dialog-body">'
-      +row('电脑',cur.computer||'LAPTOP',true)
-      +row('Runtime',cur.runtime||'Codex',true)
-      +row('模型',modelText,!managed,'model')
-      +row('思考强度',runtimeEffortLabel(sel.effort),!managed,'effort')
-      +(avail?'':'<p class="conn-dialog-note" role="alert">当前模型不可用，请检查服务端配置。</p>')
-      +'</div>'
-      +'<div class="conn-dialog-foot runtime-pick" id="runtimePick" hidden></div>'
-      +'<div class="conn-dialog-foot"><span class="spacer"></span>'
-      +'<button class="btn btn-sm" type="button" id="runtimeCancel">取消</button>'
-      +'<button class="btn btn-pri btn-sm" type="button" id="runtimeSave">'+(managed?'保存 Runtime':'保存')+'</button></div>'
-      +'</div>';
-    $('#runtimeClose').onclick=close;
-    $('#runtimeCancel').onclick=close;
-    const pick=$('#runtimePick');
-    const hidePick=()=>{pick.hidden=true;pick.innerHTML=''};
-    const showPick=(items,current,onPick)=>{
-      pick.innerHTML=items.map(it=>'<button class="runtime-opt'+(it.value===current?' on':'')+'" type="button" data-runtime-opt="'+esc(it.value)+'">'+esc(it.label)+'</button>').join('');
-      pick.hidden=false;
-      pick.querySelectorAll('[data-runtime-opt]').forEach(b=>{
-        b.onclick=()=>{onPick(b.dataset.runtimeOpt);paint()};
-      });
-    };
-    const modelRow=mask.querySelector('[data-runtime-row="model"]');
-    if(modelRow&&!modelRow.disabled){
-      modelRow.onclick=()=>{
-        const models=runtimeCatalogModels();
-        if(!models.length){
-          toast('模型清单暂时读不到，可以先检查服务端网关。');
-          return;
-        }
-        const items=[{value:'',label:'服务端默认'}].concat(models.map(m=>({value:m.id,label:m.name&&m.name!==m.id?m.name+' · '+m.id:m.id})));
-        showPick(items,sel.model,v=>{sel.model=v});
-      };
-    }
-    const effortRow=mask.querySelector('[data-runtime-row="effort"]');
-    if(effortRow&&!effortRow.disabled){
-      effortRow.onclick=()=>{
-        const levels=(Array.isArray(window._runtimeEfforts)&&window._runtimeEfforts.length)
-          ?window._runtimeEfforts.map(v=>({value:v,label:runtimeEffortLabel(v)}))
-          :RUNTIME_THINKING.map(([value,label])=>({value,label}));
-        showPick(levels,sel.effort,v=>{sel.effort=v});
-      };
-    }
-    $('#runtimeSave').onclick=()=>{
-      if(managed){
-        const payload={model:sel.model,effort:sel.effort};
-        void (async()=>{
-          const res=await fetchJson('/api/agent/runtime',{method:'POST',body:JSON.stringify(payload)});
-          if(!res||!res.ok){
-            toast('保存失败：'+(res&&res.reason_code?res.reason_code:'服务端未响应'));
-            return;
-          }
-          const data=res.data||{};
-          window._serverModel=data.model||window._serverModel;
-          window._serverReasoningEffort=data.effort||'';
-          composerModelPaint();
-          close();
-          toast('Runtime 已保存：'+composerModelLabel());
-        })();
-        return;
-      }
-      const next={...(loadApiCfg()||{}),model:sel.model,effort:sel.effort};
-      localStore.setItem('evo.api',JSON.stringify(next));
-      composerModelPaint();
-      close();
-      toast(sel.model?'模型已切换：'+sel.model:'已清空模型（用服务端默认）');
-    };
-    const first=mask.querySelector('.runtime-row')||$('#runtimeClose');
-    if(first&&first.focus)first.focus();
+    const mv=dlg.querySelector('#runtimeModelValue');
+    const ev=dlg.querySelector('#runtimeEffortValue');
+    const label=sel.model||(managed?'服务端默认':'服务端默认');
+    if(mv)mv.textContent=byok.configured?(label+' · 自带端点'):label;
+    if(ev)ev.textContent=runtimeEffortLabel(sel.effort)||'默认';
   };
   paint();
-  if(managed){
-    void (async()=>{
-      const [pref,cat]=await Promise.all([
-        fetchJson('/api/agent/runtime'),
-        fetchJson('/api/agent/runtime/models')
-      ]);
-      if(pref&&pref.ok&&pref.data){
-        if(!sel.model)sel.model=pref.data.model||'';
-        if(!sel.effort)sel.effort=pref.data.effort||'';
-        if(Array.isArray(pref.data.efforts)&&pref.data.efforts.length)window._runtimeEfforts=pref.data.efforts;
-        if(pref.data.model)window._serverModel=pref.data.model;
-      }
-      if(cat&&cat.ok&&cat.data&&Array.isArray(cat.data.models)){
-        window._runtimeModels=cat.data.models;
-        const hit=cat.data.models.find(m=>m.id===sel.model);
-        if(hit&&Array.isArray(hit.efforts)&&hit.efforts.length)window._runtimeEfforts=hit.efforts;
-      }
-      if($('#runtimeDialogMask')===mask)paint();
-    })();
+  /* 下拉：Linger 的 Select 打开一个 dropdown-options 浮层，本实现与其同构
+     （固定定位 + 33px 行 + accent 高亮），而不是把选项塞进对话框正文。 */
+  let pickEl=null,pickKeyHandler=null;
+  function closeRuntimePick(){
+    if(pickEl){pickEl.remove();pickEl=null}
+    if(pickKeyHandler){document.removeEventListener('keydown',pickKeyHandler,true);pickKeyHandler=null}
+    dlg.querySelectorAll('[aria-expanded="true"]').forEach(b=>b.setAttribute('aria-expanded','false'));
   }
+  function openRuntimePick(trigger,items,current,onPick){
+    closeRuntimePick();
+    if(!items.length)return;
+    trigger.setAttribute('aria-expanded','true');
+    const r=trigger.getBoundingClientRect();
+    const pop=document.createElement('div');
+    pop.className='dropdown-options';pop.setAttribute('role','listbox');
+    pop.style.left=Math.round(r.left)+'px';
+    pop.style.width=Math.round(r.width)+'px';
+    pop.innerHTML='<div class="dropdown-options-list">'+items.map(it=>
+      '<button type="button" class="dropdown-option" role="option" aria-selected="'+(it.value===current)+'"'
+      +' data-opt="'+esc(it.value)+'"><span class="dropdown-option-label">'+esc(it.label)+'</span></button>').join('')+'</div>';
+    document.body.appendChild(pop);
+    const h=pop.offsetHeight;
+    const below=r.bottom+4;
+    pop.style.top=(below+h>window.innerHeight-8?Math.max(8,r.top-4-h):below)+'px';
+    pickEl=pop;
+    pop.addEventListener('click',e=>{const b=e.target.closest('[data-opt]');if(!b)return;
+      onPick(b.dataset.opt);closeRuntimePick()});
+    pickKeyHandler=e=>{
+      if(e.key==='Escape'){e.stopPropagation();closeRuntimePick();trigger.focus()}
+      else if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+        e.preventDefault();
+        const opts=[...pop.querySelectorAll('[data-opt]')];
+        const at=opts.indexOf(document.activeElement);
+        const next=opts[(at+(e.key==='ArrowDown'?1:opts.length-1))%opts.length];
+        if(next)next.focus();
+      }
+    };
+    document.addEventListener('keydown',pickKeyHandler,true);
+    const chosen=pop.querySelector('[aria-selected="true"]')||pop.querySelector('[data-opt]');
+    if(chosen)setTimeout(()=>chosen.focus(),0);
+  }
+  dlg.querySelector('#runtimeModel').onclick=e=>{
+    e.stopPropagation();
+    const items=[{value:'',label:'服务端默认'}].concat(models.map(m=>({
+      value:m.id,label:m.name&&m.name!==m.id?m.name+' · '+m.id:m.id})));
+    if(!models.length){
+      setNote('模型清单暂时读不到，可以先用服务端默认模型。','warn');
+    }
+    openRuntimePick(e.currentTarget,items,sel.model,v=>{sel.model=v;paint();setNote('')});
+  };
+  dlg.querySelector('#runtimeEffort').onclick=e=>{
+    e.stopPropagation();
+    const items=[{value:'',label:'默认'}].concat(efforts.map(v=>({value:v,label:runtimeEffortLabel(v)||v})));
+    openRuntimePick(e.currentTarget,items,sel.effort,v=>{sel.effort=v;paint();setNote('')});
+  };
+  dlg.querySelector('#runtimeClose').onclick=closeDialog;
+  dlg.querySelector('#runtimeCancel').onclick=closeDialog;
+  dlg.querySelector('#runtimeSave').onclick=async()=>{
+    const btn=dlg.querySelector('#runtimeSave');
+    if(managed){
+      btn.disabled=true;setNote('');
+      const payload={model:sel.model,effort:sel.effort};
+      const res=await fetchJson('/api/agent/runtime',{method:'POST',body:JSON.stringify(payload)});
+      btn.disabled=false;
+      if(!res||!res.ok){
+        const code=res&&res.reason_code;
+        setNote({runtime_model_too_long:'模型名太长了。',runtime_effort_too_long:'思考强度取值不合法。',
+          runtime_base_url_invalid:'端点地址不是 http 或 https 开头的完整地址。',
+          runtime_base_url_private:'端点指向内网地址，服务端不会去请求它。',
+          work_unavailable:'服务端暂时不可用，稍后重试。'}[code]||('保存失败：'+(code||'服务端未响应')),'error');
+        return;
+      }
+      const data=res.data||{};
+      window._serverModel=data.model||window._serverModel;
+      window._serverReasoningEffort=data.effort||'';
+      if(data.byok)byok=data.byok;
+      composerModelPaint();
+      closeDialog();
+      toast('Runtime 已保存：'+composerModelLabel());
+      return;
+    }
+    const next={...(loadApiCfg()||{}),model:sel.model,effort:sel.effort};
+    localStore.setItem('evo.api',JSON.stringify(next));
+    composerModelPaint();
+    closeDialog();
+    toast(sel.model?'模型已切换：'+sel.model:'已清空模型（用服务端默认）');
+  };
+  /* 读服务端偏好与模型清单：先渲染骨架再填值，避免「点了没反应」。 */
+  void (async()=>{
+    const [pref,cat]=await Promise.all([
+      fetchJson('/api/agent/runtime'),
+      fetchJson('/api/agent/runtime/models')
+    ]);
+    if(!mask.isConnected)return;
+    if(pref&&pref.ok&&pref.data){
+      const data=pref.data;
+      if(!sel.model)sel.model=data.model||'';
+      if(!sel.effort&&typeof data.effort==='string')sel.effort=data.effort||'';
+      if(Array.isArray(data.efforts)&&data.efforts.length)efforts=data.efforts;
+      if(data.byok)byok=data.byok;
+      if(!managed&&pref.ok&&data.overridden){
+        /* 服务端已按主体存过偏好时，本地身份也要以服务端为准，否则下次打开又变回去。 */
+        if(data.model)window._serverModel=data.model;
+        if(typeof data.effort==='string')window._serverReasoningEffort=data.effort;
+      }
+    }
+    if(cat&&cat.ok&&cat.data){
+      if(Array.isArray(cat.data.models))models=cat.data.models;
+      if(cat.data.source)byok.source=cat.data.source;
+    }else if(cat&&cat.reason_code==='model_catalog_unavailable'){
+      setNote('服务端没有配置模型网关，模型清单不可用；可以先保存模型名，下一轮对话会用它。','warn');
+    }
+    paint();
+  })();
+  const first=dlg.querySelector('#runtimeModel');
+  if(first&&first.focus)first.focus();
 }
 function openModelPicker(){openRuntimeDialog();}
 function openModelPickerLegacy(){
@@ -11042,61 +11379,276 @@ async function renderSettingsComputer(sec){
     if(caret)caret.style.transform=open?'rotate(180deg)':'';
   });
 }
+let modelTab='local';
+let modelCatalogCache=null,modelCatalogTried=false;
+let byokDraft=null;
 function renderSettingsModel(sec){
-  /* Linger local-models 页实测：页头右侧「重新检测内存」115×28 +「详情」44×28；
-     分段控件 bg rgb(244,244,240) pad2 r8，三钮 h28 pad 0 12px r6 fs12/470 选中白底；
-     下载源行 + 同构分段 + 重新检测；精选卡 r16 16 0 0 pad 10px 16px bg muted/35；
-     模型行 64 高 pad 12px 16px r12 shadow-outline，32 图标 + 14/470 名 + 12 副行 + 28 高胶囊；
-     语音转写区两行（Qwen3 941MB 精准 / SenseVoice 228MB 高效）。 */
-  const server=window._serverModel||composerModelLabel()||'';
-  const models=(window.__modelCatalog||[]);
-  const seg=(id,items,on)=>'<div class="set-seg" role="tablist" data-seg="'+id+'">'+items.map((it,i)=>
-    '<button type="button" role="tab" class="set-segbtn'+(i===on?' on':'')+'" data-seg-i="'+i+'">'+esc(it)+'</button>').join('')+'</div>';
+  /* Linger local-models-page（0.2.2 实测，1440×900）：
+     页头 h1 模型 + 右侧「重新检测内存」115×28、「详情」44×28；
+     分段控件 x=441 w=186 h=32（bg rgb(244,244,240)、pad2、r8），三钮「本地模型/BYOK/语音」
+     各 h28 pad 0 12 r6 fs12/470，选中白底 + shadow-outline；
+     内容列 832 宽。下面三段各自独立渲染，页签真切换（此前只切高亮不切内容）。 */
+  const seg=(id,items,on)=>'<div class="set-seg" role="tablist" aria-label="'+esc(id)+'" data-seg="'+id+'">'
+    +items.map((it,i)=>'<button type="button" role="tab" aria-selected="'+(i===on)+'"'
+      +' class="set-segbtn'+(i===on?' on':'')+'" data-seg-i="'+i+'">'+esc(it)+'</button>').join('')+'</div>';
+  sec.classList.add('set-sec-model');
   sec.innerHTML='<div class="set-model">'
     +'<header class="set-model-hd"><h1 class="set-page-h1">模型</h1>'
     +'<div class="set-modelhead">'
     +'<button class="set-pill-btn" type="button" id="setModelDetect">'+REFRESH_ICON+'重新检测内存</button>'
     +'<button class="set-pill-btn soft" type="button" id="setModelDetail">详情</button></div></header>'
-    +seg('modelTab',['本地模型','BYOK','语音'],0)
-    +'<div class="set-srcrow"><span class="set-srclabel">下载源</span>'
-    +seg('modelSrc',['自动','ModelScope','Hugging Face'],0)
-    +'<button class="set-pill-btn" type="button" id="setModelRescan">重新检测</button></div>'
+    +seg('modelTab',['本地模型','BYOK','语音'],modelTab==='byok'?1:(modelTab==='voice'?2:0))
+    +'<div class="set-model-body" id="setModelBody"></div></div>';
+  const body=sec.querySelector('#setModelBody');
+  const tabs=sec.querySelector('[data-seg="modelTab"]');
+  if(tabs)tabs.addEventListener('click',e=>{
+    const b=e.target.closest('.set-segbtn');if(!b)return;
+    modelTab=['local','byok','voice'][Number(b.dataset.segI)]||'local';
+    [...tabs.querySelectorAll('.set-segbtn')].forEach(x=>{
+      const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-selected',String(on))});
+    paintModelBody();
+  });
+  const detect=sec.querySelector('#setModelDetect');
+  if(detect)detect.onclick=()=>{modelCatalogTried=false;modelCatalogCache=null;renderSettingsModel(sec);};
+  const detail=sec.querySelector('#setModelDetail');
+  if(detail)detail.onclick=()=>openRuntimeDialog();
+  paintModelBody();
+  if(modelTab==='local'&&!modelCatalogTried)void loadModelCatalog();
+  if(modelTab==='byok'&&!byokDraft)void loadByokDraft();
+  function paintModelBody(){renderSettingsModelBody(body,{reload:()=>renderSettingsModel(sec),
+    repaint:()=>paintModelBody(),reloadCatalog:()=>{modelCatalogTried=false;modelCatalogCache=null;
+      void loadModelCatalog()},reloadByok:()=>{byokDraft=null;void loadByokDraft()}})}
+  async function loadModelCatalog(){
+    modelCatalogTried=true;
+    const cat=await fetchJson('/api/agent/runtime/models');
+    if(!sec.isConnected)return;
+    modelCatalogCache=cat&&cat.ok?{ok:true,...cat.data}:{ok:false,reason:(cat&&cat.reason_code)||'unavailable'};
+    if(modelTab==='local')paintModelBody();
+  }
+  async function loadByokDraft(){
+    const pref=await fetchJson('/api/agent/runtime');
+    if(!sec.isConnected)return;
+    const data=pref&&pref.ok?pref.data:null;
+    const byok=(data&&data.byok)||{};
+    byokDraft={base_url:byok.base_url||'',model:(data&&data.model)||'',has_key:!!byok.has_key,
+      key_hint:byok.key_hint||'',configured:!!byok.configured,loaded:!!data};
+    if(modelTab==='byok')paintModelBody();
+  }
+}
+/* ── 模型页正文：三个页签三种形态 ─────────────────────────────────────── */
+function renderSettingsModelBody(body,io){
+  if(!body)return;
+  if(modelTab==='byok'){body.innerHTML=byokHtml();bindByok(body,io);return}
+  if(modelTab==='voice'){body.innerHTML=modelVoiceHtml();bindModelVoice(body);return}
+  body.innerHTML=localModelHtml();bindLocalModel(body,io);
+}
+/* 本地模型：服务端托管，没有本机显存；模型清单来自宿主网关（或 BYOK 端点）。 */
+function localModelHtml(){
+  const server=window._serverModel||composerModelLabel()||'';
+  const cat=modelCatalogCache;
+  const models=(cat&&cat.ok&&Array.isArray(cat.models))?cat.models:[];
+  const src=cat&&cat.source==='byok';
+  return '<div class="set-srcrow"><span class="set-srclabel">下载源</span>'
+    +'<div class="set-seg" role="tablist" aria-label="下载源" data-seg="modelSrc">'
+    +['自动','ModelScope','Hugging Face'].map((t,i)=>'<button type="button" role="tab"'
+      +' aria-selected="'+(i===0)+'" class="set-segbtn'+(i===0?' on':'')+'" data-src-i="'+i+'">'+esc(t)+'</button>').join('')
+    +'</div>'
+    +'<button class="set-pill-btn" type="button" id="setModelRescan">'+REFRESH_ICON+'重新检测</button></div>'
     +'<section class="set-modellist">'
     +'<div class="set-featured">'
-    +'<div class="set-featured-hd"><span class="set-featured-t">精选 · 服务端模型</span>'
+    +'<div class="set-featured-hd"><span class="set-featured-t">'+(src?'精选 · 自带端点模型':'精选 · 服务端模型')+'</span>'
     +'<p class="set-featured-d">当前对话使用的模型</p>'
     +'<button class="set-iconbtn" type="button" id="setModelPick" aria-label="选择模型">'+RIGHT_ICON+'</button></div>'
     +'<div class="set-featured-row"><span class="set-featured-ic">'+AI_ICON+'</span>'
     +'<div class="set-modeltx"><b>'+esc(server||'尚未选择模型')+'</b>'
-    +'<p>服务端执行 · 不需要下载</p></div>'
+    +'<p>'+(src?'走你配置的 BYOK 端点':'服务端执行 · 不需要下载')+'</p></div>'
     +'<span class="set-quant">使用中</span></div></div>'
     +'<h3 class="set-subhead">可安装</h3>'
     +'<p class="set-empty">服务端运行，没有本机显存，可安装列表为空。</p>'
     +'<h3 class="set-subhead">主模型</h3>'
-    +(models.length?models.slice(0,12).map(m=>{const id=typeof m==='string'?m:(m.id||m.name||'');
+    +(models.length?models.slice(0,20).map(m=>{
+      const id=typeof m==='string'?m:(m.id||m.name||'');
+      const cur=id===server;
       return '<article class="set-modelrow"><span class="set-modelic">'+AI_ICON+'</span>'
-      +'<div class="set-modeltx"><b>'+esc(id)+'</b></div>'
-      +'<button class="set-quant" type="button">'+esc(server===id?'使用中':'选择')+'</button></article>';}).join('')
-      :'<p class="set-empty">服务端没有返回模型清单；用右上角「详情」直接指定模型名。</p>')
-    +'<div class="set-vhead"><h3 class="set-subhead">语音转写</h3>'
+        +'<div class="set-modeltx"><b>'+esc(id)+'</b>'
+        +(m&&m.context_window?'<p>'+Math.round(m.context_window/1000)+'K 上下文</p>':'')
+        +'</div>'
+        +'<button class="set-quant'+(cur?' on':'')+'" type="button" data-pick-model="'+esc(id)+'">'+(cur?'使用中':'选择')+'</button></article>';
+    }).join('')
+      :(cat&&!cat.ok
+        ? '<p class="set-empty">'+esc(modelCatalogReasonText(cat.reason))+'</p>'
+        : '<p class="set-empty">正在读取模型清单…</p>'))
+    +'</section>';
+}
+function modelCatalogReasonText(code){
+  return ({model_catalog_unavailable:'服务端没有配置模型网关，读不到模型清单；可以在 BYOK 页签填自己的端点。',
+    model_catalog_unreachable:'模型网关连不上，检查服务端网络或网关地址。',
+    ok:'正在读取模型清单…'}[code])||('模型清单读取失败：'+(code||'未知原因'));
+}
+function bindLocalModel(body,io){
+  const pick=body.querySelector('#setModelPick');
+  if(pick)pick.onclick=()=>openRuntimeDialog();
+  const rescan=body.querySelector('#setModelRescan');
+  if(rescan)rescan.onclick=()=>{io.reloadCatalog()};
+  body.querySelectorAll('[data-src-i]').forEach(b=>b.onclick=()=>{
+    body.querySelectorAll('[data-src-i]').forEach(x=>{
+      const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-selected',String(on))});
+  });
+  /* 「选择」必须真生效：写服务端偏好 → 立刻改窗口读数 → 重画列表。 */
+  body.querySelectorAll('[data-pick-model]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.pickModel;if(!id)return;
+    b.disabled=true;
+    const res=await fetchJson('/api/agent/runtime',{method:'POST',body:JSON.stringify({model:id})});
+    b.disabled=false;
+    if(!res||!res.ok){
+      toast('切换失败：'+((res&&res.reason_code)||'服务端未响应'));return;
+    }
+    window._serverModel=(res.data&&res.data.model)||id;
+    composerModelPaint();
+    io.reloadCatalog();
+    toast('已切换模型：'+window._serverModel);
+  });
+}
+/* BYOK：Linger byok-panel 的表单结构（API 地址 / API 密钥 / 模型 + 获取列表 + 测试） */
+function byokHtml(){
+  const d=byokDraft||{base_url:'',model:'',has_key:false,key_hint:'',loaded:false};
+  return '<div class="byok-card">'
+    +'<div class="byok-row"><label class="byok-label" for="byokBase">API 地址</label>'
+    +'<input class="ui-field-control byok-input" id="byokBase" type="url" inputmode="url" autocomplete="off"'
+    +' spellcheck="false" placeholder="https://api.openai.com/v1" value="'+esc(d.base_url||'')+'">'
+    +'<p class="byok-hint" id="byokBaseHint">自带密钥：填你自己的 OpenAI 兼容端点，对话直接走这个地址。</p></div>'
+    +'<div class="byok-row"><label class="byok-label" for="byokKey">API 密钥</label>'
+    +'<div class="byok-keywrap"><input class="ui-field-control byok-input" id="byokKey" type="password"'
+    +' autocomplete="new-password" spellcheck="false" placeholder="'+(d.has_key?'已保存（留空则沿用）':'sk-...')+'">'
+    +'<button class="byok-eye" type="button" id="byokEye" aria-label="显示 API 密钥">'+CONN_EYE+'</button></div>'
+    +'<p class="byok-hint">'+(d.has_key
+      ? '这台服务端已保存密钥'+(d.key_hint?'（'+esc(d.key_hint)+'）':'')+'，留空则继续使用；填新值即替换。'
+      : '密钥只存到服务端加密库，浏览器拿不到明文。')+'</p></div>'
+    +'<div class="byok-row"><label class="byok-label" for="byokModel">模型</label>'
+    +'<div class="byok-modelrow">'
+    +'<input class="ui-field-control byok-input" id="byokModel" list="byokModelList" autocomplete="off"'
+    +' spellcheck="false" placeholder="provider/model-name" value="'+esc(d.model||'')+'">'
+    +'<datalist id="byokModelList"></datalist>'
+    +'<button class="byok-iconbtn" type="button" id="byokList" aria-label="获取模型列表" title="获取模型列表">'+REFRESH_ICON+'</button>'
+    +'<button class="rt-btn" type="button" id="byokTest">测试</button></div>'
+    +'<p class="byok-hint" id="byokModelHint">获取端点的模型列表，或者直接输入模型 ID。</p></div>'
+    +'<div class="byok-foot">'
+    +'<button class="rt-btn" type="button" id="byokClear">清除端点</button>'
+    +'<button class="rt-btn rt-btn-pri" type="button" id="byokSave">'+(d.configured?'保存':'保存并切换到 BYOK')+'</button>'
+    +'</div></div>';
+}
+function bindByok(body,io){
+  const base=body.querySelector('#byokBase'),key=body.querySelector('#byokKey'),
+    model=body.querySelector('#byokModel'),hint=body.querySelector('#byokModelHint');
+  const eye=body.querySelector('#byokEye');
+  if(eye&&key)eye.onclick=()=>{
+    const show=key.type==='password';key.type=show?'text':'password';
+    eye.innerHTML=show?CONN_EYE_OFF:CONN_EYE;
+    eye.setAttribute('aria-label',show?'隐藏 API 密钥':'显示 API 密钥');
+  };
+  const list=body.querySelector('#byokList');
+  if(list)list.onclick=async()=>{
+    const url=(base.value||'').trim();
+    if(!/^https?:\/\//i.test(url)){toast('先填一个以 http:// 或 https:// 开头的 API 地址。');return}
+    list.disabled=true;
+    const res=await fetchJson('/api/agent/runtime/test',{method:'POST',
+      body:JSON.stringify({base_url:url,api_key:(key.value||'').trim()})});
+    list.disabled=false;
+    if(!res||!res.ok){
+      const code=(res&&res.reason_code)||'unavailable';
+      if(hint)hint.textContent={runtime_base_url_private:'这个地址是内网地址，服务端不会去请求它。',
+        runtime_base_url_invalid:'地址要写成 http:// 或 https:// 开头的完整地址。',
+        runtime_test_unreachable:'连不上这个端点：检查地址、密钥或服务端网络。'}[code]||('读取失败：'+code);
+      return;
+    }
+    const n=(res.data&&res.data.model_count)||0;
+    if(hint)hint.textContent='已从 '+url+' 读到 '+n+' 个模型。';
+    /* 端点能列模型，但接口只回计数；模型名仍可按需手填 —— 不编造清单。 */
+    if(n>0)toast('端点可用，共 '+n+' 个模型；直接填模型 ID 即可。');
+  };
+  const test=body.querySelector('#byokTest');
+  if(test)test.onclick=async()=>{
+    const url=(base.value||'').trim(),want=(model.value||'').trim();
+    if(!/^https?:\/\//i.test(url)){toast('先填一个以 http:// 或 https:// 开头的 API 地址。');return}
+    test.disabled=true;if(hint)hint.textContent='正在测试…';
+    const res=await fetchJson('/api/agent/runtime/test',{method:'POST',
+      body:JSON.stringify({base_url:url,api_key:(key.value||'').trim(),model:want})});
+    test.disabled=false;
+    if(!res||!res.ok){
+      const code=(res&&res.reason_code)||'unavailable';
+      if(hint)hint.textContent={runtime_base_url_private:'这个地址是内网地址，服务端不会去请求它。',
+        runtime_base_url_invalid:'地址要写成 http:// 或 https:// 开头的完整地址。',
+        runtime_test_unreachable:'连接失败：检查地址、密钥或服务端网络。'}[code]||('连接失败：'+code);
+      return;
+    }
+    const data=res.data||{};
+    if(data.model_available===false){
+      if(hint)hint.textContent='端点可用，但没有「'+want+'」这个模型。';
+      return;
+    }
+    if(hint)hint.textContent='连接成功'+(data.model_count?' · 端点有 '+data.model_count+' 个模型':'')+'。';
+  };
+  const save=body.querySelector('#byokSave');
+  if(save)save.onclick=async()=>{
+    const url=(base.value||'').trim(),m=(model.value||'').trim(),k=(key.value||'').trim();
+    if(!/^https?:\/\//i.test(url)){toast('API 地址要以 http:// 或 https:// 开头。');return}
+    if(!m){toast('还要填模型 ID。');return}
+    save.disabled=true;
+    const payload={model:m,base_url:url};
+    if(k)payload.api_key=k;
+    const res=await fetchJson('/api/agent/runtime',{method:'POST',body:JSON.stringify(payload)});
+    save.disabled=false;
+    if(!res||!res.ok){
+      toast('保存失败：'+({runtime_base_url_private:'这个地址是内网地址，服务端不会去请求它。',
+        runtime_base_url_invalid:'地址格式不合法。',runtime_key_ambiguous:'不能同时保存和清除密钥。',
+        secret_unavailable:'服务端的加密库不可用，密钥没能保存。',
+        runtime_model_too_long:'模型名太长。'}[((res&&res.reason_code)||'')]||((res&&res.reason_code)||'服务端未响应')));
+      return;
+    }
+    window._serverModel=(res.data&&res.data.model)||m;
+    composerModelPaint();
+    byokDraft=null;
+    io.reloadByok();
+    toast('已切到 BYOK：'+m);
+  };
+  const clear=body.querySelector('#byokClear');
+  if(clear)clear.onclick=async()=>{
+    clear.disabled=true;
+    const res=await fetchJson('/api/agent/runtime',{method:'POST',
+      body:JSON.stringify({model:'',base_url:'',clear_key:true})});
+    clear.disabled=false;
+    if(!res||!res.ok){toast('清除失败：'+((res&&res.reason_code)||'服务端未响应'));return}
+    byokDraft=null;
+    io.reloadByok();
+    toast('已清除自带端点，回到服务端模型');
+  };
+}
+/* 语音页签：模型页里的语音分节（Linger local-models 的第三个页签） */
+function modelVoiceHtml(){
+  const ready=!!window._voiceEnabled;
+  const local=!!(window._ttsVoices&&window._ttsVoices.length);
+  return '<div class="set-vhead"><h3 class="set-subhead">语音转写</h3>'
     +'<button class="set-vmore" type="button" id="setVoiceInstall">语音设置'+RIGHT_ICON+'</button></div>'
     +'<div class="set-vcard">'
     +'<div class="set-vrow3"><span class="set-vic3">'+MIC_ICON+'</span>'
-    +'<div class="set-vtx"><div class="set-vname"><b>'+esc(window._voiceTranscription==='local'?'Qwen3':(window._voiceTranscription==='remote'?'远端转写':'Whisper'))+'</b>'
-    +'<span class="set-vbadge">'+esc(window._voiceTranscription==='local'?'精准':'未启用')+'</span></div>'
-    +'<p class="set-vsub">'+esc(window._voiceTranscription==='local'?'本机 Whisper 转写已启用':(window._voiceTranscription==='remote'?'远端转写服务已启用':'这台服务器没有启用转写服务'))+'</p></div>'
+    +'<div class="set-vtx"><div class="set-vname"><b>'+esc(ready?'Qwen3':(window._voiceTranscription==='remote'?'远端转写':'Whisper'))+'</b>'
+    +'<span class="set-vbadge">'+esc(ready?'精准':'未启用')+'</span></div>'
+    +'<p class="set-vsub">'+esc(ready?'本机 Whisper 转写已启用':(window._voiceTranscription==='remote'?'远端转写服务已启用':'这台服务端没有启用转写服务；装上 whisper 与 ffmpeg 后可用'))+'</p></div>'
     +'</div></div>'
-    +'</section>'
+    +'<div class="set-vhead"><h3 class="set-subhead">文字转语音</h3>'
+    +'<span class="set-vbadge">'+(local?'浏览器朗读可用':'这台浏览器没有语音')+'</span></div>'
+    +'<div class="set-vcard">'
+    +'<div class="set-vrow3"><span class="set-vic3">'+'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M19 6a8 8 0 0 1 0 12"/></svg>'+'</span>'
+    +'<div class="set-vtx"><div class="set-vname"><b>'+esc(local?'浏览器内置语音':(window._ttsVoices&&window._ttsVoices[0]&&window._ttsVoices[0].name)||'浏览器内置语音')+'</b></div>'
+    +'<p class="set-vsub">用浏览器自带的语音合成朗读这条回复，不需要服务端 TTS。</p></div>'
+    +'<button class="set-quant" type="button" id="setVoiceTry">试听</button></div>'
     +'</div>';
-  const q=(id)=>sec.querySelector('#'+id);
-  const bindSeg=(id)=>{const el=sec.querySelector('[data-seg="'+id+'"]');if(!el)return;
-    el.addEventListener('click',e=>{const b=e.target.closest('.set-segbtn');if(!b)return;
-      [...el.querySelectorAll('.set-segbtn')].forEach(x=>x.classList.toggle('on',x===b));});};
-  ['modelTab','modelSrc'].forEach(bindSeg);
-  const a=q('setModelDetect')||q('setModelRescan');if(a)a.onclick=()=>{toast('浏览器版读不到本机显存；桌面端才会显示内存检测结果。');};
-  const d=q('setModelDetail');if(d)d.onclick=()=>openRuntimeDialog();
-  const p=q('setModelPick');if(p)p.onclick=()=>openRuntimeDialog();
-  const v=q('setVoiceInstall');if(v)v.onclick=()=>openVoiceSettings('local');
+}
+function bindModelVoice(body){
+  const go=body.querySelector('#setVoiceInstall');
+  if(go)go.onclick=()=>openVoiceSettings('local');
+  const tryBtn=body.querySelector('#setVoiceTry');
+  if(tryBtn)tryBtn.onclick=()=>ttsSpeak('这是语音朗读的试听。',{force:true});
 }
 /* Linger settings/phones 实测（1512×900）：卡片 section.flex.flex-col.items-center.gap-3
    `[477,133.59,832,204]`，padding 48px 24px、r16、bg rgb(253,253,252)、
@@ -11115,14 +11667,71 @@ function renderSettingsPhone(sec){
 /* ── 设置 › 语音：照 Linger voice-settings-page 的四段结构 ──
    段1 驱动方式（头行 28 + 单选卡）+「添加密钥」内联表单（Linger 是内联展开，不是弹窗）；
    段2 语音转文字（「已关闭」胶囊 + 28×16 开关 + 61/60/60 三行 + 麦克风音量条）；
-   段3 文字转语音（整段 opacity .55：服务端没有 TTS 端点，如实置灰而不是假装可用）；
+   段3 文字转语音（浏览器 speechSynthesis 真朗读：开关 / 音色 / 语速 / 试听）；
    段4 高级与硬件（42 高折叠，两行）。 */
 let voiceLang=(()=>{try{return localStore.getItem('evo.voiceLang')||'auto'}catch{return 'auto'}})();
 let voiceInputDev=(()=>{try{return localStore.getItem('evo.voiceInput')||'__system_default__'}catch{return '__system_default__'}})();
-let voiceTtsRate=1;
+let voiceTtsRate=(()=>{const v=Number(localStore.getItem('evo.ttsRate'));return Number.isFinite(v)&&v>=0.5&&v<=2?v:1})();
 let voiceKeyOpen=false,voiceAdvOpen=false,voiceMeterOn=false;
 let voiceMeterCtx=null,voiceMeterStream=null,voiceMeterRaf=0;
 const VOICE_LANGS=[['auto','自动检测'],['zh','中文'],['en','English']];
+/* ── 文字转语音（浏览器 speechSynthesis）─────────────────────────────
+   Linger 标准模式的 TTS 就是本机/浏览器侧合成；EvoHarness 早先把整段置灰属于自设限制。
+   这里用浏览器原生能力真做：音色、语速、试听、开关都生效，
+   朗读入口是消息上的「朗读」（见 ttsSpeak 调用点）。 */
+let voiceTtsOn=(()=>{try{return localStore.getItem('evo.ttsOn')!=='0'}catch{return true}})();
+let voiceTtsVoice=(()=>{try{return localStore.getItem('evo.ttsVoice')||''}catch{return ''}})();
+let _ttsVoices=[];
+function ttsAvailable(){return typeof window.speechSynthesis!=='undefined'&&typeof window.SpeechSynthesisUtterance!=='undefined'}
+function ttsEnabled(){return ttsAvailable()&&voiceTtsOn}
+function ttsSyncVoices(){
+  if(!ttsAvailable()){_ttsVoices=[];window._ttsVoices=[];return}
+  const list=window.speechSynthesis.getVoices()||[];
+  _ttsVoices=list.filter(v=>/^(zh|en)/i.test(v.lang||'')).concat(list.filter(v=>!/^(zh|en)/i.test(v.lang||'')));
+  window._ttsVoices=_ttsVoices;
+  if(!voiceTtsVoice&&_ttsVoices.length)voiceTtsVoice=_ttsVoices[0].voiceURI||_ttsVoices[0].name;
+}
+function ttsPickVoice(){
+  if(!_ttsVoices.length)ttsSyncVoices();
+  return _ttsVoices.find(v=>(v.voiceURI||v.name)===voiceTtsVoice)||_ttsVoices[0]||null;
+}
+function ttsVoiceOptions(){
+  if(!_ttsVoices.length)return '<option value="">跟随系统</option>';
+  return _ttsVoices.slice(0,24).map(v=>{
+    const id=esc(v.voiceURI||v.name);
+    return '<option value="'+id+'"'+(id===esc(voiceTtsVoice)?' selected':'')+'>'
+      +esc(v.name)+' · '+esc(v.lang)+'</option>';
+  }).join('');
+}
+/* 朗读一段文本。force=true 时即便开关关了也读（「试听」按钮用）。 */
+function ttsSpeak(text,opts){
+  const options=opts||{};
+  if(!ttsAvailable()){toast('这台浏览器没有语音合成能力，换 Chrome / Edge 再试。');return false}
+  if(!options.force&&!ttsEnabled()){toast('文字转语音已关闭：在「设置 › 语音」里打开。');return false}
+  const word=String(text||'').replace(/\s+/g,' ').trim();
+  if(!word){return false}
+  try{
+    window.speechSynthesis.cancel();
+    const utter=new SpeechSynthesisUtterance(word.slice(0,600));
+    const voice=ttsPickVoice();
+    if(voice){utter.voice=voice;utter.lang=voice.lang||'zh-CN'}
+    utter.rate=Number(voiceTtsRate)||1;
+    utter.onerror=e=>{if(e&&e.error==='not-allowed')toast('浏览器拦下了朗读：先点一下页面再试。')};
+    window.speechSynthesis.speak(utter);
+    return true;
+  }catch(err){
+    toast('朗读失败：'+((err&&err.message)||'浏览器不支持'));
+    return false;
+  }
+}
+function ttsStop(){try{if(ttsAvailable())window.speechSynthesis.cancel()}catch{}}
+if(typeof window.speechSynthesis!=='undefined'){
+  // 音色列表是异步就绪的；就绪后重画语音页与模型页的语音页签。
+  window.speechSynthesis.onvoiceschanged=()=>{
+    ttsSyncVoices();
+    try{if(document.querySelector('#setSec'))renderAccountSettings()}catch{}
+  };
+}
 const VOICE_EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
 function voiceDriverMeta(k){
   return ({local:{title:'本机运行',desc:'服务端 Whisper 转写，不需要 API 密钥。',ready:!!window._voiceEnabled},
@@ -11131,6 +11740,8 @@ function voiceDriverMeta(k){
 }
 function voiceSettingsHtml(){
   const ready=!!window._voiceEnabled;
+  ttsSyncVoices();
+  const ttsReady=ttsAvailable();const ttsOn=ttsEnabled();
   const creds=window.__voiceCreds||{};
   const keyProvider=voiceMode==='soniox'?'soniox':'xai';
   const keyReady=!!creds[keyProvider];
@@ -11181,21 +11792,27 @@ function voiceSettingsHtml(){
     +'<span class="vset-meter-v" id="vsetMeterV">0%</span></div>'
     +'<div class="vset-meter-bar" role="meter" aria-label="麦克风输入音量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="vsetMeterFill"></i></div></div>'
     +'</section>'
-    /* 段3：文字转语音 */
+    /* 段3：文字转语音。浏览器自带 speechSynthesis 就能朗读，不需要服务端 TTS 端点——
+       之前整段 opacity .55 置灰是自设限制（用户 2026-12-06/12-07 两次质问）。
+       不可用时说明「这台浏览器不支持」，而不再栽给服务端。 */
     +'<section class="vset-sec"><div class="vset-head"><h2 class="vset-h2">文字转语音</h2>'
-    +'<div class="vset-head-side"><span class="vset-off">已关闭</span>'
-    +'<span class="vset-switch"><input type="checkbox" id="vsetTts" role="switch" aria-label="文字转语音" disabled></span></div></div>'
-    +'<div class="vset-group vset-dim">'
+    +'<div class="vset-head-side"><span class="vset-off'+(ttsReady&&ttsOn?' on':'')+'" id="vsetTtsBadge">'+(ttsReady?(ttsOn?'已开启':'已关闭'):'不可用')+'</span>'
+    +'<span class="vset-switch"><input type="checkbox" id="vsetTts" role="switch" aria-label="文字转语音"'
+    +(ttsReady?(ttsOn?' checked':''):' disabled')+'></span></div></div>'
+    +'<div class="vset-group'+(ttsReady?'':' vset-dim')+'">'
     +'<div class="vset-row"><p class="vset-row-l">当前模型</p><div class="vset-row-ctl">'
-    +'<span class="vset-sel"><select class="vset-combo" aria-label="当前模型" disabled><option>未配置</option></select>'+DOWN_ICON+'</span>'
-    +'<button class="vset-pill-pri" type="button" id="vsetTtsManage" disabled>管理模型…</button></div></div>'
+    +'<span class="vset-sel wide"><select class="vset-combo" id="vsetTtsModel" aria-label="当前模型"'
+    +(ttsReady?'':' disabled')+'>'+ttsVoiceOptions()+'</select>'+DOWN_ICON+'</span>'
+    +'<span class="vset-chip vset-chip-static">'+esc(ttsReady?'浏览器内置':'不可用')+'</span></div></div>'
     +'<div class="vset-row"><p class="vset-row-l">音色</p><div class="vset-row-ctl">'
-    +'<span class="vset-sel wide"><select class="vset-combo" aria-label="音色" disabled><option>Xiaoyi</option></select>'+DOWN_ICON+'</span>'
-    +'<button class="vset-chip" type="button" id="vsetTtsTry" disabled>试听</button></div></div>'
+    +'<span class="vset-sel wide"><select class="vset-combo" id="vsetTtsVoice" aria-label="音色"'
+    +(ttsReady?'':' disabled')+'>'+ttsVoiceOptions()+'</select>'+DOWN_ICON+'</span>'
+    +'<button class="vset-chip" type="button" id="vsetTtsTry"'+(ttsReady?'':' disabled')+'>试听</button></div></div>'
     +'<div class="vset-row"><p class="vset-row-l">语速</p><div class="vset-rate">'
-    +'<input class="vset-range" id="vsetTtsRate" type="range" min="0.5" max="2" step="0.05" value="'+voiceTtsRate+'" aria-label="语速" aria-valuetext="'+voiceTtsRate.toFixed(2)+'x" disabled>'
-    +'<span class="vset-range-v" id="vsetTtsRateV">'+voiceTtsRate.toFixed(2)+'x</span></div></div></div>'
-    +'</section>'
+    +'<input class="vset-range" id="vsetTtsRate" type="range" min="0.5" max="2" step="0.05" value="'+voiceTtsRate+'" aria-label="语速" aria-valuetext="'+voiceTtsRate.toFixed(2)+'x"'+(ttsReady?'':' disabled')+'>'
+    +'<span class="vset-range-v" id="vsetTtsRateV">'+voiceTtsRate.toFixed(2)+'x</span></div></div>'
+    +(ttsReady?'':'<p class="vset-inline-note">这台浏览器没有可用的语音合成（speechSynthesis）。换 Chrome / Edge 即可朗读，不需要服务端支持。</p>')
+    +'</div></section>'
     /* 段4：高级与硬件 */
     +'<section class="vset-adv"><button class="vset-adv-btn" type="button" id="vsetAdvBtn" aria-expanded="'+(voiceAdvOpen?'true':'false')+'">'
     +'<span class="vset-adv-tx"><b>高级与硬件</b><span>·</span><span id="vsetAdvHost">服务端 · CPU</span></span>'+RIGHT_ICON+'</button>'
@@ -11335,16 +11952,32 @@ function bindVoiceSettings(sec){
   const manage=sec.querySelector('#vsetSttManage');
   if(manage)manage.onclick=()=>{if(window._voiceEnabled)openVoiceDialog();
     else toast('服务端没有可用的语音识别后端：装上 whisper 与 ffmpeg 后即可使用。')};
-  const ttsManage=sec.querySelector('#vsetTtsManage');
-  if(ttsManage)ttsManage.onclick=()=>toast('文字转语音还没有接入：服务端没有 TTS 端点。');
+  /* 文字转语音：浏览器 speechSynthesis 真朗读（开关/音色/语速/试听都生效）。 */
+  const ttsToggle=sec.querySelector('#vsetTts');
+  if(ttsToggle)ttsToggle.onchange=()=>{
+    voiceTtsOn=Boolean(ttsToggle.checked);
+    try{localStore.setItem('evo.ttsOn',voiceTtsOn?'1':'0')}catch{}
+    const badge=sec.querySelector('#vsetTtsBadge');
+    if(badge){badge.textContent=ttsEnabled()?'已开启':'已关闭';badge.classList.toggle('on',ttsEnabled())}
+    if(!voiceTtsOn)ttsStop();
+  };
+  const ttsVoice=sec.querySelector('#vsetTtsVoice');
+  if(ttsVoice)ttsVoice.onchange=()=>{
+    voiceTtsVoice=ttsVoice.value;
+    try{localStore.setItem('evo.ttsVoice',voiceTtsVoice)}catch{}
+  };
   const tryBtn=sec.querySelector('#vsetTtsTry');
-  if(tryBtn)tryBtn.onclick=()=>toast('文字转语音还没有接入：服务端没有 TTS 端点。');
+  if(tryBtn)tryBtn.onclick=()=>{
+    const v=ttsPickVoice();
+    ttsSpeak('你好，这是「'+((v&&v.name)||'系统语音')+'」的试听。',{force:true});
+  };
   const rate=sec.querySelector('#vsetTtsRate');
   if(rate)rate.oninput=()=>{
     voiceTtsRate=Number(rate.value)||1;
     const v=sec.querySelector('#vsetTtsRateV');if(v)v.textContent=voiceTtsRate.toFixed(2)+'x';
     rate.setAttribute('aria-valuetext',voiceTtsRate.toFixed(2)+'x');
   };
+  if(rate)rate.onchange=()=>{try{localStore.setItem('evo.ttsRate',String(voiceTtsRate))}catch{}};
   const adv=sec.querySelector('#vsetAdvBtn');
   if(adv)adv.onclick=()=>{voiceAdvOpen=!voiceAdvOpen;voiceSettingsRefresh(sec)};
 }
@@ -11392,40 +12025,100 @@ function renderSettingsLanguage(sec){
   if(p)p.onclick=()=>{const open=!document.getElementById('setLangPop');p.setAttribute('aria-expanded',open?'true':'false');openLangPop(p);};
 }
 async function renderSettingsOrg(sec){
-  const orgs=(managedWorkspace&&managedWorkspace.organizations)||[],cur=orgId(),curRow=orgs.find(o=>o.id===cur);
-  sec.innerHTML=setPageHead('组织','')
-    +(orgs.length?orgs.map(o=>'<div class="set-rowline"><span class="v2">'+esc(o.name)+'</span>'
-      +(o.id===cur?'<span class="tag ok">当前</span>':'<button class="btn btn-sm" data-set-enter="'+esc(o.id)+'">进入</button>')+'</div>').join('')
-      :'<p class="set-note">你还没有加入组织。</p>')
-    +(managedWorkspace&&managedWorkspace.can_bootstrap
-      ?'<form class="set-form" id="setCreateOrg"><input class="input" name="name" maxlength="80" required placeholder="组织名称" aria-label="组织名称"><button class="btn btn-pri btn-sm" type="submit">创建组织</button></form>':'')
-    +(curRow&&curRow.manage
-      ?'<div class="set-form"><button class="btn btn-sm" id="setInvite" type="button">邀请成员</button>'
-        +'<form class="set-form" id="setEmpForm"><input class="input" name="name" maxlength="80" required placeholder="数字员工名称" aria-label="数字员工名称"><button class="btn btn-sm" type="submit">创建数字员工</button></form></div>'
-        +'<label class="set-form" id="setInviteRow" hidden>邀请码（24 小时内有效，仅可使用一次）<input class="input" id="setInviteCode" readonly aria-label="邀请码"></label>':'')
-    +'<p class="set-note" id="setStatus" role="status"></p>';
-  const status=sec.querySelector('#setStatus'),fail=e=>{if(status)status.textContent=e.message||'服务不可用，请稍后再试。'};
-  sec.querySelectorAll('[data-set-enter]').forEach(b=>b.onclick=()=>{location.assign('./?org='+encodeURIComponent(b.dataset.setEnter))});
+  /* Linger 的分组卡结构（SettingsGroup：卡头标题 + 说明 + 右侧动作，卡内 divider 行）。
+     原来把「组织列表 / 创建组织 / 邀请成员 / 添加员工」平铺成一列表单，
+     动作与输入框混排，视觉上没有任何层级 —— 重组后一块一种用途。 */
+  const orgs=(managedWorkspace&&managedWorkspace.organizations)||[];
+  const cur=orgId();
+  const curRow=orgs.find(o=>o.id===cur);
+  const canCreate=Boolean(managedWorkspace&&managedWorkspace.can_bootstrap);
+  const canManage=Boolean(curRow&&curRow.manage);
+  const group=(title,desc,body,extra)=>'<section class="set-org-card">'
+    +'<header class="set-org-head"><div class="set-org-head-tx">'
+    +'<h2 class="set-org-title">'+esc(title)+'</h2>'
+    +(desc?'<p class="set-org-desc">'+esc(desc)+'</p>':'')+'</div>'
+    +(extra||'')+'</header>'
+    +'<div class="set-org-body">'+body+'</div></section>';
+  const orgRows=orgs.length?orgs.map(o=>{
+    const current=o.id===cur;
+    const meta=[o.role||'',o.member_count?o.member_count+' 位成员':''].filter(Boolean).join(' · ');
+    return '<div class="set-org-row'+(current?' on':'')+'">'
+      +'<span class="set-org-row-main">'
+      +'<span class="set-org-row-name">'+esc(o.name||'未命名组织')+'</span>'
+      +(meta?'<span class="set-org-row-meta">'+esc(meta)+'</span>':'')+'</span>'
+      +(current
+        ?'<span class="set-org-tag">当前</span>'
+        :'<button class="set-org-btn" type="button" data-set-enter="'+esc(o.id)+'">进入</button>')
+      +'</div>';
+  }).join('')
+    :'<p class="set-org-empty">你还没有加入任何组织。'+(canCreate?'可以在下面创建一个。':'请联系管理员邀请。')+'</p>';
+
+  sec.classList.add('set-sec-org');
+  sec.innerHTML=setPageHead('组织','工作区里的组织、成员与邀请都从这里管理。')
+    +group('我的组织',orgs.length?('共 '+orgs.length+' 个组织，当前在「'+esc(curRow&&curRow.name||'—')+'」。'):'',orgRows)
+    +(canCreate
+      ?group('创建组织','组织创建后你就是它的负责人，可以邀请成员、分配空间。',
+        '<form class="set-org-form" id="setCreateOrg"><label class="set-org-label" for="setOrgName">组织名称</label>'
+        +'<div class="set-org-inline"><input class="ui-field-control" id="setOrgName" name="name" maxlength="80" required'
+        +' placeholder="例如：产品研发中心" aria-label="组织名称">'
+        +'<button class="rt-btn rt-btn-pri" type="submit">创建组织</button></div></form>')
+      :'')
+    +(canManage
+      ?group('邀请与成员','邀请码 24 小时内有效、只能使用一次；被邀请的人用它在工作区登录页注册。',
+        '<div class="set-org-row"><span class="set-org-row-main">'
+        +'<span class="set-org-row-name">邀请码</span>'
+        +'<span class="set-org-row-meta">生成后可复制发给同事</span></span>'
+        +'<button class="rt-btn" type="button" id="setInvite">生成邀请码</button></div>'
+        +'<label class="set-org-invite" id="setInviteRow" hidden>'
+        +'<span class="set-org-label">邀请码</span>'
+        +'<input class="ui-field-control" id="setInviteCode" readonly aria-label="邀请码">'
+        +'<button class="rt-btn" type="button" id="setInviteCopy">复制</button></label>'
+        +'<form class="set-org-form" id="setEmpForm"><label class="set-org-label" for="setEmpName">添加员工账号</label>'
+        +'<div class="set-org-inline"><input class="ui-field-control" id="setEmpName" name="name" maxlength="80" required'
+        +' placeholder="员工显示名称" aria-label="员工显示名称">'
+        +'<button class="rt-btn" type="submit">添加员工</button></div></form>')
+      :'')
+    +'<p class="set-org-status" id="setStatus" role="status"></p>';
+
+  const status=sec.querySelector('#setStatus');
+  const say=(text,tone)=>{if(!status)return;status.textContent=text||'';status.dataset.tone=tone||''};
+  const fail=e=>say((e&&e.message)||'服务不可用，请稍后重试。','error');
+  sec.querySelectorAll('[data-set-enter]').forEach(b=>b.onclick=()=>{
+    location.assign('./?org='+encodeURIComponent(b.dataset.setEnter));
+  });
   const create=sec.querySelector('#setCreateOrg');
   if(create)create.onsubmit=async e=>{
-    e.preventDefault();const button=e.submitter;button.disabled=true;try{
+    e.preventDefault();const button=e.submitter;button.disabled=true;say('');
+    try{
       const data=await wsCall('/api/access/organization',{name:create.elements.name.value});
-      await wsRefreshIdentity();location.assign('./?org='+encodeURIComponent(data.org_id));
+      await wsRefreshIdentity();
+      location.assign('./?org='+encodeURIComponent(data.org_id));
     }catch(err){fail(err)}finally{button.disabled=false}
   };
   const invite=sec.querySelector('#setInvite');
   if(invite)invite.onclick=async()=>{
-    invite.disabled=true;try{
+    invite.disabled=true;say('');
+    try{
       const data=await wsCall('/api/access/invitation',{org_id:cur});
       const row=sec.querySelector('#setInviteRow'),code=sec.querySelector('#setInviteCode');
-      if(row)row.hidden=false;if(code){code.value=data.invitation;code.select()}
+      if(row)row.hidden=false;
+      if(code){code.value=data.invitation;code.select()}
+      say('邀请码已生成，24 小时内有效。','ok');
     }catch(err){fail(err)}finally{invite.disabled=false}
+  };
+  const copy=sec.querySelector('#setInviteCopy');
+  if(copy)copy.onclick=async()=>{
+    const code=sec.querySelector('#setInviteCode');
+    if(!code||!code.value)return;
+    try{await navigator.clipboard.writeText(code.value);say('邀请码已复制。','ok')}
+    catch{say('浏览器不允许复制，请手动选中邀请码。','error')}
   };
   const emp=sec.querySelector('#setEmpForm');
   if(emp)emp.onsubmit=async e=>{
-    e.preventDefault();const button=e.submitter;button.disabled=true;try{
+    e.preventDefault();const button=e.submitter;button.disabled=true;say('');
+    try{
       await wsCall('/api/access/employee',{org_id:cur,name:emp.elements.name.value});
-      emp.reset();if(status)status.textContent='数字员工已加入组织。';
+      emp.reset();say('员工账号已加入组织。','ok');
     }catch(err){fail(err)}finally{button.disabled=false}
   };
 }

@@ -154,6 +154,39 @@ class PersonalChatStore:
             ).values(stop_requested=True))
             return bool(result.rowcount)
 
+    def rename(self, principal, session_id, title):
+        """改会话标题。空标题拒绝；超长按列宽截断而不是报错。
+
+        标题是用户在列表里唯一能认会话的东西，所以这里先 strip 再判空：
+        全空白等于没填，静默截断成空标题会让会话在列表里变成"新消息"。
+        """
+        clean = str(title or "").strip()
+        if not clean:
+            raise ChatError("personal_chat_title_required")
+        with self.factory.begin() as db:
+            result = db.execute(update(PersonalChatSession).where(
+                *self._where(principal, session_id)
+            ).values(title=clean[:80]))
+            return bool(result.rowcount)
+
+    def delete(self, principal, session_id):
+        """删会话。正在生成（active_token 非空且租约未过）时拒绝。
+
+        拒绝而不是强杀：强杀会让还在跑的 provider 调用把结果写到一个已经不存在
+        的行上；调用方拿到 False 就回 personal_chat_busy，让用户先停止再删。
+        """
+        now = utcnow()
+        with self.factory.begin() as db:
+            row = db.scalar(select(PersonalChatSession).where(
+                *self._where(principal, session_id)))
+            if row is None:
+                return False
+            busy = bool(row.active_token) and row.lease_until is not None and row.lease_until > now
+            if busy:
+                raise ChatError("personal_chat_busy")
+            db.delete(row)
+            return True
+
     def finish(self, principal, session_id, token, messages=None):
         with self.factory.begin() as db:
             values = {"active_token": "", "lease_until": None, "stop_requested": False}

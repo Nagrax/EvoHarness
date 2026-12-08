@@ -676,6 +676,95 @@ def main() -> int:
         except Exception as error:  # noqa: BLE001
             record("agent_runtime_models_unavailable_envelope",
                    "GET /api/agent/runtime/models", "negative", False, {}, str(error))
+        # BYOK（自带密钥）：端点进 KV 偏好、密钥进加密库。以下四条覆盖「存得进、
+        # 读得回、非法地址拒绝、内网地址拒绝」。personal_chat_config 的取用路径由
+        # tests/test_workspace_personal_chat.py 与 tests/test_byok_secret_ref.py 覆盖。
+        try:
+            r = client.post("/api/agent/runtime",
+                            json={"model": "aggregate/auto", "effort": "high",
+                                  "base_url": "https://api.example.com/v1"})
+            body = r.json() if r.status_code == 200 else {}
+            data = body.get("data") or {}
+            reread = (client.get("/api/agent/runtime").json().get("data") or {})
+            ok = (r.status_code == 200 and body.get("ok") is True
+                  and data.get("base_url") == "https://api.example.com/v1"
+                  and reread.get("base_url") == "https://api.example.com/v1"
+                  and (reread.get("overridden") or {}).get("base_url") is True
+                  and (reread.get("byok") or {}).get("configured") is True)
+            record("agent_runtime_byok_endpoint_round_trip", "POST /api/agent/runtime",
+                   "happy", ok, {"status": r.status_code, "base_url": data.get("base_url", "")})
+        except Exception as error:  # noqa: BLE001
+            record("agent_runtime_byok_endpoint_round_trip", "POST /api/agent/runtime",
+                   "happy", False, {}, str(error))
+        try:
+            # 非 http(s) 绝对地址必须被拒，且不能覆盖已存端点
+            before = (client.get("/api/agent/runtime").json().get("data") or {}).get("base_url", "")
+            r = client.post("/api/agent/runtime",
+                            json={"model": "aggregate/auto", "effort": "high",
+                                  "base_url": "ftp://example.com/v1"})
+            body = r.json() if r.status_code == 200 else {}
+            after = (client.get("/api/agent/runtime").json().get("data") or {}).get("base_url", "")
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") in {"runtime_base_url_invalid"}
+                  and after == before)
+            record("agent_runtime_byok_invalid_url_rejected", "POST /api/agent/runtime",
+                   "negative", ok, {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("agent_runtime_byok_invalid_url_rejected", "POST /api/agent/runtime",
+                   "negative", False, {}, str(error))
+        try:
+            # SSRF 防线：服务端会主动 GET 用户填的地址，内网/回环必须挡掉
+            r = client.post("/api/agent/runtime",
+                            json={"model": "aggregate/auto", "effort": "high",
+                                  "base_url": "http://127.0.0.1:9/v1"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and body.get("reason_code") == "runtime_base_url_private")
+            record("agent_runtime_byok_private_url_rejected", "POST /api/agent/runtime",
+                   "security", ok, {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("agent_runtime_byok_private_url_rejected", "POST /api/agent/runtime",
+                   "security", False, {}, str(error))
+        try:
+            # /test 对不可达端点如实报失败，绝不能回「已连接」
+            r = client.post("/api/agent/runtime/test",
+                            json={"base_url": "https://127.0.0.2:9/v1", "api_key": "sk-contract-canary"})
+            body = r.json() if r.status_code == 200 else {}
+            ok = (r.status_code == 200 and body.get("ok") is False
+                  and str(body.get("reason_code") or "") in
+                  {"runtime_test_unreachable", "runtime_base_url_private",
+                   "runtime_base_url_unresolved"}
+                  and "sk-contract-canary" not in r.text)
+            record("agent_runtime_test_reports_failure_honestly", "POST /api/agent/runtime/test",
+                   "negative", ok, {"status": r.status_code, "reason": body.get("reason_code")})
+        except Exception as error:  # noqa: BLE001
+            record("agent_runtime_test_reports_failure_honestly", "POST /api/agent/runtime/test",
+                   "negative", False, {}, str(error))
+        try:
+            # BYOK 端点保存后，GET 只能回掩码/是否已存，不能回明文
+            client.post("/api/agent/runtime",
+                        json={"model": "aggregate/auto", "effort": "high",
+                              "base_url": "https://api.example.com/v1",
+                              "api_key": "sk-byok-contract-canary-9911"})
+            r = client.get("/api/agent/runtime")
+            lowered = r.text.lower()
+            ok = (r.status_code == 200 and "sk-byok-contract-canary-9911" not in r.text
+                  and "api_key" not in lowered and "sk-" not in lowered
+                  and (r.json().get("data") or {}).get("byok", {}).get("configured") is True)
+            record("agent_runtime_byok_get_no_plaintext_key", "GET /api/agent/runtime",
+                   "security", ok, {"status": r.status_code})
+        except Exception as error:  # noqa: BLE001
+            record("agent_runtime_byok_get_no_plaintext_key", "GET /api/agent/runtime",
+                   "security", False, {}, str(error))
+        finally:
+            # 清掉本轮写进去的端点，避免影响后面的安全断言
+            try:
+                client.post("/api/agent/runtime",
+                            json={"model": "aggregate/auto", "effort": "high",
+                                  "base_url": "", "clear_key": True})
+            except Exception:  # noqa: BLE001
+                pass
+
         # 安全防线：这两个端点会回用户内容与模型信息，绝不能把服务端密钥/绝对路径带出去。
         try:
             r = client.get("/api/agent/instructions")

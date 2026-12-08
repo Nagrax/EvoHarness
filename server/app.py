@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import ipaddress
+import socket
 import re
 import json
 import secrets
@@ -861,7 +862,59 @@ def read_runtime_preference(principal) -> dict:
         with _docs_session() as session:
             return read_preference(session, subject=_agent_instructions_subject(principal))
     except Exception:  # noqa: BLE001 — 偏好读失败不能挡住对话
-        return {"model": "", "effort": ""}
+        return {"model": "", "effort": "", "base_url": ""}
+
+
+def _byok_secret_refs(principal):
+    """遍历这个主体的凭据，产出 provider=byok 的 SecretRef（跳过已撤销）。"""
+    from evoharness.credentials import SecretRef
+    from evoharness.work.agent_runtime import BYOK_PROVIDER
+
+    store, error = _credential_store_or_error()
+    if error:
+        return
+    subject = _agent_instructions_subject(principal)
+    for row in store.list(subject=subject):
+        if str(row.get("provider") or "") != BYOK_PROVIDER or row.get("revoked"):
+            continue
+        yield store, subject, SecretRef(
+            secret_id=row["secret_id"], org_id=str(row.get("org_id") or ""),
+            subject=subject, provider=BYOK_PROVIDER,
+            revision=int(row.get("revision") or 1),
+            allowed_actions=tuple(row.get("allowed_actions") or ()),
+            allowed_targets=tuple(row.get("allowed_targets") or ()))
+
+
+def read_byok_credential(principal):
+    """返回 (secret_id, 明文密钥)；没配置返回 (None, None)。
+
+    BYOK 的 API 密钥只进加密库（provider="byok"），不进 SystemState KV 表；
+    取用走 ``store.use`` 的单次回调，明文不出这个函数。
+    """
+    from evoharness.credentials import SecretError
+
+    for store, subject, ref in _byok_secret_refs(principal):
+        try:
+            value = store.use(ref, action="connect", adapter=lambda v, _t: v, subject=subject)
+        except SecretError:
+            continue
+        if value:
+            return ref.secret_id, value
+    return None, None
+
+
+def byok_state(principal) -> dict:
+    """BYOK 的公开状态：端点、掩码、是否有密钥。永不含明文。"""
+    preference = read_runtime_preference(principal)
+    secret_id, value = read_byok_credential(principal)
+    return {
+        "base_url": str(preference.get("base_url") or ""),
+        "model": str(preference.get("model") or ""),
+        "configured": bool(preference.get("base_url")),
+        "has_key": bool(value),
+        "secret_id": secret_id or "",
+        "key_hint": ("••••" + value[-4:]) if value else "",
+    }
 
 
 def _get_agent(session_id: str, permission_mode: str, api_base: str | None = None,
@@ -3079,6 +3132,10 @@ async def agent_instructions_save(request: Request, payload: AgentInstructionsWr
 class AgentRuntimeWrite(BaseModel):
     model: str = ""
     effort: str = ""
+    # BYOK：用户自带的 OpenAI 兼容端点。base_url 省略 = 这次不动端点。
+    base_url: str | None = None
+    api_key: str = Field(default="", max_length=8192)
+    clear_key: bool = False
 
 
 def _runtime_defaults() -> dict:
@@ -3088,7 +3145,11 @@ def _runtime_defaults() -> dict:
 
 @app.get("/api/agent/runtime")
 async def agent_runtime_get(request: Request):
-    """读这个主体的 Runtime 偏好（模型 / 思考强度），对应 Linger 的 Runtime 设置。"""
+    """读这个主体的 Runtime 偏好（模型 / 思考强度 / BYOK 端点）。
+
+    对应 Linger 的 Runtime 设置与模型页 BYOK：API 密钥只回掩码与是否已存，
+    明文永不出服务端。
+    """
     principal, denied = _work_gate(request)
     if denied is not None:
         return denied
@@ -3106,45 +3167,92 @@ async def agent_runtime_get(request: Request):
         "data": {
             "model": pref["model"] or defaults["model"],
             "effort": pref["effort"] or defaults["effort"],
-            "overridden": {"model": bool(pref["model"]), "effort": bool(pref["effort"])},
+            "base_url": pref["base_url"],
+            "overridden": {"model": bool(pref["model"]), "effort": bool(pref["effort"]),
+                           "base_url": bool(pref["base_url"])},
             "defaults": defaults,
             "efforts": [level for level in REASONING_EFFORT_LEVELS],
+            "byok": byok_state(principal),
         },
     }
 
 
 @app.post("/api/agent/runtime")
 async def agent_runtime_save(request: Request, payload: AgentRuntimeWrite):
-    """写 Runtime 偏好：下一轮对话起生效（个人对话按主体取用）。"""
+    """写 Runtime 偏好：下一轮对话起生效（个人对话按主体取用）。
+
+    BYOK 的 API 密钥走加密库（provider="byok"）；``api_key`` 留空表示沿用已存的
+    密钥，``clear_key=true`` 表示删掉。端点本身进 KV 偏好，因此下一轮
+    ``personal_chat_config`` 会把对话指到用户自己的网关。
+    """
     principal, denied = _work_gate(request)
     if denied is not None:
         return denied
     from evoharness.work.agent_runtime import (
         RuntimePreferenceError,
-        read_preference,
         write_preference,
     )
 
     subject = _agent_instructions_subject(principal)
+    api_key = (payload.api_key or "").strip()
+    if payload.clear_key and api_key:
+        return {"ok": False, "reason_code": "runtime_key_ambiguous", "data": None}
+    if payload.base_url:
+        rejection = _byok_url_rejected(payload.base_url.strip())
+        if rejection:
+            return {"ok": False, "reason_code": rejection, "data": None}
     try:
         with _docs_session() as session:
             pref = write_preference(
-                session, subject=subject, model=payload.model, effort=payload.effort
+                session, subject=subject, model=payload.model, effort=payload.effort,
+                base_url=payload.base_url,
             )
     except RuntimePreferenceError as exc:
         return {"ok": False, "reason_code": exc.code, "data": None}
     except _WorkUnavailable as exc:
         return {"ok": False, "reason_code": exc.code, "data": None}
+    if api_key or payload.clear_key:
+        saved = _byok_save_key(principal, api_key, clear=payload.clear_key)
+        if saved is not None:
+            return saved
     defaults = _runtime_defaults()
     return {
         "ok": True,
         "data": {
             "model": pref["model"] or defaults["model"],
             "effort": pref["effort"] or defaults["effort"],
-            "overridden": {"model": bool(pref["model"]), "effort": bool(pref["effort"])},
+            "base_url": pref["base_url"],
+            "overridden": {"model": bool(pref["model"]), "effort": bool(pref["effort"]),
+                           "base_url": bool(pref["base_url"])},
             "defaults": defaults,
+            "byok": byok_state(principal),
         },
     }
+
+
+def _byok_save_key(principal, api_key: str, *, clear: bool):
+    """存/删 BYOK 密钥。成功返回 None（继续走正常响应），失败返回错误响应。"""
+    from evoharness.credentials import SecretError
+    from evoharness.work.agent_runtime import BYOK_PROVIDER
+
+    store, error = _credential_store_or_error()
+    if error:
+        return error
+    subject = _agent_instructions_subject(principal)
+    previous_id, _old = read_byok_credential(principal)
+    if clear:
+        if previous_id:
+            try:
+                store.revoke(previous_id, subject=subject)
+            except SecretError as exc:
+                return {"ok": False, "reason_code": exc.code, "data": None}
+        return None
+    try:
+        store.put(value=api_key, subject=subject, provider=BYOK_PROVIDER,
+                  purpose="byok", secret_id=previous_id or "")
+    except SecretError as exc:
+        return {"ok": False, "reason_code": exc.code, "data": None}
+    return None
 
 
 _MODEL_CATALOG_TTL_SECONDS = 300.0
@@ -3173,22 +3281,70 @@ def _normalize_model_entry(raw: dict) -> dict:
     }
 
 
-def _fetch_model_catalog() -> dict:
-    """从配置的 OpenAI 兼容网关拉模型清单；失败如实上报，不抛 500。"""
+def _byok_url_rejected(url: str, *, require_resolved: bool = False) -> str:
+    """BYOK 端点由用户填写，服务端会主动去请求它 —— 必须挡住内网地址。
+
+    这台服务器是公网可达的，放任 ``base_url=http://169.254.169.254/...`` 就是
+    一个 SSRF。规则：只允许公网 http(s)；loopback / 私网 / 链路本地 / 组播
+    一律拒绝并回 ``runtime_base_url_private``，前端如实提示。
+
+    ``require_resolved`` 区分两个时机：保存偏好时只挡字面量（DNS 抖动不该拦住
+    "先把端点存下来"）；真正要发请求时（测连通、列模型）要求域名能解析，
+    解析失败回 ``runtime_base_url_unresolved``、解析到内网回
+    ``runtime_base_url_private``——请求前一定校验，DNS rebinding 也进不来。
+    """
+    try:
+        host = (urllib.parse.urlsplit(url).hostname or "").strip().lower()
+    except ValueError:
+        return "runtime_base_url_invalid"
+    if not host:
+        return "runtime_base_url_invalid"
+    # 桌面端/自托管部署里网关就跑在本机，此时私网地址是合法的。
+    # 只有公网服务器才需要挡；由运维显式打开。
+    if os.environ.get("EVOHARNESS_BYOK_ALLOW_PRIVATE") == "1":
+        return ""
+    if host in {"localhost", "localhost.localdomain"} or host.endswith(".localhost"):
+        return "runtime_base_url_private"
+    try:
+        addresses = {ipaddress.ip_address(host)}
+    except ValueError:
+        try:
+            addresses = {ipaddress.ip_address(info[4][0])
+                         for info in socket.getaddrinfo(host, None)}
+        except OSError:
+            # 保存阶段不解析：域名暂时解析不到不该让用户存不下端点。
+            # 真正请求前（require_resolved=True）才如实报未解析。
+            return "runtime_base_url_unresolved" if require_resolved else ""
+    for address in addresses:
+        if (address.is_private or address.is_loopback or address.is_link_local
+                or address.is_multicast or address.is_reserved or address.is_unspecified):
+            return "runtime_base_url_private"
+    return ""
+
+
+def _fetch_model_catalog(base: str | None = None, key: str | None = None) -> dict:
+    """从 OpenAI 兼容网关拉模型清单；失败如实上报，不抛 500。
+
+    ``base``/``key`` 为空时用宿主 .env 的网关（Linger 的「本机模型」）；
+    传了就是 BYOK 端点（用户自己的网关）。
+    """
     import urllib.error
     import urllib.request
 
     now = time.time()
+    base = (base or API_BASE or "").strip()
+    key = key or API_KEY
     cached = _model_catalog_cache.get("data")
-    if cached is not None and now - float(_model_catalog_cache.get("at") or 0) < _MODEL_CATALOG_TTL_SECONDS:
+    same_source = _model_catalog_cache.get("base") == base
+    if (same_source and cached is not None
+            and now - float(_model_catalog_cache.get("at") or 0) < _MODEL_CATALOG_TTL_SECONDS):
         return cached
-    base = (API_BASE or "").strip()
     if not base:
         return {"ok": False, "reason_code": "model_catalog_unavailable", "models": []}
     url = base.rstrip("/") + "/models"
     headers = {"Accept": "application/json"}
-    if API_KEY:
-        headers["Authorization"] = f"Bearer {API_KEY}"
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
     try:
         request = urllib.request.Request(url, headers=headers, method="GET")
         with urllib.request.urlopen(request, timeout=5) as response:  # noqa: S310 — 配置内的可信网关
@@ -3207,21 +3363,82 @@ def _fetch_model_catalog() -> dict:
     result = {"ok": True, "models": models}
     _model_catalog_cache["at"] = now
     _model_catalog_cache["data"] = result
+    _model_catalog_cache["base"] = base
     return result
 
 
 @app.get("/api/agent/runtime/models")
 async def agent_runtime_models(request: Request):
-    """可选模型清单（供 Runtime 设置里的模型下拉）；网关不可达时如实返回原因码。"""
+    """可选模型清单（供 Runtime 设置里的模型下拉）；网关不可达时如实返回原因码。
+
+    配了 BYOK 端点就列用户自己网关的模型，否则列宿主网关的。
+    """
     principal, denied = _work_gate(request)
     if denied is not None:
         return denied
-    catalog = _fetch_model_catalog()
+    preference = read_runtime_preference(principal)
+    byok_base = str(preference.get("base_url") or "").strip()
+    byok_key = ""
+    byok_rejected = ""
+    if byok_base:
+        # 保存时只校验了字面量；这里是真要发请求，解析后再校验一次（SSRF 纵深）。
+        byok_rejected = _byok_url_rejected(byok_base, require_resolved=True)
+        if byok_rejected:
+            byok_base = ""
+        else:
+            _secret_id, byok_key = read_byok_credential(principal)
+    catalog = _fetch_model_catalog(byok_base or None, byok_key or None)
+    source = "byok" if (byok_base and byok_key) else "server"
     if not catalog.get("ok"):
-        return {"ok": False, "reason_code": catalog["reason_code"], "data": {"models": []}}
+        payload = {"models": [], "source": source}
+        if byok_rejected:
+            # 端点配了但不可用：说明原因，别让用户以为模型清单本来就是空的。
+            payload["byok_rejected"] = byok_rejected
+        return {"ok": False, "reason_code": catalog["reason_code"], "data": payload}
     return {
         "ok": True,
-        "data": {"models": catalog["models"], "current": MODEL},
+        "data": {"models": catalog["models"], "current": MODEL, "source": source},
+    }
+
+
+class RuntimeTest(BaseModel):
+    base_url: str = Field(default="", max_length=400)
+    api_key: str = Field(default="", max_length=8192)
+    model: str = Field(default="", max_length=120)
+
+
+@app.post("/api/agent/runtime/test")
+async def agent_runtime_test(request: Request, payload: RuntimeTest):
+    """测 BYOK 端点是否可达（对应 Linger BYOK 的「测试」按钮）。
+
+    只做一次 ``GET {base}/models``：能列出来就说明地址与密钥可用。
+    不发明「已连接」——列不出来就如实报原因码。
+    """
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    base = (payload.base_url or "").strip().rstrip("/")
+    if not base:
+        preference = read_runtime_preference(principal)
+        base = str(preference.get("base_url") or "").strip().rstrip("/")
+    if not base.startswith(("https://", "http://")):
+        return {"ok": False, "reason_code": "runtime_base_url_invalid", "data": None}
+    rejection = _byok_url_rejected(base, require_resolved=True)
+    if rejection:
+        return {"ok": False, "reason_code": rejection, "data": None}
+    key = (payload.api_key or "").strip()
+    if not key:
+        _secret_id, key = read_byok_credential(principal)
+    catalog = _fetch_model_catalog(base, key or None)
+    if not catalog.get("ok"):
+        return {"ok": False, "reason_code": "runtime_test_unreachable",
+                "data": {"base_url": base, "model_count": 0}}
+    wanted = (payload.model or "").strip()
+    ids = [item["id"] for item in catalog["models"]]
+    return {
+        "ok": True,
+        "data": {"base_url": base, "model_count": len(ids),
+                 "model_available": (wanted in ids) if wanted else None},
     }
 
 

@@ -47,27 +47,52 @@ ACCOUNT_SETTINGS_API = {"/api/auth/feishu/status", "/api/auth/feishu/start",
                         # Runtime 设置：模型清单与「模型 / 思考强度」偏好。
                         # Linger 的 Runtime 设置对每个账号开放，工作区不能只读。
                         "/api/agent/runtime", "/api/agent/runtime/models",
+                        "/api/agent/runtime/test",
                         "/api/connectors/composio/key", "/api/connectors/composio/connect"}
 ACCOUNT_API = {"/api/access/me", "/api/access/logout", "/api/access/organization",
                "/api/access/invitation", "/api/access/employee", "/api/access/delegate",
                "/api/access/artifact", "/api/access/memory", "/api/access/feishu/task",
                "/api/access/chat", "/api/access/chat/history", "/api/access/chat/sessions",
+               # 会话重命名/删除（Linger 会话行菜单）：不放进白名单就是 404，
+               # 前端只能显示「工作区暂不支持」，而用户要的是能改能删。
+               "/api/access/chat/rename", "/api/access/chat/delete",
                "/api/access/chat/stop", "/api/access/skills/import", "/api/access/voice/transcribe"}
 
 
 def personal_chat_config(principal):
-    """Only the operator profile can supply a hosted model or its credential."""
+    """Only the operator profile can supply a hosted model or its credential.
+
+    BYOK（自带密钥）优先：账号在 Runtime 设置里填了自己的 OpenAI 兼容端点 +
+    密钥后，对话直接走那个端点，而不是宿主 .env 的网关。密钥从加密库取，
+    只在这个函数里解密一次，明文不出 ``PersonalChatConfig``。
+    """
     from server import app as web
     from server.personal_chat import PersonalChatConfig
 
-    if os.environ.get("EVOHARNESS_PERSONAL_CHAT_ENABLED") != "1" or not web.USE_OPENAI:
+    if os.environ.get("EVOHARNESS_PERSONAL_CHAT_ENABLED") != "1":
         return None
     # 账号在 Runtime 设置里选过的模型 / 思考强度优先；没选就沿用宿主 .env。
     preference = web.read_runtime_preference(principal)
     model = (preference.get("model") or "").strip() or web.MODEL
     effort = (preference.get("effort") or "").strip()
+    base_url = (preference.get("base_url") or "").strip()
+    api_base = web.API_BASE
+    api_key = web.API_KEY
+    if base_url:
+        # BYOK 端点：必须有这个账号自己的密钥，否则不把它当成可用端点。
+        _secret_id, byok_key = web.read_byok_credential(principal)
+        if byok_key:
+            api_base = base_url
+            api_key = byok_key
+            use_openai = True
+        else:
+            use_openai = web.USE_OPENAI
+    else:
+        use_openai = web.USE_OPENAI
+    if not use_openai:
+        return None
     return PersonalChatConfig(
-        api_base=web.API_BASE, api_key=web.API_KEY, model=model,
+        api_base=api_base, api_key=api_key, model=model,
         timeout_seconds=float(os.environ.get("EVOHARNESS_PERSONAL_CHAT_TIMEOUT", "600")),
         default_token_limit=int(os.environ.get("EVOHARNESS_PERSONAL_CHAT_TOKEN_LIMIT", "0")),
         reasoning_effort=effort,
