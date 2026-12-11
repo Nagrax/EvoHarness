@@ -25,15 +25,15 @@ import pytest
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.governance import budget as budget_svc
-from evoharness.models import Base, Outbox, Task, TaskEvent, TaskStatus
-from evoharness.organization import service as org
-from evoharness.organization.models import Assignment, PositionHandoff, TaskCrewMember
-from evoharness.organization.service import AuthenticatedPrincipal, OrganizationError
-from evoharness.work import execution, handoffs, scheduling, service, supplements
-from evoharness.work.acceptance import register_artifact
-from evoharness.work.models import ExecutionRun
-from evoharness.work.objectives import OrgObjective
+from zale.governance import budget as budget_svc
+from zale.models import Base, Outbox, Task, TaskEvent, TaskStatus
+from zale.organization import service as org
+from zale.organization.models import Assignment, PositionHandoff, TaskCrewMember
+from zale.organization.service import AuthenticatedPrincipal, OrganizationError
+from zale.work import execution, handoffs, scheduling, service, supplements
+from zale.work.acceptance import register_artifact
+from zale.work.models import ExecutionRun
+from zale.work.objectives import OrgObjective
 
 OWNER = AuthenticatedPrincipal(principal_id="founder", tenant_id="tn", app_id="app",
                                authenticated=True,
@@ -71,7 +71,7 @@ def session():
 @pytest.fixture()
 def org_setup(session):
     """单组织两单元 + 跨单元观察者 carol（只有 reviewer 任职、verify 空间）。"""
-    org.bootstrap_organization(session, OWNER, org_id="org", title="EvoHarness",
+    org.bootstrap_organization(session, OWNER, org_id="org", title="Zale",
                                membership_id="m0", budget_limit=100)
     org.create_unit(session, OWNER, org_id="org", unit_id="dev", title="研发")
     org.create_unit(session, OWNER, org_id="org", unit_id="qa", title="质量")

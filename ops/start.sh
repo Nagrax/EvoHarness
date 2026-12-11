@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# EvoHarness 数字员工单活启动（Linux 包装脚本，DE-23）。
+# Zale 数字员工单活启动（Linux 包装脚本，DE-23）。
 # 真正的检查/单活/看护在 ops/supervisor.py；本脚本只负责定位 Python 并拉起主管。
 # 用法：./ops/start.sh [--once] [--db sqlite:///data/agent.db] [--cwd feishu-daily-agent]
 set -euo pipefail

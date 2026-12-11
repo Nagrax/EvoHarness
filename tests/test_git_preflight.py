@@ -38,7 +38,7 @@ def _matches(rel: str) -> bool:
     "certs/server.pem",
     "eval/runs/live-w13/LIVE_BUDGET.json",
     "eval/runs/gate.json",
-    ".evoharness/sessions/x.json",
+    ".zale/sessions/x.json",
     "node_modules/pkg/index.js",
     "__pycache__/m.pyc",
     "data/browser-profile/Default/Cookies",
@@ -61,8 +61,8 @@ def test_sensitive_paths_are_flagged(path):
     "eval/git_preflight.py",
     # 源码目录不是凭据文件：裸子串 `credentials` 曾把整个 EH-12 存储模块判敏感，
     # 导致 `import server.app` 依赖的源码永远过不了 preflight（复核 B1）。
-    "evoharness/credentials/__init__.py",
-    "evoharness/credentials/store.py",
+    "zale/credentials/__init__.py",
+    "zale/credentials/store.py",
     "tests/test_credential_store.py",
     "server/credential_routes.py",
 ])

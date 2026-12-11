@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import json
 import os
 import re
@@ -19,7 +21,7 @@ class OnlineSkillCandidate:
     instructions: str = ""
     evidence: str = ""
     tags: list[str] = field(default_factory=list)
-    # ── 以下为 IR 门（EVOHARNESS_IR_MODE=annotate/strict）新增字段，旧 6 字段一字未动 ──
+    # ── 以下为 IR 门（ZALE_IR_MODE=annotate/strict）新增字段，旧 6 字段一字未动 ──
     evidence_items: list[Any] = field(default_factory=list)   # 内部结构化视图：仅由 evidence 列表形态填充，绝不读名为 evidence_items 的模型键
     knowledge_gaps: list[Any] = field(default_factory=list)   # 模型键 knowledge_gaps 原样透传（{question, why_needed} 或畸形）
     decision_rules: list[Any] = field(default_factory=list)   # 模型键 decision_rules 原样透传（[{when,then,because}] 或畸形）
@@ -106,14 +108,14 @@ def _coerce_candidate(obj: dict[str, Any]) -> OnlineSkillCandidate | None:
     )
 
 
-# ─── IR 门（EVOHARNESS_IR_MODE）：经验标准中间表示接入沉淀链路 ──────────────
+# ─── IR 门（ZALE_IR_MODE）：经验标准中间表示接入沉淀链路 ──────────────
 # off（缺省）：整段跳过，提示词与全部写盘逐字符回到现网行为；
 # annotate：只观测（basis 不改写，errors/grounding 只落 provenance）；
 # strict：先修复再降级后拦截（降级后仍有 validate 错误 → action="ir_rejected" 不写盘）。
 # M1（agents/experience_standard.py）经 _ir_tools 惰性导入，缺失时 fail-open 降级旧路径。
 
 _EXTRACT_SYSTEM_BASE = (
-    "You are EvoHarness's online Skill Extractor.\n"
+    "You are Zale's online Skill Extractor.\n"
     "Extract at most ONE reusable skill candidate from a live conversation window.\n"
     "Output ONLY strict JSON: {\"skills\": []} or {\"skills\": [{...}]}.\n\n"
     "Candidate fields: name, description, when_to_use, instructions, evidence, tags.\n\n"
@@ -160,7 +162,7 @@ def _extract_system_prompt(mode: str) -> str:
 
 
 def _ir_mode() -> str:
-    raw = str(os.environ.get("EVOHARNESS_IR_MODE") or "").strip().lower()
+    raw = str(env_get("ZALE_IR_MODE") or "").strip().lower()
     return raw if raw in {"off", "annotate", "strict"} else "off"
 
 
@@ -607,7 +609,7 @@ async def maintain_online_skill_candidate(
     top_reference_name = str((retrieved_reference or {}).get("name") or "").strip()
 
     system = (
-        "You are EvoHarness's online Skill Set Manager.\n"
+        "You are Zale's online Skill Set Manager.\n"
         "Decide whether a candidate should add a new skill, merge into an existing skill, "
         "revise an existing skill (contradiction replacement), or be discarded.\n"
         "Output ONLY strict JSON.\n\n"
@@ -627,7 +629,7 @@ async def maintain_online_skill_candidate(
     )
     if scoped_revision_only:
         system = (
-            "You are EvoHarness's scoped Skill Set Manager. Propose a revision only to a Skill "
+            "You are Zale's scoped Skill Set Manager. Propose a revision only to a Skill "
             "that was loaded during this task. Never create a new Skill. "
             "The candidate name is a topic, not a Skill identifier. Choose target_skill verbatim "
             "from existing_skills[].name. Merge new durable reviewer guidance without losing "

@@ -34,9 +34,9 @@ from agents.skill_search import contracts as sc
 from agents.skill_search import modules as sm
 from agents.skill_search import mutator as mu
 from agents.skills import reset_skill_cache
-from evoharness.knowledge.release import publish_skill_bundle
+from zale.knowledge.release import publish_skill_bundle
 
-EVOLUTION_DIR_ENVS = ("EVOHARNESS_EVOLUTION_DIR", "EVOHARNESS_SKILLS_ROOT")
+EVOLUTION_DIR_ENVS = ("ZALE_EVOLUTION_DIR", "ZALE_SKILLS_ROOT")
 
 
 @pytest.fixture()
@@ -45,7 +45,7 @@ def sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
     for env in EVOLUTION_DIR_ENVS:
         monkeypatch.delenv(env, raising=False)
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "off")
+    monkeypatch.setenv("ZALE_IR_MODE", "off")
     reset_skill_cache()
     st.reset_tier_cache()
     yield tmp_path
@@ -70,7 +70,7 @@ def _replace_op(section_text: str, expected: str, replacement: str, *, module: s
 
 
 def _write_skill(root: Path, slug: str, text: str) -> Path:
-    skill_dir = root / ".evoharness" / "skills" / slug
+    skill_dir = root / ".zale" / "skills" / slug
     skill_dir.mkdir(parents=True, exist_ok=True)
     (skill_dir / "SKILL.md").write_text(text, encoding="utf-8")
     return skill_dir
@@ -407,8 +407,8 @@ def test_s3_invalid_patch_never_touches_production_skill(sandbox):
     # 生产 Skill 零副作用：字节不变、无新增文件、无 evolve 台账、无生产 tier 审计行
     assert skill_dir.joinpath("SKILL.md").read_bytes() == before_bytes
     assert sorted(p.name for p in skill_dir.iterdir()) == before_listing
-    assert not (sandbox / ".evoharness" / "skill-evolution" / "usage.jsonl").exists()
-    assert not (sandbox / ".evoharness" / "skill-evolution" / "tier_audit.jsonl").exists()
+    assert not (sandbox / ".zale" / "skill-evolution" / "usage.jsonl").exists()
+    assert not (sandbox / ".zale" / "skill-evolution" / "tier_audit.jsonl").exists()
 
     # 候选产物写冻结源目录 → 拒绝（新 patch 只写搜索命名空间隔离制品）
     guard = mu.save_candidate_text(manifest, str(skill_dir), {"ok": True, "final_text": "candidate"})

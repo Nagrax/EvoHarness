@@ -6,6 +6,8 @@
 """
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import json
 import os
 from dataclasses import dataclass, field
@@ -167,7 +169,7 @@ def _receipt_unknown(session: Session, now: datetime) -> dict:
 
 
 def _run_leases(session: Session, now: datetime) -> dict:
-    from evoharness.work.models import ExecutionRun
+    from zale.work.models import ExecutionRun
 
     expired = list(
         session.scalars(
@@ -212,7 +214,7 @@ def _daily_report(session: Session, now: datetime, *, enabled: bool) -> dict:
 
 
 def _budget(session: Session) -> dict:
-    from evoharness.governance.models import BudgetLimit, BudgetReservation
+    from zale.governance.models import BudgetLimit, BudgetReservation
 
     limits = int(session.scalar(select(func.count(BudgetLimit.id))) or 0)
     reserved = int(
@@ -242,13 +244,13 @@ def _budget(session: Session) -> dict:
 
 def _projection_roots(settings) -> list[Path]:
     roots: list[Path] = []
-    explicit = (os.environ.get("EVOHARNESS_SKILLS_ROOT") or "").strip()
+    explicit = (env_get("ZALE_SKILLS_ROOT") or "").strip()
     if explicit:
         roots.append(Path(explicit).resolve().parent / "knowledge-projections")
     base = (
         Path(settings.test_db_prefix).resolve()
         if settings.test_mode and settings.test_db_prefix
-        else (Path(settings.evoharness_root) if settings.evoharness_root else Path.cwd())
+        else (Path(settings.zale_root) if settings.zale_root else Path.cwd())
     )
     roots.append(Path(base) / "knowledge-projections")
     return roots

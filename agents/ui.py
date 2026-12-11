@@ -53,7 +53,7 @@ COOKIE_BEAR = r"""
 
 
 def print_welcome() -> None:
-    title = Text("EvoHarness", style="bold #f6c177")
+    title = Text("Zale", style="bold #f6c177")
     subtitle = Text("Evolvable Coding Agent CLI", style="bold cyan")
     cookie = Text(COOKIE_BEAR, style="bold #d19a66")
 

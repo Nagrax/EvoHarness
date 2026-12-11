@@ -850,7 +850,7 @@ def package_candidate(
     final_content_hash = skill_content_hash(
         {"name": name, "description": description, "when_to_use": when_to_use, "instructions": final_body_stripped}
     )
-    from evoharness.knowledge.release import _canonical_bundle_hash
+    from zale.knowledge.release import _canonical_bundle_hash
 
     final_bundle_sha256 = _canonical_bundle_hash(
         {"name": name, "description": description, "when_to_use": when_to_use, "instructions": final_body_stripped}
@@ -960,7 +960,7 @@ def save_candidate_text(manifest: SearchManifest, candidate_dir: str, packaged: 
 
 # ── 提示词契约（真实模型路径；合成测试不依赖） ───────────────────────────────
 
-_MUTATION_FALLBACK_PROMPT = """你是 EvoHarness 搜索增强的单 Module 变异器。只输出严格 JSON。
+_MUTATION_FALLBACK_PROMPT = """你是 Zale 搜索增强的单 Module 变异器。只输出严格 JSON。
 纪律：只改唯一目标 Module；结构化 insert/delete/replace 编辑（span+预期原文）；
 不返回整份可改写的 Skill；不得硬编码考卷题目/答案；不新增工具/权限/依赖；
 guardrails、frontmatter、IR 区、Evolution Notes 不可触碰。

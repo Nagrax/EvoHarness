@@ -1,5 +1,5 @@
 x-product: &product
-  image: evoharness:latest
+  image: zale:latest
   build: .
   env_file: .env
   volumes:
@@ -8,7 +8,7 @@ x-product: &product
   stop_grace_period: 60s
 
 x-environment: &environment
-  EVOHARNESS_DATABASE_URL: sqlite:////data/org.db
+  ZALE_DATABASE_URL: sqlite:////data/org.db
   DATABASE_URL: sqlite:////data/org.db
 
 services:
@@ -16,7 +16,7 @@ services:
     <<: *product
     profiles: [tools]
     environment: *environment
-    entrypoint: [python, -m, evoharness]
+    entrypoint: [python, -m, zale]
     command: [init]
 
   web:
@@ -28,10 +28,10 @@ services:
   worker:
     <<: *product
     environment: *environment
-    entrypoint: [python, -m, evoharness]
+    entrypoint: [python, -m, zale]
     command: [worker, --daemon, --profile, live]
     healthcheck:
-      test: [CMD, python, -m, evoharness, worker, --health]
+      test: [CMD, python, -m, zale, worker, --health]
     restart: unless-stopped
 
   feishu:
@@ -40,7 +40,7 @@ services:
     working_dir: /app/feishu-daily-agent
     environment:
       <<: *environment
-      EVOHARNESS_ASK_BASE_URL: http://web:7860
+      ZALE_ASK_BASE_URL: http://web:7860
     entrypoint: [python, main.py]
     command: [run]
     healthcheck:

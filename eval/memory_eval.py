@@ -56,7 +56,7 @@ def main() -> int:
 
         import agents.memory as memory
 
-        memdir = tmp / ".evoharness" / "memories"
+        memdir = tmp / ".zale" / "memories"
         memdir.mkdir(parents=True, exist_ok=True)
         memory.get_memory_dir = lambda: memdir  # type: ignore[assignment]
 

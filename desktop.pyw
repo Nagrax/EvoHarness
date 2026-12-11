@@ -1,4 +1,4 @@
-"""EvoHarness 桌面启动器 — 双击本文件即可使用。
+"""Zale 桌面启动器 — 双击本文件即可使用。
 
 在一个独立原生窗口里打开 Web 前端（pywebview + Edge WebView2），
 FastAPI 后端在窗口背后的线程里运行；关闭窗口即退出，不留后台进程。
@@ -14,11 +14,11 @@ from pathlib import Path
 # 双击运行时把工作目录锁定到项目根，保证 .env / skills / MCP 配置都能找到
 os.chdir(Path(__file__).resolve().parent)
 
-# DE-43 根入口接线：未配置业务库时，桌面默认使用本仓库 data/evoharness.db。
+# DE-43 根入口接线：未配置业务库时，桌面默认使用本仓库 data/zale.db。
 # 不读凭据、不改 .env；组织工作台与个人对话同一窗口，飞书未配置不影响使用。
-if not (os.environ.get("EVOHARNESS_DATABASE_URL") or "").strip():
-    os.environ["EVOHARNESS_DATABASE_URL"] = (
-        "sqlite:///" + (Path.cwd() / "data" / "evoharness.db").resolve().as_posix()
+if not (os.environ.get("ZALE_DATABASE_URL") or "").strip():
+    os.environ["ZALE_DATABASE_URL"] = (
+        "sqlite:///" + (Path.cwd() / "data" / "zale.db").resolve().as_posix()
     )
 
 
@@ -54,7 +54,7 @@ def main() -> None:
             time.sleep(0.1)
 
     webview.create_window(
-        "EvoHarness",
+        "Zale",
         f"http://127.0.0.1:{port}",
         width=1280,
         height=820,

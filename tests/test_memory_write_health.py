@@ -34,10 +34,10 @@ def _write_memory(directory: Path, filename: str, body: str, *, age_days: float 
 
 @pytest.fixture()
 def mem_dir(tmp_path, monkeypatch):
-    directory = tmp_path / ".evoharness" / "memories"
+    directory = tmp_path / ".zale" / "memories"
     directory.mkdir(parents=True)
     monkeypatch.setattr(tools, "get_memory_dir", lambda: directory)
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "1")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "1")
     return directory
 
 
@@ -108,7 +108,7 @@ def test_clean_memories_emit_no_hint(mem_dir):
 
 
 def test_lifecycle_off_suppresses_hint(mem_dir, monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "0")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "0")
     _write_memory(mem_dir, "old-rule.md",
                   "---\nname: old-rule\nsubject: deploy-policy\ntype: project\n"
                   "description: 旧部署约定\n---\n旧规则\n", age_days=10)
@@ -144,11 +144,11 @@ def test_index_content_unchanged_by_health_layer(mem_dir, monkeypatch):
     path_b = _write_memory(mem_dir, "b.md",
                            "---\nname: b\ntype: project\ndescription: 描述B\n---\nbody\n")
 
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "1")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "1")
     tools._auto_update_memory_index(str(path_b))
     with_hint = (mem_dir / "MEMORY.md").read_text(encoding="utf-8")
 
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "0")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "0")
     tools._auto_update_memory_index(str(path_b))
     without_hint = (mem_dir / "MEMORY.md").read_text(encoding="utf-8")
 

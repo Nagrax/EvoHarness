@@ -26,22 +26,22 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 PRED_FULL = REPO / "eval" / "runs" / "gaia" / "predictions.jsonl"
-MODEL = os.environ.get("EVOHARNESS_EVAL_MODEL", "raccoon/sn-deepseek-v4-1-flash-1017")
+MODEL = os.environ.get("ZALE_EVAL_MODEL", "raccoon/sn-deepseek-v4-1-flash-1017")
 
 # 策略 → 环境变量（与 eval/context_strategies.py 的定义保持一致）
 # 折叠阈值：默认 0.30。实测 GAIA 单题利用率仅约 5%，0.30 仍不触发 →
 # 要验证"折叠发生时三策略是否不同"，需用 --threshold 压到更低（如 0.03）。
 # 注意：低阈值是**机制验证**，不是生产参数对照，报告须写明。
 DEFAULT_THRESHOLD = "0.30"
-FORCE_FOLD = {"EVOHARNESS_AUTO_COMPACT_THRESHOLD": DEFAULT_THRESHOLD}
+FORCE_FOLD = {"ZALE_AUTO_COMPACT_THRESHOLD": DEFAULT_THRESHOLD}
 
 
 def build_strategies(threshold: str = DEFAULT_THRESHOLD) -> dict[str, dict]:
-    force = {"EVOHARNESS_AUTO_COMPACT_THRESHOLD": threshold}
+    force = {"ZALE_AUTO_COMPACT_THRESHOLD": threshold}
     return {
-        "s1_no_fold": {"EVOHARNESS_DISABLE_AUTO_FOLD": "1"},
+        "s1_no_fold": {"ZALE_DISABLE_AUTO_FOLD": "1"},
         "s2_current_fold": dict(force),
-        "s3_tail_keep": {**force, "EVOHARNESS_FOLD_KEEP_RECENT_TURNS": "4"},
+        "s3_tail_keep": {**force, "ZALE_FOLD_KEEP_RECENT_TURNS": "4"},
     }
 
 

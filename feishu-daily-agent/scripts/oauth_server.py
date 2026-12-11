@@ -178,7 +178,7 @@ def save_authorization(result: dict, *, expected_open_id: str | None = None) -> 
 
     from app.core.database import engine, session_scope
     from app.services import identity
-    from evoharness.migrations import migrate
+    from zale.migrations import migrate
 
     if engine.url.get_backend_name() == "sqlite" and engine.url.database not in {
         None, "", ":memory:"

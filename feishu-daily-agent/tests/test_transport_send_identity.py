@@ -20,8 +20,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import pytest
 
-from evoharness.governance import authorization
-from evoharness.models import OutboxStatus
+from zale.governance import authorization
+from zale.models import OutboxStatus
 
 from app.core.database import SessionLocal, session_scope
 from app.domain import outbox as outbox_module
@@ -40,7 +40,7 @@ def _single_approval(settings, monkeypatch):
 
 def _approve(session, *, target_id, payload, actions=None,
              allow_bot_fallback=False, expires_at=None):
-    from evoharness.ids import sha256_json
+    from zale.ids import sha256_json
 
     return authorization.approve(
         session, OWNER, org_id=f"org-{uuid4().hex[:8]}", target_type="message",
@@ -51,7 +51,7 @@ def _approve(session, *, target_id, payload, actions=None,
 
 
 def _enqueue(session, *, target_id, payload, intent):
-    from evoharness.outbox import enqueue
+    from zale.outbox import enqueue
 
     return enqueue(session, intent=intent, tenant="default", kind="reply",
                    target_type="message", target_id=target_id,

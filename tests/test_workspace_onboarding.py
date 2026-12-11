@@ -6,13 +6,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect
 
-from evoharness.api import open_api
-from evoharness.application import Application
-from evoharness.governance.budget_gateway import BudgetGateway
-from evoharness.organization import access
-from evoharness.organization import service as org_service
-from evoharness.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
-from evoharness.work.worker import WorkWorker
+from zale.api import open_api
+from zale.application import Application
+from zale.governance.budget_gateway import BudgetGateway
+from zale.organization import access
+from zale.organization import service as org_service
+from zale.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
+from zale.work.worker import WorkWorker
 from server import app as web
 from server import workspace
 from server import workspace_feishu
@@ -29,7 +29,7 @@ def test_scoped_evolution_long_history_paths_preserve_readback_and_scope(tmp_pat
     root = tmp_path / "evolution"
     while len(str(root / "history_scoped" / scope["tenant"] / scope["space"] / scope["owner"])) < 280:
         root = root / "long-history-segment"
-    monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(root))
+    monkeypatch.setenv("ZALE_EVOLUTION_DIR", str(root))
     history = evolution.history_dir(scope) / "delivery-review.jsonl"
     evolution._append_jsonl(history, {"event": "snapshot", "skill": "delivery-review", "scope": scope})
     evolution._append_jsonl(history, {"event": "snapshot", "skill": "delivery-review",
@@ -48,7 +48,7 @@ def test_workspace_starter_handles_long_absolute_directory(tmp_path, monkeypatch
     employee, space = "ai-" + "a" * 32, "space-" + "b" * 32
     while len(str(root / f"delivery-{employee}-{space}")) < 280:
         root = root / "long-starter-segment"
-    monkeypatch.setenv("EVOHARNESS_SKILLS_ROOT", str(root))
+    monkeypatch.setenv("ZALE_SKILLS_ROOT", str(root))
     access.ensure_delivery_skill(employee, space)
     target = root / f"delivery-{employee}-{space}" / "SKILL.md"
     assert "name: delivery-review" in _skill_io_path(target).read_text(encoding="utf-8")
@@ -77,8 +77,8 @@ def test_web_and_worker_can_initialize_a_new_database_concurrently(tmp_path):
 def test_invited_organization_browser_contract(tmp_path, monkeypatch):
     api = open_api(f"sqlite:///{tmp_path / 'new.sqlite'}", artifacts_dir=tmp_path / "artifacts",
                    acceptance_policy="strict")
-    monkeypatch.setenv("EVOHARNESS_SKILLS_ROOT", str(tmp_path / "skills"))
-    monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(tmp_path / "evolution"))
+    monkeypatch.setenv("ZALE_SKILLS_ROOT", str(tmp_path / "skills"))
+    monkeypatch.setenv("ZALE_EVOLUTION_DIR", str(tmp_path / "evolution"))
     monkeypatch.setattr(web, "_get_work_api", lambda: api)
     monkeypatch.setattr(workspace, "ORIGIN", ORIGIN)
     app = FastAPI()

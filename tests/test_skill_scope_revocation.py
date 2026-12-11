@@ -9,8 +9,8 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.knowledge import skill_scope_events as scope
-from evoharness.models import Base
+from zale.knowledge import skill_scope_events as scope
+from zale.models import Base
 
 
 @pytest.fixture()

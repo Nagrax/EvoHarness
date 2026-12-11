@@ -39,6 +39,7 @@ RUN pip install --no-cache-dir -r requirements.txt -r feishu-daily-agent/require
 
 COPY agents ./agents
 COPY server ./server
+COPY zale ./zale
 COPY evoharness ./evoharness
 COPY integration ./integration
 COPY feishu-daily-agent ./feishu-daily-agent

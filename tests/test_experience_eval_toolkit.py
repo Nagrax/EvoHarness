@@ -2,7 +2,7 @@
 
 skip 纪律（M4 §6）：
 - M1（agents.experience_standard）未落地时，依赖它的测试 importorskip；
-- 数据类测试在本机未发现 skill / 无 .evoharness 数据时 pytest.skip；
+- 数据类测试在本机未发现 skill / 无 .zale 数据时 pytest.skip；
 - --status-parity 不进 pytest（CLI-only：整轮评测 + 沙箱 + F3 双守卫）。
 
 沙箱纪律（蓝图 U1）：凡触发 discover_skills 的测试一律把 Path.home patch 到空临时
@@ -295,12 +295,12 @@ def test_cli_ir_only_script_mode(tmp_path, monkeypatch):
 
 
 def test_cli_readonly_guarantee(tmp_path, monkeypatch):
-    # 对 .evoharness/ 现存子树取 (relpath, size, sha1) 指纹；豁免 skill_load_errors.jsonl
+    # 对 .zale/ 现存子树取 (relpath, size, sha1) 指纹；豁免 skill_load_errors.jsonl
     # （加载器的条件性追加通道，skills.py:121-148/:190-199），改做 append-only 断言。
     pytest.importorskip("agents.experience_standard")
-    evo_root = REPO_ROOT / ".evoharness"
+    evo_root = REPO_ROOT / ".zale"
     if not evo_root.is_dir():
-        pytest.skip(".evoharness absent")
+        pytest.skip(".zale absent")
     home = tmp_path / "readonly-home"
     home.mkdir()
     monkeypatch.setattr(Path, "home", classmethod(lambda cls, _home=home: _home))
@@ -361,9 +361,9 @@ def test_model_smoke_degrades_without_keys(tmp_path, monkeypatch):
     # 默认路径：env=None，tmp_path 下无 .env、环境键清空 → 同样 skipped（自动发现空路径）。
     for key in (
         "APIKEY",
-        "EVOHARNESS_API_KEY",
+        "ZALE_API_KEY",
         "API",
-        "EVOHARNESS_API_BASE",
+        "ZALE_API_BASE",
         "MODEL",
         "ANTHROPIC_API_KEY",
         "ANTHROPIC_BASE_URL",

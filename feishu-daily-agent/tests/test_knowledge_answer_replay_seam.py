@@ -23,7 +23,7 @@ from app.core.database import session_scope
 from app.domain import policy
 from app.models import Category, DraftStatus, Message, ReplyDecision, ReplyDraft
 from app.services import reply_engine
-from evoharness.organization.models import BusinessSpace
+from zale.organization.models import BusinessSpace
 from tests.helpers import incoming
 
 # 根目录与飞书子项目各有一个 eval 包：按文件路径加载 feishu-daily-agent/eval/replay.py，
@@ -93,18 +93,18 @@ def _patch_llm(monkeypatch):
 def _ensure_core_tables(engine):
     """conftest 的 _reset_db 只建 app.models re-export 的表；组织/知识/治理表
     需要显式注册到同一 metadata 后补建（create_all 幂等）。"""
-    import evoharness.governance.models  # noqa: F401
-    import evoharness.knowledge.models  # noqa: F401
-    import evoharness.organization.models  # noqa: F401
-    import evoharness.work.models  # noqa: F401
-    from evoharness.models import Base
+    import zale.governance.models  # noqa: F401
+    import zale.knowledge.models  # noqa: F401
+    import zale.organization.models  # noqa: F401
+    import zale.work.models  # noqa: F401
+    from zale.models import Base
 
     Base.metadata.create_all(engine)
 
 
 def _seed_org_space(session):
     from app.core.database import engine
-    from evoharness.knowledge import service as knowledge
+    from zale.knowledge import service as knowledge
 
     _ensure_core_tables(engine)
     session.add(BusinessSpace(space_id="support", org_id="org", title="支持",

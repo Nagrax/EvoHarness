@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title EvoHarness Feishu Agent (watchdog)
+title Zale Feishu Agent (watchdog)
 cd /d "%~dp0feishu-daily-agent"
 
 echo [run] 飞书长连接服务（看门狗模式：崩溃 10 秒后自动重启）

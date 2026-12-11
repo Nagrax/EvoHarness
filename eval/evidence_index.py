@@ -88,7 +88,7 @@ def build_index() -> dict:
 
 def render_markdown(index: dict) -> str:
     lines = [
-        "# 证据索引（EvoHarness）",
+        "# 证据索引（Zale）",
         "",
         "本文件由 `eval/evidence_index.py` 生成，**不要手改**。",
         "评审者可用它逐条核对：主张 → 证据文件 → sha256 → 复跑方式。",

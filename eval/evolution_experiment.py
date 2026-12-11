@@ -686,11 +686,11 @@ def _arm_env(arm: str, ws_root: Path) -> tuple[dict, Path]:
     env = dict(os.environ)
     env["PYTHONPATH"] = str(ROOT)
     if arm == "no_evolution":
-        env["EVOHARNESS_AUTO_SKILL_EVOLUTION"] = "0"
+        env["ZALE_AUTO_SKILL_EVOLUTION"] = "0"
     else:
-        env["EVOHARNESS_AUTO_SKILL_EVOLUTION"] = "1"
-        env["EVOHARNESS_IR_MODE"] = "strict" if arm == "gated_evolution" else "off"
-    env["EVOHARNESS_AUTO_SKILL_TARGET"] = "project"
+        env["ZALE_AUTO_SKILL_EVOLUTION"] = "1"
+        env["ZALE_IR_MODE"] = "strict" if arm == "gated_evolution" else "off"
+    env["ZALE_AUTO_SKILL_TARGET"] = "project"
     home = ws_root / arm / "home"
     cwd = ws_root / arm / "cwd"
     home.mkdir(parents=True, exist_ok=True)
@@ -701,17 +701,17 @@ def _arm_env(arm: str, ws_root: Path) -> tuple[dict, Path]:
 
 
 def _seed_workspace(arm: str, ws_root: Path) -> None:
-    """把生产起点技能集（仓库 `.evoharness/skills`）拷贝进 arm 的 cwd 作为冻结起点。"""
+    """把生产起点技能集（仓库 `.zale/skills`）拷贝进 arm 的 cwd 作为冻结起点。"""
     _, cwd = _arm_env(arm, ws_root)
-    base = ROOT / ".evoharness" / "skills"
-    dst = cwd / ".evoharness" / "skills"
+    base = ROOT / ".zale" / "skills"
+    dst = cwd / ".zale" / "skills"
     if not dst.exists() and base.is_dir():
         shutil.copytree(base, dst)
 
 
 def _count_skills(arm: str, ws_root: Path) -> int:
     _, cwd = _arm_env(arm, ws_root)
-    root = cwd / ".evoharness" / "skills"
+    root = cwd / ".zale" / "skills"
     return sum(1 for _ in root.rglob("SKILL.md")) if root.is_dir() else 0
 
 
@@ -743,8 +743,8 @@ async def _evolve_from_agent(agent, feedback: str) -> dict:
     if hasattr(agent, "_online_evolution_enabled") and not agent._online_evolution_enabled():
         return {"via": "disabled", "ok": False, "error": "online skill evolution disabled by env"}
 
-    skills_root = Path.cwd() / ".evoharness" / "skills"
-    usage_log = Path.cwd() / ".evoharness" / "skill-evolution" / "usage.jsonl"
+    skills_root = Path.cwd() / ".zale" / "skills"
+    usage_log = Path.cwd() / ".zale" / "skill-evolution" / "usage.jsonl"
     before_skills = _count_skills_in(skills_root)
     before_usage = usage_log.stat().st_size if usage_log.is_file() else -1
     try:
@@ -778,7 +778,7 @@ async def _evolve_from_agent(agent, feedback: str) -> dict:
             retrieved_reference=None,
             hint=feedback,
             confirm_write=agent._confirm_online_skill_write,
-            target=os.environ.get("EVOHARNESS_AUTO_SKILL_TARGET", "project"),
+            target=os.environ.get("ZALE_AUTO_SKILL_TARGET", "project"),
         )
         return {"via": "online_ingest", **(out if isinstance(out, dict) else {"ok": False})}
     except Exception as exc:  # noqa: BLE001
@@ -796,7 +796,7 @@ def _run_worker_task(item: dict, dataset: str, *, evolve: bool, max_turns: int, 
     from eval.run_benchmark import FINAL_ANSWER_RE, build_gaia_prompt, build_hle_prompt, extract_final_answer, gaia_match, hle_match
 
     holder: dict = {}
-    skills_root = Path.cwd() / ".evoharness" / "skills"
+    skills_root = Path.cwd() / ".zale" / "skills"
     holder["skills_before"] = _count_skills_in(skills_root)
 
     def _work() -> None:
@@ -806,7 +806,7 @@ def _run_worker_task(item: dict, dataset: str, *, evolve: bool, max_turns: int, 
         agent = None
         try:
             base, key, use_openai = _resolve_api_config(None)
-            from evoharness.governance import eval_budget
+            from zale.governance import eval_budget
             sdk_client = None
             if eval_budget.enabled():
                 sdk_client = eval_budget.build_async_client(
@@ -827,7 +827,7 @@ def _run_worker_task(item: dict, dataset: str, *, evolve: bool, max_turns: int, 
 
             async def _go() -> str:
                 r1 = await agent.run_once(prompt)
-                from evoharness.governance.usage_sidecar import write_usage
+                from zale.governance.usage_sidecar import write_usage
                 write_usage(getattr(agent, "total_input_tokens", 0)
                             + getattr(agent, "total_output_tokens", 0))
                 text = str((r1 or {}).get("text") or "")
@@ -940,7 +940,7 @@ def _digest_tree(root: Path) -> str:
 
 def _state_digest(cwd: Path) -> dict:
     """Skill/usage/provenance/status/tier 的联合哈希；holdout 前后必须完全相同。"""
-    base = Path(cwd) / ".evoharness"
+    base = Path(cwd) / ".zale"
     skills = _digest_tree(base / "skills")
     evolution = _digest_tree(base / "skill-evolution")
     combined = hashlib.sha256(f"{skills}:{evolution}".encode("utf-8")).hexdigest()
@@ -948,10 +948,10 @@ def _state_digest(cwd: Path) -> dict:
 
 
 def _prepare_holdout_workspace(arm: str, ws_root: Path, rnd: int) -> Path:
-    """从当前 arm 的只读快照启动 holdout：只拷贝 .evoharness（技能与进化状态）。
+    """从当前 arm 的只读快照启动 holdout：只拷贝 .zale（技能与进化状态）。
 
     不拷贝上一轮产物/预测，避免 holdout 读到历史任务输出；快照目录本身随后被
-    `EVOHARNESS_HOLDOUT_READONLY=1` 保护，写入会被 skill_evolution 层拒绝。
+    `ZALE_HOLDOUT_READONLY=1` 保护，写入会被 skill_evolution 层拒绝。
     """
     src_cwd = ws_root / arm / "cwd"
     src_home = ws_root / arm / "home"
@@ -960,16 +960,16 @@ def _prepare_holdout_workspace(arm: str, ws_root: Path, rnd: int) -> Path:
         shutil.rmtree(dst)
     (dst / "cwd").mkdir(parents=True, exist_ok=True)
     (dst / "home").mkdir(parents=True, exist_ok=True)
-    if (src_cwd / ".evoharness").is_dir():
+    if (src_cwd / ".zale").is_dir():
         shutil.copytree(
-            src_cwd / ".evoharness",
-            dst / "cwd" / ".evoharness",
+            src_cwd / ".zale",
+            dst / "cwd" / ".zale",
             ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"),
         )
-    if (src_home / ".evoharness").is_dir():
+    if (src_home / ".zale").is_dir():
         shutil.copytree(
-            src_home / ".evoharness",
-            dst / "home" / ".evoharness",
+            src_home / ".zale",
+            dst / "home" / ".zale",
             ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"),
         )
     return dst
@@ -1020,7 +1020,7 @@ def _run_single(
         home.mkdir(parents=True, exist_ok=True)
         env["HOME"] = str(home)
         env["USERPROFILE"] = str(home)
-        env["EVOHARNESS_HOLDOUT_READONLY"] = "1"
+        env["ZALE_HOLDOUT_READONLY"] = "1"
         arm_dir = Path(holdout_dir)
         state_before = _state_digest(cwd)
     else:
@@ -1336,7 +1336,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
             ckpt.write_text(json.dumps(entry, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             # Reflexion 式失败反思（移植闭环第 5 个设计）：本轮失败聚合为教训写入
             # 该 arm 的 HOME 记忆目录，下一轮可召回。默认关闭，供 A/B 对照。
-            if os.environ.get("EVOHARNESS_REFLECTION", "0").strip() in {"1", "true", "on"}:
+            if os.environ.get("ZALE_REFLECTION", "0").strip() in {"1", "true", "on"}:
                 try:
                     from agents.reflection import FailureEvent, derive_lessons, lesson_to_memory
                     # checkpoint 里的失败计数形如 {"timeout": 0, "error": 3, "infra": 0}
@@ -1349,7 +1349,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
                                 _events.append(FailureEvent(
                                     f"{arm}-r{rnd}-{_bucket}-{_raw_kind}-{_i}", _kind, arm))
                     _lessons = derive_lessons(_events)
-                    _mem_dir = ws_root / arm / "home" / ".evoharness" / "memories"
+                    _mem_dir = ws_root / arm / "home" / ".zale" / "memories"
                     _mem_dir.mkdir(parents=True, exist_ok=True)
                     _written = []
                     for _lesson in _lessons:

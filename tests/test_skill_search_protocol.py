@@ -289,7 +289,7 @@ def test_case_readonly_digest_changes_on_any_content_drift():
 
 
 def test_manifest_protocol_fingerprint_binds_case_roles_and_reuse_gate(tmp_path):
-    skill_dir = tmp_path / ".evoharness" / "skills" / "sop"
+    skill_dir = tmp_path / ".zale" / "skills" / "sop"
     skill_dir.mkdir(parents=True)
     (skill_dir / "SKILL.md").write_text(
         "---\nname: sop-skill\ndescription: 独立执行 SOP\nversion: 1.0.0\nproducer-kind: executable_sop\n---\n\n# 步骤\n",

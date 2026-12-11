@@ -45,7 +45,7 @@ def _validate_inputs(files):
             or ":" in name
             or path.is_absolute()
             or any(
-                part in {"", ".", "..", ".git", ".evoharness-sandbox"}
+                part in {"", ".", "..", ".git", ".zale-sandbox"}
                 for part in name.split("/")
             )
             or name in seen
@@ -66,15 +66,15 @@ def run_case(request, directory, *, provider=None):
     from agents.frontmatter import format_frontmatter
     from agents.skill_evolution import skill_content_hash
     from agents.skills import _parse_skill_file
-    from evoharness.__main__ import seed_organization
-    from evoharness.api import WorkApi
-    from evoharness.application import Application
-    from evoharness.governance.models import BudgetReservation
-    from evoharness.work.agent_adapter import RestrictedAgentAdapter
-    from evoharness.work.checker import TrustedPytestRunner
-    from evoharness.governance.budget_gateway import BudgetGateway
-    from evoharness.work.models import Artifact, ExecutionRun
-    from evoharness.work.worker import WorkWorker
+    from zale.__main__ import seed_organization
+    from zale.api import WorkApi
+    from zale.application import Application
+    from zale.governance.models import BudgetReservation
+    from zale.work.agent_adapter import RestrictedAgentAdapter
+    from zale.work.checker import TrustedPytestRunner
+    from zale.governance.budget_gateway import BudgetGateway
+    from zale.work.models import Artifact, ExecutionRun
+    from zale.work.worker import WorkWorker
 
     files = request.get("input_files", [])
     _validate_inputs(files)
@@ -125,9 +125,9 @@ def run_case(request, directory, *, provider=None):
     with patch.dict(
         os.environ,
         {
-            "EVOHARNESS_SKILLS_ROOT": str(skill_file.parent.parent),
-            "EVOHARNESS_EVOLUTION_DIR": str(directory / "evolution"),
-            "EVOHARNESS_HOLDOUT_READONLY": "1",
+            "ZALE_SKILLS_ROOT": str(skill_file.parent.parent),
+            "ZALE_EVOLUTION_DIR": str(directory / "evolution"),
+            "ZALE_HOLDOUT_READONLY": "1",
         },
     ):
         app = Application.open("sqlite:///" + (directory / "org.db").as_posix())

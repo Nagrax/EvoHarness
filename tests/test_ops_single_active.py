@@ -12,7 +12,7 @@ from sqlalchemy.orm import sessionmaker
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evoharness.models import Base
+from zale.models import Base
 from ops.single_active import (
     FileProcessLock,
     SingleActiveGuard,

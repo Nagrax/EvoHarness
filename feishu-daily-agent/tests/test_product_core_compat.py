@@ -1,8 +1,8 @@
 """Legacy imports resolve to exactly the root schema and task writer."""
 from app.models import Base, Task, Experience, Outbox
-from evoharness import models
+from zale import models
 from app.domain import tasks as legacy
-from evoharness.work import service
+from zale.work import service
 
 def test_channel_models_share_one_metadata_and_identity():
     assert Base is models.Base

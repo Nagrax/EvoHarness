@@ -26,8 +26,8 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from evoharness.api import open_api
-from evoharness.work.agent_instructions import compose_system_prompt
+from zale.api import open_api
+from zale.work.agent_instructions import compose_system_prompt
 from server import app as web
 from server import workspace
 from test_workspace_library_access import ORIGIN, Space
@@ -37,10 +37,10 @@ from test_workspace_library_access import ORIGIN, Space
 def space(tmp_path, monkeypatch):
     api = open_api(f"sqlite:///{tmp_path / 'parity.sqlite'}", artifacts_dir=tmp_path / "artifacts",
                    acceptance_policy="strict")
-    monkeypatch.setenv("EVOHARNESS_SKILLS_ROOT", str(tmp_path / "skills"))
-    monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(tmp_path / "evolution"))
+    monkeypatch.setenv("ZALE_SKILLS_ROOT", str(tmp_path / "skills"))
+    monkeypatch.setenv("ZALE_EVOLUTION_DIR", str(tmp_path / "evolution"))
     # 凭据库与附件目录都搬到 tmp：测试绝不能写进仓库 data/ 或用户的真实 vault。
-    monkeypatch.setenv("EVOHARNESS_SECRET_ROOT", str(tmp_path / "vault"))
+    monkeypatch.setenv("ZALE_SECRET_ROOT", str(tmp_path / "vault"))
     monkeypatch.setattr(web, "_get_work_api", lambda: api)
     monkeypatch.setattr(web, "HOSTED_PRINCIPALS", {})
     monkeypatch.setattr(web, "_ATTACHMENTS_DIR", tmp_path / "attachments")
@@ -51,7 +51,7 @@ def space(tmp_path, monkeypatch):
 
 
 def cookie(client):
-    from evoharness.organization import access
+    from zale.organization import access
     saved = client.cookies.get(access.COOKIE)
     return {"Cookie": f"{access.COOKIE}={saved}"} if saved else {}
 
@@ -86,7 +86,7 @@ def test_agent_instructions_round_trip_per_subject(space):
 
 
 def test_agent_instructions_are_appended_to_the_system_prompt():
-    base = "You are EvoHarness, a lightweight coding assistant CLI."
+    base = "You are Zale, a lightweight coding assistant CLI."
     assert compose_system_prompt(base, "") == base
     composed = compose_system_prompt(base, "回答用中文")
     assert composed.startswith(base) and composed.rstrip().endswith("回答用中文")
@@ -143,7 +143,7 @@ def test_agent_runtime_preference_round_trip_per_subject(space):
 
 def test_personal_chat_config_uses_the_saved_runtime_preference(space, monkeypatch):
     """保存的偏好必须真的进到聊天配置里，否则「保存了但没生效」就是假功能。"""
-    monkeypatch.setenv("EVOHARNESS_PERSONAL_CHAT_ENABLED", "1")
+    monkeypatch.setenv("ZALE_PERSONAL_CHAT_ENABLED", "1")
     monkeypatch.setattr(web, "USE_OPENAI", True)
     monkeypatch.setattr(web, "API_BASE", "http://127.0.0.1:8326/v1")
     monkeypatch.setattr(web, "API_KEY", "test-key")
@@ -311,7 +311,7 @@ COMPOSIO_TEST_KEY = "-".join(["composio", "key", "1111"])
 
 
 def _stub_verify(monkeypatch, *, ok=True, code="composio_key_invalid"):
-    from evoharness.work import composio
+    from zale.work import composio
 
     def verify(api_key):
         if not ok:
@@ -353,7 +353,7 @@ def test_composio_connect_returns_a_link_and_reports_missing_key(space, monkeypa
 
     _stub_verify(monkeypatch)
     space.post(space.owner, "/api/connectors/composio/key", api_key=COMPOSIO_TEST_KEY)
-    from evoharness.work import composio
+    from zale.work import composio
     monkeypatch.setattr(composio, "create_link", lambda key, *, slug, user_id, callback_url="": {
         "redirect_url": "https://backend.composio.dev/link/stub", "connected_account_id": "ca_1",
         "auth_config_id": "ac_1", "expires_at": "", "created_at": ""})

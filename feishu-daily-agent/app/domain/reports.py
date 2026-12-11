@@ -115,7 +115,7 @@ def cluster_shadow_drafts(items: list[dict]) -> list[dict]:
 
 
 def _task_items(session: Session, tenant: str, owner: str) -> list[dict]:
-    from evoharness.work.state import ACTIVE
+    from zale.work.state import ACTIVE
     tasks = [
         task
         for task in tasks_module.open_tasks(session, tenant=tenant, owner=owner)

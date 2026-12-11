@@ -19,10 +19,10 @@ CANARY = "sk-CRED-HTTP-CANARY-51de"
 
 @pytest.fixture
 def client(monkeypatch, tmp_path):
-    monkeypatch.setenv("EVOHARNESS_HOST", "127.0.0.1")
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL",
+    monkeypatch.setenv("ZALE_HOST", "127.0.0.1")
+    monkeypatch.setenv("ZALE_DATABASE_URL",
                        "sqlite:///" + (tmp_path / "cred.db").as_posix())
-    monkeypatch.setenv("EVOHARNESS_SECRET_ROOT", str(tmp_path / "vault"))
+    monkeypatch.setenv("ZALE_SECRET_ROOT", str(tmp_path / "vault"))
     import server.app as web
     web = importlib.reload(web)
     with TestClient(web.app) as c:

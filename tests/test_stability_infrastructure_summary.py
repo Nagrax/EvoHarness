@@ -15,7 +15,7 @@ from eval import failure_stability as producer
                 'error': 'watchdog', 'tokens': {'input': 10, 'output': 1}})])
 def test_worker_missing_invalid_or_timed_out_output_is_infrastructure(tmp_path, monkeypatch, payload):
     def fake_run(command, **kwargs):
-        assert Path(kwargs['env']['EVOHARNESS_BENCHMARK_SCRATCH']).is_relative_to(tmp_path)
+        assert Path(kwargs['env']['ZALE_BENCHMARK_SCRATCH']).is_relative_to(tmp_path)
         if payload is not None:
             Path(command[command.index('--out') + 1]).write_text(payload, encoding='utf-8')
         return SimpleNamespace(returncode=0, stderr=b'')
@@ -38,7 +38,7 @@ def test_replay_rejects_nonpositive_workload_before_loading_inputs(monkeypatch, 
 def test_valid_worker_output_is_accepted_and_repeats_have_distinct_scratch(tmp_path, monkeypatch):
     scratches = []
     def fake_run(command, **kwargs):
-        scratches.append(kwargs['env']['EVOHARNESS_BENCHMARK_SCRATCH'])
+        scratches.append(kwargs['env']['ZALE_BENCHMARK_SCRATCH'])
         Path(command[command.index('--out') + 1]).write_text(json.dumps({
             'task_id': 'task', 'has_final_marker': True, 'timed_out': False,
             'error': '', 'tokens': {'input': 10, 'output': 1}}), encoding='utf-8')

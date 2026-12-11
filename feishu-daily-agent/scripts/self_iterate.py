@@ -1,4 +1,4 @@
-"""EvoHarness 飞书自迭代引擎（owner 授权的模拟流量，真实管线全链路）。
+"""Zale 飞书自迭代引擎（owner 授权的模拟流量，真实管线全链路）。
 
 授权与口径：
 - 2026-11-07 owner 明确授权"自己造数据反复迭代形成自迭代闭环"。
@@ -16,6 +16,8 @@
   stats       shadow_eval 统计归档
 """
 from __future__ import annotations
+
+from zale.compat import env_get, state_root
 
 import argparse
 import json
@@ -36,7 +38,7 @@ import requests
 CREATE_NO_WINDOW = 0x08000000
 
 ROOT = Path(__file__).resolve().parents[1]
-LEDGER = Path(r"D:/claudecode/.zcode/workflows/evoharness-feishu-delivery/runs/SELF-ITERATE")
+LEDGER = Path(r"D:/claudecode/.zcode/workflows/zale-feishu-delivery/runs/SELF-ITERATE")
 TOKEN_FILE = Path(r"D:/claudecode/scratch/oauth_user_token.json")
 DB = ROOT / "data" / "agent.db"
 BASE = "https://open.feishu.cn/open-apis"
@@ -968,7 +970,7 @@ def _release_lock() -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="EvoHarness 飞书自迭代引擎")
+    parser = argparse.ArgumentParser(description="Zale 飞书自迭代引擎")
     parser.add_argument("--phases", default="adjudicate,variants,correct,auto,cycles,stats",
                         help="逗号分隔的阶段列表")
     parser.add_argument("--auto-asks", type=int, default=10)
@@ -1034,7 +1036,7 @@ def _main_locked(args, phases) -> int:
             return 3
     # 引擎启动时重置 WS 连接（实机发现：连接约 1 小时后事件可能分钟级迟到）。
     # 运维已单独重启/确认服务健康时可跳过，避免启动瞬间再次杀服务。
-    if os.environ.get("FEISHU_SKIP_SERVICE_RESTART") != "1":
+    if env_get("FEISHU_SKIP_SERVICE_RESTART") != "1":
         restart_service()
 
     failures = []

@@ -10,10 +10,10 @@ from agents import memory
 from agents.run_policy import (
     current_trigger, extract_timer_operations, normalize_trigger, run_policy,
 )
-from evoharness.ids import sha256_json
-from evoharness.governance.budget_gateway import BudgetGateway
-from evoharness.work.agent_adapter import RestrictedAgentAdapter, FakeProvider, _native_prompt
-from evoharness.work.models import ExecutionRun
+from zale.ids import sha256_json
+from zale.governance.budget_gateway import BudgetGateway
+from zale.work.agent_adapter import RestrictedAgentAdapter, FakeProvider, _native_prompt
+from zale.work.models import ExecutionRun
 from test_agent_feedback_loop import env, _approved_run
 
 
@@ -46,8 +46,8 @@ def test_unattended_run_denies_tools_memory_and_internal_checker(env, monkeypatc
     run_id, adapter, worker = _approved_run(env, adapter=adapter)
     with env.application.transaction() as session:
         row = session.get(ExecutionRun, run_id)
-        from evoharness.models import Task
-        from evoharness.work import scheduling
+        from zale.models import Task
+        from zale.work import scheduling
         task = session.get(Task, row.task_id)
         task.assigned_position = 'pos-support'
         assignment = next(item for item in scheduling.qualified_assignments(session, task)
@@ -157,10 +157,10 @@ def test_timer_markers_translate_and_strip_without_trusting_owner():
 
 
 def test_live_membership_revocation_denies_adapter_tool_boundary(env):
-    from evoharness.models import Task
-    from evoharness.organization.models import Membership
-    from evoharness.work import scheduling
-    from evoharness.governance.authorization import AuthorizationError
+    from zale.models import Task
+    from zale.organization.models import Membership
+    from zale.work import scheduling
+    from zale.governance.authorization import AuthorizationError
     adapter=RestrictedAgentAdapter(provider=FakeProvider([]),
         gateway=BudgetGateway(env.application.session_factory))
     run_id,adapter,worker=_approved_run(env,adapter=adapter)
@@ -178,9 +178,9 @@ def test_live_membership_revocation_denies_adapter_tool_boundary(env):
 
 
 def test_revocation_during_real_adapter_execution_denies_the_next_tool(env):
-    from evoharness.models import Task
-    from evoharness.organization.models import Membership
-    from evoharness.work import scheduling
+    from zale.models import Task
+    from zale.organization.models import Membership
+    from zale.work import scheduling
     binding={}
 
     def revoke_while_model_generates(_context):

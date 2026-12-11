@@ -2,6 +2,8 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 from pathlib import Path
 
 from typing import Any
@@ -11,7 +13,7 @@ import re
 import time
 import tempfile
 
-SESSION_DIR = Path.home() / ".evoharness" / "sessions"
+SESSION_DIR = state_root(Path.home()) / "sessions"
 SCHEMA_VERSION = 2
 # 前一有效版本：写盘崩溃/磁盘满/replace 失败时可回滚，不丢上一份好快照。
 BACKUP_SUFFIX = ".prev"
@@ -137,7 +139,7 @@ def _ensure_dir() -> None:
 
 
 def get_project_session_dir() -> Path:
-    d = Path.cwd() / ".evoharness" / "sessions"
+    d = state_root(Path.cwd()) / "sessions"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -160,7 +162,7 @@ def save_session(session_id: str, data: dict[str, Any]) -> None:
 
 
 def get_stage_dir(plan_id: str) -> Path:
-    """Loop 阶段机目录：项目级 .evoharness/sessions/<plan_id>/（与折叠记忆落盘同根）。
+    """Loop 阶段机目录：项目级 .zale/sessions/<plan_id>/（与折叠记忆落盘同根）。
 
     plan_id 即激活会话的 session_id（uuid hex），目录名永不含用户文本。
     通过模块全局函数调用 get_project_session_dir，测试可 monkeypatch 重定向。

@@ -42,7 +42,7 @@ def main() -> None:
         ("请问年假怎么申请？", "om_e2e_q1"),
         ("任务：把页脚改成显示模型和协议", "om_e2e_t1"),
         ("通知：本周五 20:00 系统维护", "om_e2e_n1"),
-        ("问：EvoHarness 的闭环台账落在哪个目录？", "om_e2e_ask1"),
+        ("问：Zale 的闭环台账落在哪个目录？", "om_e2e_ask1"),
     ]
     for text, mid in cases:
         handle_message_event(msg(text, mid, chat=chat, sender=sender))

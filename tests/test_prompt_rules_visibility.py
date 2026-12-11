@@ -20,7 +20,7 @@ def test_rule_file_failure_is_summarized(tmp_path, monkeypatch, capsys):
     """规则读失败要汇总提示（不逐条刷屏），且不影响其他规则加载。"""
     import agents.prompt as prompt_mod
 
-    rules = tmp_path / ".evoharness" / "rules"
+    rules = tmp_path / ".zale" / "rules"
     rules.mkdir(parents=True)
     (rules / "good.md").write_text("正常规则", encoding="utf-8")
     bad = rules / "bad.md"

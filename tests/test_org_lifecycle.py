@@ -26,17 +26,17 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.clock import utcnow
-from evoharness.governance import authorization as gov
-from evoharness.ids import sha256_json
-from evoharness.knowledge import service as knowledge
-from evoharness.models import Base, Task, TaskEvent, TaskStatus
-from evoharness.organization import service as org
-from evoharness.organization.models import (Assignment, EmployeeProfile, Membership,
+from zale.clock import utcnow
+from zale.governance import authorization as gov
+from zale.ids import sha256_json
+from zale.knowledge import service as knowledge
+from zale.models import Base, Task, TaskEvent, TaskStatus
+from zale.organization import service as org
+from zale.organization.models import (Assignment, EmployeeProfile, Membership,
                                             OrganizationEvent, Position, TaskCrewMember)
-from evoharness.organization.service import AuthenticatedPrincipal, OrganizationError
-from evoharness.work import execution, supplements
-from evoharness.work.models import Artifact, ExecutionRun
+from zale.organization.service import AuthenticatedPrincipal, OrganizationError
+from zale.work import execution, supplements
+from zale.work.models import Artifact, ExecutionRun
 
 
 OWNER = AuthenticatedPrincipal(principal_id="founder", tenant_id="tn", app_id="app",
@@ -81,7 +81,7 @@ def org_setup(session):
     - 岗位：swe（code.fix）/ reviewer（code.review）/ qa_eng（test.verify）/ docs（write.docs）；
     - 成员：alice（ai_service）、bob（human）、mallory（human，角色名 org-admin/主管）。
     """
-    org.bootstrap_organization(session, OWNER, org_id="org", title="EvoHarness",
+    org.bootstrap_organization(session, OWNER, org_id="org", title="Zale",
                                membership_id="m0", budget_limit=100)
     org.create_unit(session, OWNER, org_id="org", unit_id="dev", title="研发")
     org.create_unit(session, OWNER, org_id="org", unit_id="qa", title="质量")

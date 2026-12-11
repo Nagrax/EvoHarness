@@ -9,8 +9,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evoharness.work import integrity
-from evoharness.work.agent_adapter import RestrictedAgentAdapter, _snapshot_workdir
+from zale.work import integrity
+from zale.work.agent_adapter import RestrictedAgentAdapter, _snapshot_workdir
 
 
 def test_node_digests_detect_body_change_but_not_reformat():

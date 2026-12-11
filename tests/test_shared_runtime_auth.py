@@ -38,8 +38,8 @@ for(const call of calls.slice(1))assert.equal(call.init.headers.get('Authorizati
 
 @pytest.fixture()
 def web_env(monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_HOST", "0.0.0.0")
-    monkeypatch.setenv("EVOHARNESS_HOSTED_TOKEN", "audit-root-token")
+    monkeypatch.setenv("ZALE_HOST", "0.0.0.0")
+    monkeypatch.setenv("ZALE_HOSTED_TOKEN", "audit-root-token")
     import server.app as web
     web = importlib.reload(web)
     monkeypatch.setattr(web, "HOSTED_PRINCIPALS", {

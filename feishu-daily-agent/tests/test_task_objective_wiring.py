@@ -15,14 +15,14 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
 from app.domain import tasks as tasks_module
-from evoharness.governance import authorization as gov
-from evoharness.ids import sha256_json
-from evoharness.models import Base, Message, Task, TaskStatus
-from evoharness.organization import service as org
-from evoharness.organization.service import AuthenticatedPrincipal
-from evoharness.work import acceptance, execution, objectives
-from evoharness.work.objectives import Milestone, ObjectiveError
-from evoharness.work.service import apply_completion_signal, transition_to
+from zale.governance import authorization as gov
+from zale.ids import sha256_json
+from zale.models import Base, Message, Task, TaskStatus
+from zale.organization import service as org
+from zale.organization.service import AuthenticatedPrincipal
+from zale.work import acceptance, execution, objectives
+from zale.work.objectives import Milestone, ObjectiveError
+from zale.work.service import apply_completion_signal, transition_to
 
 _WIRE_OWNER = AuthenticatedPrincipal(principal_id="alice", tenant_id="tn", app_id="app",
                                      authenticated=True,

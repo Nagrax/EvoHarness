@@ -62,7 +62,7 @@ def receive_id_type_of(target: str) -> str:
     return "open_id"
 
 
-from evoharness.ports import TransportResult
+from zale.ports import TransportResult
 
 
 class FeishuTransport:

@@ -248,8 +248,8 @@ class FakeIsolation:
 
 
 def _make_budget(tmp_path, *, space: str = "ops", org_limit: int = 100_000, space_limit: int = 100_000):
-    from evoharness.governance import budget as de15
-    from evoharness.models import Base
+    from zale.governance import budget as de15
+    from zale.models import Base
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 

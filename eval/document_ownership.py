@@ -45,7 +45,7 @@ def _database_url(explicit: str) -> str:
     """显式参数优先，否则用部署配置（与其他入口共用同一解析）。"""
     if str(explicit or "").strip():
         return str(explicit).strip()
-    from evoharness.config import resolve_config
+    from zale.config import resolve_config
     return resolve_config().database_url
 
 
@@ -55,8 +55,8 @@ def scan(database_url: str, *, limit: int = 5000) -> dict:
     A row is an orphan when its org or its author is empty: both fields are
     needed before the object-level authorization gate can accept the row.
     """
-    from evoharness.application import Application
-    from evoharness.work.user_docs import orphan_documents
+    from zale.application import Application
+    from zale.work.user_docs import orphan_documents
 
     app = Application.open(database_url)
     try:
@@ -79,10 +79,10 @@ def claim(database_url: str, *, doc_id: str, org_id: str, owner: str,
 
     ``operator`` is the trusted local administrator running the command; the
     hosted path takes its identity from the authenticated Principal instead
-    (see ``evoharness.work.user_docs.claim_document``).
+    (see ``zale.work.user_docs.claim_document``).
     """
-    from evoharness.application import Application
-    from evoharness.work.user_docs import DocumentError, claim_document
+    from zale.application import Application
+    from zale.work.user_docs import DocumentError, claim_document
 
     app = Application.open(database_url)
     try:
@@ -129,7 +129,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_scan = sub.add_parser("scan", help="列出 org_id 或 created_by 为空的存量行")
-    p_scan.add_argument("--database-url", default="", help="默认取 EVOHARNESS_DATABASE_URL")
+    p_scan.add_argument("--database-url", default="", help="默认取 ZALE_DATABASE_URL")
     p_scan.add_argument("--limit", type=int, default=5000)
 
     p_claim = sub.add_parser("claim", help="按 doc_id 把无主行认领到指定 org/space/owner")

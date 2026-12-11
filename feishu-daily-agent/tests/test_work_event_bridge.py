@@ -7,8 +7,8 @@ from sqlalchemy import select
 from app.core.database import session_scope
 from app.handlers.events import persist_event, replay_recent_questions
 from app.models import InboxEvent, Task
-from evoharness.__main__ import seed_organization
-from evoharness.organization.models import ChannelBinding
+from zale.__main__ import seed_organization
+from zale.organization.models import ChannelBinding
 from tests.helpers import incoming
 
 

@@ -32,13 +32,13 @@ def cleanup_skill_caches(denial: dict | None = None) -> None:
 def build_scope_guard(session_factory=None):
     if session_factory is None:
         try:
-            from evoharness.application import Application
-            from evoharness.config import resolve_config
+            from zale.application import Application
+            from zale.config import resolve_config
 
             application = Application.open(resolve_config().database_url)
         except Exception:  # noqa: BLE001 — 无产品库时离线评测不接守卫
             return None
         session_factory = application.session_factory
-    from evoharness.knowledge.skill_scope_events import make_scope_guard
+    from zale.knowledge.skill_scope_events import make_scope_guard
 
     return make_scope_guard(session_factory, on_denial=cleanup_skill_caches)

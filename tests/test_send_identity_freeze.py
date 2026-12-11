@@ -22,12 +22,12 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from evoharness import outbox as core_outbox
-from evoharness.clock import utcnow
-from evoharness.governance import authorization, decisions
-from evoharness.ids import sha256_json
-from evoharness.models import Base, Outbox, OutboxStatus
-from evoharness.ports import TransportResult
+from zale import outbox as core_outbox
+from zale.clock import utcnow
+from zale.governance import authorization, decisions
+from zale.ids import sha256_json
+from zale.models import Base, Outbox, OutboxStatus
+from zale.ports import TransportResult
 
 POLICY = SimpleNamespace(
     deployment_mode="offline",

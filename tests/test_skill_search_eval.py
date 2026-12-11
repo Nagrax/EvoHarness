@@ -190,8 +190,8 @@ class FakeIsolation:
 
 
 def _make_budget(tmp_path: Path, *, space: str = "ops"):
-    from evoharness.governance import budget as de15
-    from evoharness.models import Base
+    from zale.governance import budget as de15
+    from zale.models import Base
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
 
@@ -236,7 +236,7 @@ def _skill_dir(tmp_path: Path) -> Path:
 def evo_root(tmp_path, monkeypatch):
     """隔离进化台账根（搜索命名空间/tier 审计/认证索引全部落 tmp）。"""
     root = tmp_path / "evo-root"
-    monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(root))
+    monkeypatch.setenv("ZALE_EVOLUTION_DIR", str(root))
     monkeypatch.setattr("agents.session.SESSION_DIR", tmp_path / "sessions")
     return root
 

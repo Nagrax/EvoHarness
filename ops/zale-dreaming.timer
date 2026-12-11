@@ -1,0 +1,11 @@
+[Unit]
+Description=Nightly trigger for Zale Dreaming knowledge reconciliation (02:30 local)
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=15m
+Persistent=true
+Unit=zale-dreaming.service
+
+[Install]
+WantedBy=timers.target

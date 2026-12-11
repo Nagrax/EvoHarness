@@ -21,7 +21,7 @@ SCOPE_B = {"tenant": "t2", "space": "s2", "owner": "bob"}
 def evolution(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     directory = tmp_path / "skill-evolution"
-    monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(directory))
+    monkeypatch.setenv("ZALE_EVOLUTION_DIR", str(directory))
     tiers.reset_tier_cache()
     yield directory
     tiers.reset_tier_cache()

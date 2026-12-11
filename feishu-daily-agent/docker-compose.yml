@@ -1,18 +1,18 @@
-# Compatibility entry; build the same complete EvoHarness image from the root.
+# Compatibility entry; build the same complete Zale image from the root.
 services:
   feishu-daily-agent:
     build:
       context: ..
       dockerfile: Dockerfile
-    image: evoharness:latest
+    image: zale:latest
     working_dir: /app/feishu-daily-agent
     entrypoint: [python, main.py]
     command: [run]
     restart: unless-stopped
     env_file: .env
     environment:
-      DATABASE_URL: ${EVOHARNESS_DATABASE_URL:-sqlite:////data/agent.db}
-      EVOHARNESS_DATABASE_URL: ${EVOHARNESS_DATABASE_URL:-sqlite:////data/agent.db}
+      DATABASE_URL: ${ZALE_DATABASE_URL:-sqlite:////data/agent.db}
+      ZALE_DATABASE_URL: ${ZALE_DATABASE_URL:-sqlite:////data/agent.db}
     volumes:
       - ./data:/data
     healthcheck:

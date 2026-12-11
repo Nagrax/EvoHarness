@@ -7,9 +7,9 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.knowledge import reconcile
-from evoharness.knowledge.reconcile import Evidence, ReconcileError
-from evoharness.models import Base
+from zale.knowledge import reconcile
+from zale.knowledge.reconcile import Evidence, ReconcileError
+from zale.models import Base
 
 
 @pytest.fixture()

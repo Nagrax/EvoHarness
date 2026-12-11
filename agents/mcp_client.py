@@ -10,8 +10,8 @@ MCP 客户端模块。
 - 每个 MCP 工具都会被包装成 `mcp__serverName__toolName` 形式，避免和本地工具重名。
 
 配置来源：
-- 全局配置：`~/.evoharness/settings.json`
-- 项目配置：`.evoharness/settings.json`
+- 全局配置：`~/.zale/settings.json`
+- 项目配置：`.zale/settings.json`
 - Claude Code 约定配置：`.mcp.json`
 
 配置格式示例：
@@ -27,6 +27,8 @@ MCP 客户端模块。
 """
 
 from __future__ import annotations
+
+from zale.compat import env_get, state_root
 
 import asyncio
 import json
@@ -291,7 +293,7 @@ class McpConnection:
         await self._send_request("initialize", {
             "protocolVersion": "2024-11-05",
             "capabilities": {},
-            "clientInfo": {"name": "evoharness", "version": "1.0.0"},
+            "clientInfo": {"name": "zale", "version": "1.0.0"},
         })
         # 初始化请求成功后，按 MCP 协议发送 initialized 通知。
         self._send_notification("notifications/initialized")
@@ -540,12 +542,12 @@ class McpManager:
         # 否则用户会以为这些 MCP server 正常工作，实际一个都没加载。
         self.config_errors = []
 
-        # 1. 全局配置：~/.evoharness/settings.json
-        global_path = Path.home() / ".evoharness" / "settings.json"
+        # 1. 全局配置：~/.zale/settings.json
+        global_path = state_root(Path.home()) / "settings.json"
         self._merge_config_file(global_path, merged)
 
-        # 2. 当前项目配置：<cwd>/.evoharness/settings.json
-        project_path = Path.cwd() / ".evoharness" / "settings.json"
+        # 2. 当前项目配置：<cwd>/.zale/settings.json
+        project_path = state_root(Path.cwd()) / "settings.json"
         self._merge_config_file(project_path, merged)
 
         # 3. Claude Code 约定配置：<cwd>/.mcp.json

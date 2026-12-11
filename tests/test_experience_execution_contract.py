@@ -5,11 +5,11 @@ import pytest
 from sqlalchemy import select
 
 from test_execution_knowledge import env
-from evoharness.models import Experience, Message, Source, Task
-from evoharness.organization.models import ChannelBinding, Membership
-from evoharness.knowledge.experience_bridge import sync_experience
-from evoharness.knowledge.models import KnowledgeClaim
-from evoharness.knowledge.retrieval import execution_index, read_indexed_claim, RetrievalError
+from zale.models import Experience, Message, Source, Task
+from zale.organization.models import ChannelBinding, Membership
+from zale.knowledge.experience_bridge import sync_experience
+from zale.knowledge.models import KnowledgeClaim
+from zale.knowledge.retrieval import execution_index, read_indexed_claim, RetrievalError
 
 
 def seed(session, *, version=1, answer='先检查网关限流'):
@@ -95,7 +95,7 @@ def test_explicit_wrong_organization_is_rejected_without_claim(env):
     app, _, _, _, _ = env
     with app.transaction() as session:
         row, _ = seed(session)
-        from evoharness.knowledge.service import KnowledgeError
+        from zale.knowledge.service import KnowledgeError
         with pytest.raises(KnowledgeError, match='claim_source_scope_mismatch'):
             sync_experience(session, row, org_id='other-org')
         assert not list(session.scalars(select(KnowledgeClaim).where(
@@ -108,7 +108,7 @@ def test_unknown_visibility_is_never_promoted_to_public_knowledge(env):
         row,_=seed(session)
         row.visibility='unclassified'
         session.flush()
-        from evoharness.knowledge.service import KnowledgeError
+        from zale.knowledge.service import KnowledgeError
         with pytest.raises(KnowledgeError,match='claim_source_unavailable'):
             sync_experience(session,row)
         assert not list(session.scalars(select(KnowledgeClaim).where(

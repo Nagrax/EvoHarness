@@ -10,8 +10,8 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.models import Base
-from evoharness.work import intake_journal
+from zale.models import Base
+from zale.work import intake_journal
 
 
 @pytest.fixture()
@@ -88,7 +88,7 @@ def test_task_intake_exposes_product_journal_hook():
 
 
 def test_iterate_product_journal_factory_off_by_default(monkeypatch):
-    monkeypatch.delenv("EVOHARNESS_INTAKE_PRODUCT_JOURNAL", raising=False)
+    monkeypatch.delenv("ZALE_INTAKE_PRODUCT_JOURNAL", raising=False)
     from integration import iterate
     assert iterate._intake_journal_factory() is None
 
@@ -100,8 +100,8 @@ def test_iterate_product_journal_factory_opt_in(tmp_path, monkeypatch):
     engine = create_engine("sqlite:///" + db.as_posix(), future=True)
     Base.metadata.create_all(engine)
     engine.dispose()
-    monkeypatch.setenv("EVOHARNESS_INTAKE_PRODUCT_JOURNAL", "1")
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL", "sqlite:///" + db.as_posix())
+    monkeypatch.setenv("ZALE_INTAKE_PRODUCT_JOURNAL", "1")
+    monkeypatch.setenv("ZALE_DATABASE_URL", "sqlite:///" + db.as_posix())
     from integration import iterate
     factory = iterate._intake_journal_factory()
     assert factory is not None

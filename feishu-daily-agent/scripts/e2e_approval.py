@@ -74,7 +74,7 @@ def main() -> int:
     transport = get_transport()
     receipt = transport.reply_text(
         real_message,
-        "自检回执：EvoHarness 回复通道可用（可忽略本条）。",
+        "自检回执：Zale 回复通道可用（可忽略本条）。",
         idempotency_key=f"selfcheck-{int(__import__('time').time())}",
     )
     print(f"② 发送: outcome={receipt.outcome} receipt={receipt.receipt_id[-8:] or '-'} err={receipt.error[:100]}")

@@ -12,7 +12,7 @@ from app.models import Experience, Message, Source
 @pytest.fixture
 def projection(settings, monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "feishu_owner_open_id", "ou_a")
-    monkeypatch.setenv("EVOHARNESS_SKILLS_ROOT", str(tmp_path / "skills"))
+    monkeypatch.setenv("ZALE_SKILLS_ROOT", str(tmp_path / "skills"))
     return tmp_path
 
 
@@ -47,7 +47,7 @@ def test_long_projection_root_publishes_private_content_and_scope_binding(projec
     root = projection / "long-skills"
     while len(str(root)) < 250:
         root = root / "long-projection-segment"
-    monkeypatch.setenv("EVOHARNESS_SKILLS_ROOT", str(root))
+    monkeypatch.setenv("ZALE_SKILLS_ROOT", str(root))
     scopes = []
     with session_scope() as session:
         for owner, answer in [("ou_a", "LONG-A-PRIVATE"), ("ou_b", "LONG-B-PRIVATE")]:
@@ -118,7 +118,7 @@ def test_paused_latest_version_does_not_resurrect_old_answer(projection):
 
 
 def test_projection_metadata_idempotency_no_loop_and_no_environment_switch(projection):
-    before = {key: os.environ.get(key) for key in ("HOME", "USERPROFILE", "EVOHARNESS_EVOLUTION_DIR")}
+    before = {key: os.environ.get(key) for key in ("HOME", "USERPROFILE", "ZALE_EVOLUTION_DIR")}
     payload = [{"id": 1, "question": "年假", "answer": "ANSWER", "status": "candidate"}]
     skill_bridge.sync_domain("hr", payload)
     path = projection / "skills/feishu-hr/SKILL.md"
@@ -178,7 +178,7 @@ def test_native_evolution_cannot_rewrite_source_managed_projection(projection):
 
 
 def test_holdout_does_not_even_bind_projection_root(projection, monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_HOLDOUT_READONLY", "1")
+    monkeypatch.setenv("ZALE_HOLDOUT_READONLY", "1")
     result = skill_bridge.sync_domain("hr", [{"id": 1, "question": "年假", "answer": "HELDOUT"}])
     assert result.action == "skipped"
     assert not (projection / "skills").exists()

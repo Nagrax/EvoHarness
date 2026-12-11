@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import asyncio
 import json
 import logging
@@ -56,7 +58,7 @@ def resolve_sub_agent_config(agent_type: str) -> dict:
     """DE-40 最小接线：工作执行引擎类型走受限工作配置，其余类型行为不变。
 
     - work_executor：调度器选出的工作项经现有执行循环运行时使用
-      get_work_executor_engine_config（工具白名单与 evoharness.work.executor
+      get_work_executor_engine_config（工具白名单与 zale.work.executor
       一致，禁递归创建子代理），不重写执行循环；
     - 其他类型（含 explore/plan/general 与自定义）仍走 get_sub_agent_config。
     """
@@ -83,28 +85,28 @@ def _safe_utf8_text(value: object) -> str:
 
 
 def _env_flag(name: str, default: bool = False) -> bool:
-    raw = os.environ.get(name)
+    raw = env_get(name)
     if raw is None:
         return default
     return str(raw).strip().lower() in {"1", "true", "yes", "on"}
 
 
 def _memory_prefetch_disabled() -> bool:
-    """EVOHARNESS_DISABLE_MEMORY_PREFETCH=1 关闭记忆预取。
+    """ZALE_DISABLE_MEMORY_PREFETCH=1 关闭记忆预取。
 
     这是"轻量 harness design vs 重封装 design"对照的真实开关：
     关掉后每轮少一次旁路模型调用，理论上省 token（是否更划算要实测，不能假设）。
     """
-    return _env_flag("EVOHARNESS_DISABLE_MEMORY_PREFETCH")
+    return _env_flag("ZALE_DISABLE_MEMORY_PREFETCH")
 
 
 def _tool_hints_disabled() -> bool:
-    """EVOHARNESS_DISABLE_TOOL_HINTS=1 关闭工具安全注解注入。
+    """ZALE_DISABLE_TOOL_HINTS=1 关闭工具安全注解注入。
 
     提示注入会让系统提示变长（成本）、但可能帮助模型避免危险调用（收益）。
     做成开关才能在真实任务上量出这一取舍。
     """
-    return _env_flag("EVOHARNESS_DISABLE_TOOL_HINTS")
+    return _env_flag("ZALE_DISABLE_TOOL_HINTS")
 
 
 def denied_tool_result(kind: str, detail: str = "") -> str:
@@ -201,8 +203,8 @@ def _get_context_windows(model:str)->int:
     # 未知模型的 fallback 取保守值：窗口高估会直接 413 崩任务（不可恢复），
     # 低估只是提前折叠（可恢复）——不对称错误结构决定了宁可低估。
     # GAIA 实测 12 题 413 即 200k 高估 fallback 所致。已知模型条目高于此值时
-    # 仍以条目为准；可用 EVOHARNESS_CONTEXT_WINDOW 显式覆盖（换 API/代理时）。
-    env_override = os.environ.get("EVOHARNESS_CONTEXT_WINDOW")
+    # 仍以条目为准；可用 ZALE_CONTEXT_WINDOW 显式覆盖（换 API/代理时）。
+    env_override = env_get("ZALE_CONTEXT_WINDOW")
     if env_override and env_override.strip().isdigit():
         return int(env_override)
     return MODEL_CONTEXT.get(model, 128000)
@@ -218,7 +220,7 @@ def _env_float(name: str, default: float, *, lo: float = 0.0, hi: float = 1.0) -
     折叠触发点是 Harness² 的核心可优化轴：晚折叠→token 高但状态更全，
     早折叠→省 token 但可能丢状态。把它做成真实可配置，实验才有意义。
     """
-    raw = os.environ.get(name)
+    raw = env_get(name)
     if raw is None:
         return default
     try:
@@ -231,7 +233,7 @@ def _env_float(name: str, default: float, *, lo: float = 0.0, hi: float = 1.0) -
 
 
 # 折叠触发线：0.70 默认（70% 占用即硬折叠）
-AUTO_COMPACT_THRESHOLD = _env_float("EVOHARNESS_AUTO_COMPACT_THRESHOLD", 0.70, lo=0.1, hi=0.95)
+AUTO_COMPACT_THRESHOLD = _env_float("ZALE_AUTO_COMPACT_THRESHOLD", 0.70, lo=0.1, hi=0.95)
 SNIP_PLACEHOLDER = "[Content snipped - re-read if needed]"
 SNIPPABLE_TOOLS = {"read_file", "grep_search", "list_files", "run_shell"}
 MICROCOMPACT_IDLE_S = 5 * 60  # 5 minutes
@@ -242,7 +244,7 @@ KEEP_RECENT_RESULTS = 3
 def _fold_keep_recent_turns() -> int:
     """E-05 尾部保留：折叠时保留最近完整轮数（默认 0 = 沿用整段折叠的旧行为，逐次读取 env）。"""
     try:
-        return max(0, int(str(os.environ.get("EVOHARNESS_FOLD_KEEP_RECENT_TURNS", "0")).strip()))
+        return max(0, int(str(env_get("ZALE_FOLD_KEEP_RECENT_TURNS", "0")).strip()))
     except (TypeError, ValueError):
         return 0
 
@@ -284,12 +286,12 @@ def _to_openai_tools(tools: list[ToolDef]) -> list[dict]:
     ]
 
 
-BUDGET_BYPASS_ENV = "EVOHARNESS_ORG_BUDGET_ENFORCE"
+BUDGET_BYPASS_ENV = "ZALE_ORG_BUDGET_ENFORCE"
 
 
 def _budget_bypass_forbidden() -> bool:
     """组织模式：SDK 直连旁路必须被阻断（DE-15）；调用方应注入网关感知端口。"""
-    return os.environ.get(BUDGET_BYPASS_ENV, "").strip().lower() in {
+    return env_get(BUDGET_BYPASS_ENV, "").strip().lower() in {
         "1", "true", "on", "yes"}
 
 
@@ -445,7 +447,7 @@ class Agent:
             if openai is None:
                 raise ImportError("openai SDK 未安装：openai 协议真实客户端不可用"
                                   "（可注入 sdk_client 或安装 openai）")
-            effective_key = api_key or os.environ.get("EVOHARNESS_LOCAL_PLACEHOLDER_KEY", "local-no-key")
+            effective_key = api_key or env_get("ZALE_LOCAL_PLACEHOLDER_KEY", "local-no-key")
             self._openai_client = openai.AsyncOpenAI(base_url=api_base, api_key=effective_key)
             self._anthropic_client = None
             self._openai_messages.append({"role": "system", "content": self._system_prompt})
@@ -500,7 +502,7 @@ class Agent:
 
     #生成一个用于保存 AI 计划（Plan）的 Markdown 文件的绝对路径。
     def _generate_plan_file_path(self) -> str:
-        d = Path.home() / ".evoharness" / "plans"
+        d = state_root(Path.home()) / "plans"
         d.mkdir(parents=True, exist_ok=True)
         return str(d / f"plan-{self.session_id}.md")
 
@@ -1172,9 +1174,9 @@ class Agent:
         return self.permission_mode in {"bypassPermissions", "acceptEdits"}
 
     def _online_evolution_enabled(self) -> bool:
-        if os.environ.get("EVOHARNESS_HOLDOUT_READONLY", "0").strip().lower() in {"1", "true", "yes", "on"}:
+        if env_get("ZALE_HOLDOUT_READONLY", "0").strip().lower() in {"1", "true", "yes", "on"}:
             return False
-        raw = os.environ.get("EVOHARNESS_AUTO_SKILL_EVOLUTION", "1").strip().lower()
+        raw = env_get("ZALE_AUTO_SKILL_EVOLUTION", "1").strip().lower()
         return raw not in {"0", "false", "no", "off"}
 
     def _schedule_background_skill_task(self, coro) -> None:
@@ -1204,7 +1206,7 @@ class Agent:
             await asyncio.gather(*tasks, return_exceptions=True)
 
     def _pop_pending_skill_extraction_window(self, next_user_feedback: str) -> dict[str, Any] | None:
-        if os.environ.get("EVOHARNESS_HOLDOUT_READONLY", "0").strip().lower() in {"1", "true", "yes", "on"}:
+        if env_get("ZALE_HOLDOUT_READONLY", "0").strip().lower() in {"1", "true", "yes", "on"}:
             self._pending_skill_extraction_window = None
             return None
         pending = self._pending_skill_extraction_window
@@ -1271,7 +1273,7 @@ class Agent:
         assistant_text: str,
         retrieved_reference: dict[str, Any] | None,
     ) -> None:
-        if os.environ.get("EVOHARNESS_HOLDOUT_READONLY", "0").strip().lower() in {"1", "true", "yes", "on"}:
+        if env_get("ZALE_HOLDOUT_READONLY", "0").strip().lower() in {"1", "true", "yes", "on"}:
             return
         if not original_user_message.strip() or not assistant_text.strip():
             return
@@ -1355,7 +1357,7 @@ class Agent:
             retrieved_reference=window.get("retrieved_reference") or None,
             hint=str(window.get("hint") or ""),
             confirm_write=self._confirm_online_skill_write if interactive_confirm else self._confirm_background_online_skill_write,
-            target=os.environ.get("EVOHARNESS_AUTO_SKILL_TARGET", "project"),
+            target=env_get("ZALE_AUTO_SKILL_TARGET", "project"),
         )
         if result.get("ok"):
             self._finish_extraction_window(
@@ -1567,7 +1569,7 @@ class Agent:
         if isinstance(data.get("foldedSessionMemories"), list):
             self._folded_session_memories = _sanitize_for_utf8(data["foldedSessionMemories"])
         try:
-            if os.environ.get("EVOHARNESS_HOLDOUT_READONLY", "0").strip().lower() in {"1", "true", "yes", "on"}:
+            if env_get("ZALE_HOLDOUT_READONLY", "0").strip().lower() in {"1", "true", "yes", "on"}:
                 record = extraction_store.load_window(self.session_id)
             else:
                 record = extraction_store.recover_window(
@@ -1829,7 +1831,7 @@ class Agent:
         return len(self._openai_messages) if self.use_openai else len(self._anthropic_messages)
 
     def _auto_save(self) -> None:
-        if os.environ.get("EVOHARNESS_HOLDOUT_READONLY", "0").strip().lower() in {"1", "true", "yes", "on"}:
+        if env_get("ZALE_HOLDOUT_READONLY", "0").strip().lower() in {"1", "true", "yes", "on"}:
             return
         try:
             save_session(self.session_id, {
@@ -1874,7 +1876,7 @@ class Agent:
         # E-05 对照组 S1（无折叠）：显式禁用一切自动压缩/折叠。
         # 只挡"自动"路径——模型/用户主动调用 compact_context 工具仍可用，
         # 保证策略对照测的是"被动压缩策略"，不是"完全失去压缩能力"。
-        if _env_flag("EVOHARNESS_DISABLE_AUTO_FOLD"):
+        if _env_flag("ZALE_DISABLE_AUTO_FOLD"):
             return
         if self._loop_stages_active:
             # 阶段机激活：70% 硬线改道为强制收段（LLM 交接，status=split）——
@@ -2163,7 +2165,7 @@ class Agent:
         if (len (result.encode())) <= THRESHOLD:
             return result
 
-        d = Path.home() / ".evoharness" / "tool-results"
+        d = state_root(Path.home()) / "tool-results"
         d.mkdir(parents=True, exist_ok=True)
         filename = f"{int(time.time() * 1000)}-{tool_name}.txt"
         filepath = d / filename
@@ -2475,7 +2477,7 @@ class Agent:
 
         # 异步内存预取：主 agent 才需要查 memory，sub agent 不额外注入记忆。
         # 这里只启动后台任务，不阻塞当前模型调用流程。
-        # EVOHARNESS_DISABLE_MEMORY_PREFETCH=1 可关闭整条预取（试验场：轻量设计对照用）。
+        # ZALE_DISABLE_MEMORY_PREFETCH=1 可关闭整条预取（试验场：轻量设计对照用）。
         memory_prefetch:MemoryPrefetch | None = None
         if not self.is_sub_agent and not _memory_prefetch_disabled():
             sq = self._build_side_query(label="memory_recall")
@@ -3053,7 +3055,7 @@ class Agent:
         # 部分第三方 OpenAI-compatible 网关的流式实现有缺陷（content 双发、
         # reasoning 泄漏进 content、usage chunk 序列化报错）。设置 NO_STREAM=1
         # 可回退为非流式请求：一次拿到完整回复，输出体验从打字机变为整段显示。
-        if os.environ.get("NO_STREAM") == "1":
+        if env_get("NO_STREAM") == "1":
             return await self._call_openai_nostream()
 
         async def _do():

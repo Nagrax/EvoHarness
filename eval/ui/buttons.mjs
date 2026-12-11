@@ -1,4 +1,4 @@
-// EvoHarness 前端逐按钮真实点击评测器（迭代闭环用）
+// Zale 前端逐按钮真实点击评测器（迭代闭环用）
 //
 // 用法（在含 puppeteer-core 的目录下运行）：
 //   node evo_ui_buttons.mjs --base http://127.0.0.1:8899 --tag ui-v1 [--only "模型设置"]

@@ -21,8 +21,8 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from evoharness.api import open_api
-from evoharness.organization import access
+from zale.api import open_api
+from zale.organization import access
 from server import app as web
 from server import workspace
 
@@ -91,8 +91,8 @@ class Space:
 def space(tmp_path, monkeypatch):
     api = open_api(f"sqlite:///{tmp_path / 'workspace.sqlite'}", artifacts_dir=tmp_path / "artifacts",
                    acceptance_policy="strict")
-    monkeypatch.setenv("EVOHARNESS_SKILLS_ROOT", str(tmp_path / "skills"))
-    monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(tmp_path / "evolution"))
+    monkeypatch.setenv("ZALE_SKILLS_ROOT", str(tmp_path / "skills"))
+    monkeypatch.setenv("ZALE_EVOLUTION_DIR", str(tmp_path / "evolution"))
     monkeypatch.setattr(web, "_get_work_api", lambda: api)
     monkeypatch.setattr(web, "HOSTED_PRINCIPALS", {})
     monkeypatch.setattr(workspace, "ORIGIN", ORIGIN)
@@ -330,7 +330,7 @@ def test_org_view_names_human_members_by_account_username(space):
     assert all("display_name" not in row for row in data["memberships"] if row["principal_kind"] != "human")
     assert "配送助理" in [row["display_name"] for row in data["employees"]]
     # 不经 HTTP 入口（根 CLI 直接调 org_view）保持原契约，不多出字段
-    from evoharness.__main__ import org_view
+    from zale.__main__ import org_view
     plain = org_view(space.api, org_id=space.org_id)
     assert plain["ok"], plain
     assert all("display_name" not in row for row in plain["data"]["memberships"]

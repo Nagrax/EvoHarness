@@ -21,7 +21,7 @@ def evolution(tmp_path, monkeypatch):
     (directory / "online-eval").mkdir(parents=True)
     (directory / "online-eval" / "status_map.json").write_text(
         json.dumps({"statuses": {"deploy": "healthy"}}), encoding="utf-8")
-    monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(directory))
+    monkeypatch.setenv("ZALE_EVOLUTION_DIR", str(directory))
     status._cached_status_map = None
     status._cached_status_mtime = -1.0
     tiers.reset_tier_cache()

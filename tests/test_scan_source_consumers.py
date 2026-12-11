@@ -6,7 +6,7 @@ def test_only_source_consumers_determine_coverage_gaps(tmp_path, monkeypatch):
     module = tmp_path / 'agents' / 'unused.py'
     module.parent.mkdir()
     module.write_text('value = 1\n', encoding='utf-8')
-    for directory in ['eval/runs/run-1', 'scratch', 'data', '.evoharness', '.venv', 'node_modules']:
+    for directory in ['eval/runs/run-1', 'scratch', 'data', '.zale', '.venv', 'node_modules']:
         path = tmp_path / directory / 'consumer.py'
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text('import agents.unused\n', encoding='utf-8')

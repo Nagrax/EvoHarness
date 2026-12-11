@@ -2,8 +2,8 @@
 → R07 产物完整性验收 → Task done。
 
 对应独立审核 R03/P1（"排队成功不等于数字员工开始工作"）的核心交付：
-- 全链从根入口 ``python -m evoharness init``（合成组织）起步，经 application
-  组装层建单/批准/派工，由 ``evoharness.work.worker.WorkWorker`` 真实消费队列；
+- 全链从根入口 ``python -m zale init``（合成组织）起步，经 application
+  组装层建单/批准/派工，由 ``zale.work.worker.WorkWorker`` 真实消费队列；
 - ``RestrictedAgentAdapter`` + ``FakeProvider``（脚本化回复，不触网）在隔离
   工作区执行：工具白名单/写根 guard 硬约束、DE-29 每 Run 独立沙箱根、
   真实检查运行器、R07 检查回执；
@@ -28,18 +28,18 @@ from sqlalchemy import select
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evoharness.__main__ import main as root_main
-from evoharness.api import WorkApi
-from evoharness.application import Application
-from evoharness.clock import utcnow as real_utcnow
-from evoharness.governance import budget, budget_gateway
-from evoharness.governance.budget_gateway import BudgetGateway, NoBudgetRecord
-from evoharness.governance.models import BudgetReservation
-from evoharness.work import execution
-from evoharness.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
-from evoharness.work.models import ArtifactReceipt, ExecutionRun
-from evoharness.work.worker import WorkWorker, WorkerConfig
-from evoharness.workflows.code_fix import ScriptTestRunner
+from zale.__main__ import main as root_main
+from zale.api import WorkApi
+from zale.application import Application
+from zale.clock import utcnow as real_utcnow
+from zale.governance import budget, budget_gateway
+from zale.governance.budget_gateway import BudgetGateway, NoBudgetRecord
+from zale.governance.models import BudgetReservation
+from zale.work import execution
+from zale.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
+from zale.work.models import ArtifactReceipt, ExecutionRun
+from zale.work.worker import WorkWorker, WorkerConfig
+from zale.workflows.code_fix import ScriptTestRunner
 from ops.single_active import SingleActiveRefused
 
 CHECK_SCRIPT = ("import pathlib, sys; "

@@ -23,21 +23,21 @@ import pytest
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.api import WorkApi
-from evoharness.application import Application
-from evoharness.governance import authorization, budget, decisions
-from evoharness.governance.authorization import AuthorizationError
-from evoharness.governance.budget import BudgetError
-from evoharness.governance.decisions import GovernanceError
-from evoharness.governance.models import Decision
-from evoharness.models import Base, OutboxStatus, Task, TaskStatus
-from evoharness.organization import service as org
-from evoharness.organization.models import Assignment, Position, TenureReceipt
-from evoharness.organization.service import AuthenticatedPrincipal, OrganizationError
-from evoharness.outbox import enqueue
-from evoharness.work import acceptance, execution, service as work_service, supplements
-from evoharness.work.acceptance import AcceptanceError
-from evoharness.work.models import ExecutionRun
+from zale.api import WorkApi
+from zale.application import Application
+from zale.governance import authorization, budget, decisions
+from zale.governance.authorization import AuthorizationError
+from zale.governance.budget import BudgetError
+from zale.governance.decisions import GovernanceError
+from zale.governance.models import Decision
+from zale.models import Base, OutboxStatus, Task, TaskStatus
+from zale.organization import service as org
+from zale.organization.models import Assignment, Position, TenureReceipt
+from zale.organization.service import AuthenticatedPrincipal, OrganizationError
+from zale.outbox import enqueue
+from zale.work import acceptance, execution, service as work_service, supplements
+from zale.work.acceptance import AcceptanceError
+from zale.work.models import ExecutionRun
 
 OWNER = AuthenticatedPrincipal(principal_id="founder", tenant_id="tn", app_id="app",
                                authenticated=True,
@@ -71,7 +71,7 @@ def env(tmp_path):
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     with factory.begin() as session:
-        org.bootstrap_organization(session, OWNER, org_id="org", title="EvoHarness",
+        org.bootstrap_organization(session, OWNER, org_id="org", title="Zale",
                                    membership_id="m0", budget_limit=100)
         org.create_unit(session, OWNER, org_id="org", unit_id="dev", title="研发")
         org.create_space(session, OWNER, org_id="org", space_id="support", title="支持")
@@ -467,7 +467,7 @@ def test_side_effect_free_steps_do_not_require_repeated_confirmation(env):
 
 
 def test_budget_breaker_and_pause_share_governance_and_run_state(env):
-    from evoharness.governance.models import BudgetLimit
+    from zale.governance.models import BudgetLimit
     with env.factory.begin() as session:
         budget.set_limit(session, scope_kind="org", scope_id="org", limit_tokens=100)
     with env.factory.begin() as session:

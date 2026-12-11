@@ -1,0 +1,21 @@
+[Unit]
+Description=Zale task Worker
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=zale
+Group=zale
+WorkingDirectory=/opt/zale/current
+EnvironmentFile=/etc/zale/runtime.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/zale-tools/venv/bin/python -m zale worker --daemon --profile live
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=180
+UMask=0077
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

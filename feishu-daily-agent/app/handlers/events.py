@@ -121,7 +121,7 @@ def persist_event(incoming: IncomingMessage, *, event_id: str = "") -> tuple[boo
         if not result.accepted:
             return False, result.reason, False
         ingested = intake.ingest_message(session, incoming, source=result.source)
-        from evoharness.work.event_sources import feishu_message
+        from zale.work.event_sources import feishu_message
         feishu_message(session, ingested.message, result.source, app_id=get_settings().feishu_app_id)
         return True, result.reason, result.should_process
 

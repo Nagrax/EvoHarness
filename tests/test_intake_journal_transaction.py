@@ -13,8 +13,8 @@ import pytest
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.models import Base, Task
-from evoharness.work import intake_journal
+from zale.models import Base, Task
+from zale.work import intake_journal
 
 
 def _message(mid: str, *, create_time: int = 1, row_id: int = 1,

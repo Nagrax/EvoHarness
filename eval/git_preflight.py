@@ -7,7 +7,7 @@
 2. `.env` / `*.key` / `*.pem`
 3. 浏览器 profile（cookie / localStorage / 登录态）
 4. 大型产物（单文件 > 5MB 的抓取页 / 包）
-5. 运行产物目录（eval/runs、.evoharness 的会话数据）
+5. 运行产物目录（eval/runs、.zale 的会话数据）
 
 本脚本做三件事：
 ① 扫描 **未跟踪 + 已修改** 文件里的敏感模式
@@ -17,9 +17,12 @@
 from __future__ import annotations
 
 import json
+import ast
+import io
 import re
 import subprocess
 import sys
+import tokenize
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -31,7 +34,7 @@ SENSITIVE_PATH = [
     r"\.key$", r"\.pem$", r"\.p12$", r"\.pfx$",
     r"LIVE_BUDGET\.json$",
     # 凭据「文件」仍是高危，但不能再按裸子串 `credentials` 判——那样会把源码目录
-    # `evoharness/credentials/`（EH-12 的 SecretRef 存储模块）也算成敏感路径，
+    # `zale/credentials/`（EH-12 的 SecretRef 存储模块）也算成敏感路径，
     # 使 legit 的源码文件永远无法通过 preflight（复核 B1）。这里只匹配
     # 文件名/后缀形态，不匹配目录段：`credentials/`、`credentials/store.py` 不命中，
     # `credentials.json`、`deploy.credentials`、`*credential*.json` 仍命中。
@@ -42,7 +45,7 @@ SENSITIVE_PATH = [
     r"(^|/)\.ssh/",
     r"id_rsa",
     r"cookies?\.(json|txt)$",
-    r"\.evoharness/",
+    r"\.(?:zale|evoharness)/",
     r"^eval/runs/",
     r"^eval/data/",
     r"(^|/)node_modules/",
@@ -56,13 +59,52 @@ SECRET_PATTERNS = [
     (r"AKIA[0-9A-Z]{16}", "aws access key"),
     (r"ghp_[A-Za-z0-9]{20,}", "github token"),
     (r"-----BEGIN (RSA |EC )?PRIVATE KEY-----", "private key"),
-    (r"(?i)api[_-]?key\s*[:=]\s*['\"][^'\"]{12,}", "api_key assignment"),
-    (r"(?i)password\s*[:=]\s*['\"][^'\"]{8,}", "password assignment"),
+    (r"""(?i)api[_-]?key\s*[:=]\s*["'][^"'\r\n]{12,}""", "api_key assignment"),
+    (r"""(?i)password\s*[:=]\s*["'][^"'\r\n]{8,}""", "password assignment"),
     (r"(?i)bearer\s+[A-Za-z0-9._-]{20,}", "bearer token"),
 ]
 
 SKIP_DIRS = {".git", "node_modules", "__pycache__", ".pytest_cache"}
 BIG_FILE = 5 * 1024 * 1024
+
+
+def secret_labels(text: str, *, python_source: bool = False) -> list[str]:
+    """Keep real assignment detection, distinguishing Python parser literals.
+
+    A setting-name literal is distinct from an assigned credential value.
+    When a match starts inside a Python literal, inspect its decoded contents;
+    embedded configuration secrets remain detectable, without joining source
+    code after the literal onto a phantom credential value.
+    """
+    strings = []
+    if python_source:
+        offsets = [0]
+        for line in text.splitlines(keepends=True):
+            offsets.append(offsets[-1] + len(line))
+        try:
+            for token in tokenize.generate_tokens(io.StringIO(text).readline):
+                if token.type == tokenize.STRING:
+                    strings.append((offsets[token.start[0]-1] + token.start[1],
+                                    offsets[token.end[0]-1] + token.end[1], token.string))
+        except (tokenize.TokenError, IndentationError, SyntaxError):
+            strings = []  # malformed source still receives the raw scan
+    found = []
+    for pattern, label in SECRET_PATTERNS:
+        for match in re.finditer(pattern, text):
+            literal = next((value for start, end, value in strings
+                            if start <= match.start() < end), None)
+            if literal is not None and label in {"api_key assignment", "password assignment"}:
+                try:
+                    value = ast.literal_eval(literal)
+                    if isinstance(value, bytes):
+                        value = value.decode("utf-8", errors="replace")
+                    if isinstance(value, str) and not re.search(pattern, value):
+                        continue
+                except (ValueError, SyntaxError):
+                    pass  # retain the original finding if decoding fails
+            found.append(label)
+            break
+    return found
 
 
 def git(*args: str) -> str:
@@ -124,10 +166,9 @@ def main() -> int:
             text = path.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
-        for pattern, label in SECRET_PATTERNS:
-            if re.search(pattern, text):
-                secrets.append({"path": rel, "kind": label})
-                break
+        labels = secret_labels(text, python_source=path.suffix.lower() in {".py", ".pyw"})
+        if labels:
+            secrets.append({"path": rel, "kind": labels[0]})
 
     report = {
         "ok": not (sensitive or secrets or big),

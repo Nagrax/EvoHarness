@@ -18,7 +18,7 @@
   python eval/human_gate.py h1-plan --out eval/runs/human-gates
   python eval/human_gate.py h2-plan --attribution eval/runs/attribution-20261121 --out eval/runs/human-gates --sample 20
   python eval/human_gate.py h2-check eval/runs/human-gates/h2-review.json
-  python eval/human_gate.py h3-check --db /var/lib/evoharness/org.db
+  python eval/human_gate.py h3-check --db /var/lib/zale/org.db
 """
 from __future__ import annotations
 

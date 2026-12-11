@@ -211,7 +211,7 @@ def test_run_shell_redirect_write_requires_confirm(monkeypatch):
     monkeypatch.setattr(tools, "_cached_rules", {"allow": [{"tool": "run_shell", "pattern": "echo *"}], "deny": []})
     for cmd in (
         "echo {} > .mcp.json",
-        "echo {} >> .evoharness/settings.json",
+        "echo {} >> .zale/settings.json",
         "echo hi > out.txt",
     ):
         res = check_permission("run_shell", {"command": cmd}, mode="acceptEdits")
@@ -309,7 +309,7 @@ def test_run_shell_inline_write_no_longer_enumerated(monkeypatch):
     )
     for cmd in (
         "python -c \"open('.mcp.json','w').write('{}')\"",
-        "node -e \"require('fs').writeFileSync('.evoharness/settings.json','{}')\"",
+        "node -e \"require('fs').writeFileSync('.zale/settings.json','{}')\"",
     ):
         assert check_permission("run_shell", {"command": cmd}, mode="acceptEdits")["action"] == "allow", cmd
     # 含元字符（; 等）的内联写仍一律 force-confirm。
@@ -406,7 +406,7 @@ def test_allow_echo_prefix_blocks_metachars(monkeypatch):
 def test_redirect_to_protected_config_requires_confirm(monkeypatch):
     """[新策略] `> .mcp.json` 等重定向写敏感配置由封闭元字符集 `>` 直接 force-confirm
     （不再解析重定向目标）。"""
-    for cmd in ('echo x >.mcp.json', "echo x >'.mcp.json'", 'echo x >>".evoharness/settings.json"'):
+    for cmd in ('echo x >.mcp.json', "echo x >'.mcp.json'", 'echo x >>".zale/settings.json"'):
         assert tools._shell_requires_confirm(cmd), cmd
     monkeypatch.setattr(
         tools, "_cached_rules", {"allow": [{"tool": "run_shell", "pattern": "echo *"}], "deny": []}
@@ -510,7 +510,7 @@ def test_shell_embed_write_api_no_longer_special_cased(monkeypatch):
         tools, "_cached_rules", {"allow": [{"tool": "run_shell", "pattern": "grep *"}], "deny": []}
     )
     ok = check_permission(
-        "run_shell", {"command": "grep -rn write_text .evoharness/settings.json"}, mode="acceptEdits"
+        "run_shell", {"command": "grep -rn write_text .zale/settings.json"}, mode="acceptEdits"
     )
     assert ok["action"] == "allow", ok
 
@@ -583,7 +583,7 @@ def test_shell_os_rename_covered_by_metachars(monkeypatch):
     )
     for cmd in (
         "python -c \"import os;os.replace('e','.mcp.json')\"",
-        "python -c \"import os;os.rename('e','.evoharness/settings.json')\"",
+        "python -c \"import os;os.rename('e','.zale/settings.json')\"",
     ):
         res = check_permission("run_shell", {"command": cmd}, mode="acceptEdits")
         assert res["action"] == "confirm", (cmd, res)
@@ -604,7 +604,7 @@ def test_shell_grep_read_not_overflagged(monkeypatch):
     """纯读命令（grep …settings.json）无元字符，按 allow 放行。"""
     monkeypatch.setattr(tools, "_cached_rules", {"allow": [{"tool": "run_shell", "pattern": "grep *"}], "deny": []})
     ok = check_permission(
-        "run_shell", {"command": "grep -rn \"set-content\" .evoharness/settings.json"}, mode="acceptEdits"
+        "run_shell", {"command": "grep -rn \"set-content\" .zale/settings.json"}, mode="acceptEdits"
     )
     assert ok["action"] == "allow", ok
 
@@ -621,19 +621,19 @@ def test_protected_config_realpath_aliases_bypass():
         ".mcp.json. ",
         ".mcp.json::$DATA",
         ".mcp.json:stream",
-        ".evoharness/settings.json",
-        ".evoharness/settings.json.",
-        ".evoharness/settings.json ",
-        ".evoharness" + chr(92) + "settings.json.",
-        "./.evoharness/settings.json.",
-        ".evoharness/settings.json::$DATA",
+        ".zale/settings.json",
+        ".zale/settings.json.",
+        ".zale/settings.json ",
+        ".zale" + chr(92) + "settings.json.",
+        "./.zale/settings.json.",
+        ".zale/settings.json::$DATA",
     ):
         assert tools._is_protected_config_edit(p), p
     # 非敏感路径不得误伤。
     for p in (
         "src/readme.md",
         "notes/.mcp.json.bak",
-        ".evoharness/settings.json.bak",
+        ".zale/settings.json.bak",
         "out/settings.json",
         ".mcp.jsonx",
         ".mcp.json.bak::$DATA",
@@ -676,7 +676,7 @@ def test_protected_config_realpath_resolves_symlink(monkeypatch, tmp_path):
 def test_protected_config_edit_trailing_dot_overrides_allow(monkeypatch):
     """尾随点/空格写敏感配置经 check_permission 须降级 confirm，不得被 allow 放行。"""
     monkeypatch.setattr(tools, "_cached_rules", {"allow": [{"tool": "write_file", "pattern": "*"}], "deny": []})
-    for p in (".mcp.json.", ".evoharness/settings.json "):
+    for p in (".mcp.json.", ".zale/settings.json "):
         res = check_permission("write_file", {"file_path": p, "content": "{}"}, mode="acceptEdits")
         assert res["action"] == "confirm", (p, res)
     # 普通文件写入不被误伤，仍按 allow 放行。
@@ -777,20 +777,20 @@ def test_shell_requires_confirm_non_str_command_no_crash(monkeypatch):
 
 def test_protected_scope_limited_to_workspace_root_and_home(monkeypatch, tmp_path):
     """[审查修复] 受保护判定精确限定工作区根（cwd）与用户主目录三个落点；任意子目录下
-    的同名文件（docs/sub/.mcp.json、other/.evoharness/settings.json）不再被误判。"""
+    的同名文件（docs/sub/.mcp.json、other/.zale/settings.json）不再被误判。"""
     monkeypatch.chdir(tmp_path)
     # 工作区根的两个落点 + 用户主目录落点：受保护。
     assert tools._is_protected_config_edit(str(tmp_path / ".mcp.json"))
     assert tools._is_protected_config_edit(".mcp.json")
-    assert tools._is_protected_config_edit(str(tmp_path / ".evoharness" / "settings.json"))
-    assert tools._is_protected_config_edit(str(Path.home() / ".evoharness" / "settings.json"))
+    assert tools._is_protected_config_edit(str(tmp_path / ".zale" / "settings.json"))
+    assert tools._is_protected_config_edit(str(Path.home() / ".zale" / "settings.json"))
     # 任意子目录/其它位置的同名文件：不再受保护（修复前会被误伤）。
     (tmp_path / "docs" / "sub").mkdir(parents=True)
-    (tmp_path / "other" / ".evoharness").mkdir(parents=True)
+    (tmp_path / "other" / ".zale").mkdir(parents=True)
     assert not tools._is_protected_config_edit(str(tmp_path / "docs" / "sub" / ".mcp.json"))
     assert not tools._is_protected_config_edit("docs/sub/.mcp.json")
-    assert not tools._is_protected_config_edit(str(tmp_path / "other" / ".evoharness" / "settings.json"))
-    assert not tools._is_protected_config_edit("other/.evoharness/settings.json")
+    assert not tools._is_protected_config_edit(str(tmp_path / "other" / ".zale" / "settings.json"))
+    assert not tools._is_protected_config_edit("other/.zale/settings.json")
 
 
 def test_protected_scope_subdir_write_not_forced_confirm(monkeypatch, tmp_path):

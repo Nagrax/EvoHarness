@@ -320,7 +320,7 @@ def _assert_journey_trace(journey: dict, ledger_path: Path) -> dict:
 
 
 def _install_api(web, tmp_path):
-    from evoharness.api import open_api
+    from zale.api import open_api
     api = open_api('sqlite:///' + (tmp_path / 'journey.db').as_posix(),
                    artifacts_dir=tmp_path / 'artifacts')
     web._WORK_API = api
@@ -334,12 +334,12 @@ def local_client(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("EVOHARNESS_HOST", "127.0.0.1")
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL",
+    monkeypatch.setenv("ZALE_HOST", "127.0.0.1")
+    monkeypatch.setenv("ZALE_DATABASE_URL",
                        'sqlite:///' + (tmp_path / "deploy.db").as_posix())
-    monkeypatch.setenv("EVOHARNESS_WORKSPACE_MANAGED", "0")
-    monkeypatch.setenv("EVOHARNESS_PUBLIC_DEMO", "0")
-    monkeypatch.setenv("EVOHARNESS_ALLOW_LOCAL_NO_KEY", "0")
+    monkeypatch.setenv("ZALE_WORKSPACE_MANAGED", "0")
+    monkeypatch.setenv("ZALE_PUBLIC_DEMO", "0")
+    monkeypatch.setenv("ZALE_ALLOW_LOCAL_NO_KEY", "0")
     import server.app as web
     web = importlib.reload(web)
     web.AGENTS.clear()
@@ -364,12 +364,12 @@ def hosted_client(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setenv("EVOHARNESS_HOST", "0.0.0.0")
-    monkeypatch.setenv("EVOHARNESS_HOSTED_TOKEN", "fake-admin")
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL",
+    monkeypatch.setenv("ZALE_HOST", "0.0.0.0")
+    monkeypatch.setenv("ZALE_HOSTED_TOKEN", "fake-admin")
+    monkeypatch.setenv("ZALE_DATABASE_URL",
                        'sqlite:///' + (tmp_path / "deploy.db").as_posix())
-    monkeypatch.setenv("EVOHARNESS_WORKSPACE_MANAGED", "0")
-    monkeypatch.setenv("EVOHARNESS_PUBLIC_DEMO", "0")
+    monkeypatch.setenv("ZALE_WORKSPACE_MANAGED", "0")
+    monkeypatch.setenv("ZALE_PUBLIC_DEMO", "0")
     import server.app as web
     web = importlib.reload(web)
     web.AGENTS.clear()

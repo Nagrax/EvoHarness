@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EvoHarness 数字员工统一测试门禁（DE-01）。
+"""Zale 数字员工统一测试门禁（DE-01）。
 
 背景（docs/digital-employee/LOCAL-AUDIT.md §4.4 / A14 / A16）：
 - 旧口径只有三条分进程 pytest 命令，缺统一入口；收集错误、缺证据、live 试点
@@ -110,7 +110,7 @@ PROTECTED_GLOBS = [
 
 # 离线假凭据：覆盖而非透传，子进程拿不到真实密钥（也不记录任何真实值）。
 FAKE_ENV = {
-    "EVOHARNESS_TEST_MODE": "1",
+    "ZALE_TEST_MODE": "1",
     "FEISHU_TEST_MODE": "1",
     "FEISHU_DEPLOYMENT_MODE": "offline",
     "FEISHU_AUTO_REPLY_ENABLED": "0",
@@ -217,7 +217,8 @@ def source_digest(repo_root: Path) -> dict:
     roots = [
         repo_root / "agents",
         repo_root / "server",
-        repo_root / "evoharness",
+        repo_root / "zale",
+        repo_root / "evoharness",  # compatibility entrypoints are product code too
         repo_root / "eval",
         repo_root / "integration",
         repo_root / "feishu-daily-agent" / "app",
@@ -270,7 +271,7 @@ def git_head(repo_root: Path) -> str | None:
 def isolated_env(repo_root: Path, sandbox_home: Path) -> dict:
     env = os.environ.copy()
     env.update(FAKE_ENV)
-    env["EVOHARNESS_ROOT"] = str(repo_root)
+    env["ZALE_ROOT"] = str(repo_root)
     env["HOME"] = str(sandbox_home)
     env["USERPROFILE"] = str(sandbox_home)
     env["PYTHONUTF8"] = "1"
@@ -283,7 +284,7 @@ def isolated_env(repo_root: Path, sandbox_home: Path) -> dict:
     # Both product entrances can load deployment dotenv files. Explicit fake
     # URLs prevent inherited/default configuration from opening the real DB.
     database_url = "sqlite:///" + (sandbox_tmp / "org.db").resolve().as_posix()
-    env["EVOHARNESS_DATABASE_URL"] = database_url
+    env["ZALE_DATABASE_URL"] = database_url
     env["DATABASE_URL"] = database_url
     env["FEISHU_TEST_DB_PREFIX"] = str(sandbox_tmp.resolve())
     return env
@@ -633,7 +634,7 @@ def build_report(repo_root: Path, selected: list[str], jobs: list[dict],
 
 def print_summary(report: dict) -> None:
     print("=" * 72)
-    print("EvoHarness 数字员工统一测试门禁（DE-01）")
+    print("Zale 数字员工统一测试门禁（DE-01）")
     print(f"repo: {report['repo_root']}  git_head: {report['git_head']}")
     print(f"python {report['python']} @ {report['platform']}")
     for name, job in report["jobs"].items():
@@ -660,7 +661,7 @@ def print_summary(report: dict) -> None:
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(description="EvoHarness 数字员工统一测试门禁")
+    parser = argparse.ArgumentParser(description="Zale 数字员工统一测试门禁")
     parser.add_argument("--jobs", default="product,evidence,live",
                         help="逗号分隔：product,evidence,live")
     parser.add_argument("--repo-root", default=str(REPO))

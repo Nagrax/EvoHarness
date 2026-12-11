@@ -130,7 +130,7 @@ ROUTE_ONLINE_MAINTAINER = "online_maintainer"
 ROUTE_SECURITY_QUARANTINE = "security_quarantine"
 
 KNOWLEDGE_SOURCE_SERVICE_REF = {
-    "service": "evoharness.knowledge.service",
+    "service": "zale.knowledge.service",
     "semantics": "DE-16/17 权威来源与版本化知识检索 / 增量对账",
     "write": False,
     "note": "知识事实错误交源服务修订：只附 event 证据引用，不由搜索器直接写知识",
@@ -593,7 +593,7 @@ def verify_attribution(
 
 # ── 归因提示词（设计目标；真实模型路径，合成测试不依赖） ────────────────────
 
-_FALLBACK_PROMPT = """你是 EvoHarness 搜索增强的逐 Case 归因器。只输出严格 JSON。
+_FALLBACK_PROMPT = """你是 Zale 搜索增强的逐 Case 归因器。只输出严格 JSON。
 纪律：引用必须指向真实 event/score 记录且支持结论；confidence 是排序提示不是概率保证；
 关键 Trace 未读全不得给高置信；V/H 资料不可见；不得把题目/答案写入建议正文。
 """

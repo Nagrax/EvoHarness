@@ -16,7 +16,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-AUDIT = REPO / ".evoharness" / "skill-evolution" / "tier_audit.jsonl"
+AUDIT = REPO / ".zale" / "skill-evolution" / "tier_audit.jsonl"
 
 
 def _audit_rows() -> int:

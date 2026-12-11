@@ -149,7 +149,7 @@ class ControllerConfig:
 
 
 class De15BudgetPort:
-    """``evoharness.governance.budget``（DE-15）的控制器端口适配。
+    """``zale.governance.budget``（DE-15）的控制器端口适配。
 
     - ``reserve(category, tokens, memo)``：memo 进入 BudgetReservation.run_id，
       预算库是预留真相；崩溃后 ``open_handles()`` 可按 scope 找回未关闭预留；
@@ -177,7 +177,7 @@ class De15BudgetPort:
         return f"{self._prefix}:{memo}"
 
     def reserve(self, category: str, tokens: int, memo: str) -> dict[str, Any]:
-        from evoharness.governance import budget as de15
+        from zale.governance import budget as de15
 
         with self._lock:
             with self._factory() as session:
@@ -195,7 +195,7 @@ class De15BudgetPort:
                 return {"handle": row.reservation_id, "tokens": int(tokens), "category": str(category)}
 
     def settle(self, handle: str, used_tokens: int, *, ok: bool = True) -> None:
-        from evoharness.governance import budget as de15
+        from zale.governance import budget as de15
 
         if not str(handle or "").strip():
             return
@@ -205,7 +205,7 @@ class De15BudgetPort:
                 session.commit()
 
     def release(self, handle: str) -> None:
-        from evoharness.governance import budget as de15
+        from zale.governance import budget as de15
 
         if not str(handle or "").strip():
             return
@@ -215,8 +215,8 @@ class De15BudgetPort:
                 session.commit()
 
     def open_handles(self) -> dict[str, str]:
-        from evoharness.governance import budget as de15
-        from evoharness.governance.models import BudgetReservation
+        from zale.governance import budget as de15
+        from zale.governance.models import BudgetReservation
         from sqlalchemy import select
 
         de15.usage_summary  # 端口与 DE-15 绑定（防误接其他预算实现）
@@ -231,7 +231,7 @@ class De15BudgetPort:
                 }
 
     def usage_summary(self) -> dict[str, Any]:
-        from evoharness.governance import budget as de15
+        from zale.governance import budget as de15
 
         with self._lock:
             with self._factory() as session:
@@ -239,7 +239,7 @@ class De15BudgetPort:
 
     def set_limits(self, *, org_tokens: int | None = None, space_tokens: int | None = None) -> None:
         """调整限额（补预算后从原阶段续跑的运维入口；DE-15 set_limit 语义）。"""
-        from evoharness.governance import budget as de15
+        from zale.governance import budget as de15
 
         with self._lock:
             with self._factory() as session:

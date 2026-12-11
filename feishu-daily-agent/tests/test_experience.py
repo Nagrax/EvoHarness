@@ -1,4 +1,4 @@
-"""F05：版本化经验、受众、负例、发布/回滚与 EvoHarness 检索接缝。"""
+"""F05：版本化经验、受众、负例、发布/回滚与 Zale 检索接缝。"""
 from __future__ import annotations
 
 import json
@@ -361,10 +361,10 @@ def test_old_superseded_version_cannot_be_published_by_stale_card():
         assert "experience_not_publishable" in str(exc)
 
 
-def test_evoharness_retrieval_engine_is_used():
+def test_zale_retrieval_engine_is_used():
     ranked, engine = retrieval.rank("年假申请", {"a": retrieval.tokenize("年假申请流程"), "b": retrieval.tokenize("报销流程")})
     assert ranked
     assert ranked[0][0] == "a"
-    assert engine == "evoharness-bm25"
+    assert engine == "zale-bm25"
     # 受控语料只含传入的 key，不混入全局 Skill
     assert {key for key, _ in ranked} <= {"a", "b"}

@@ -307,7 +307,7 @@ def build_report(include_json: bool = False) -> dict:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="EvoHarness ROI 评测（成本-收益核算）")
+    parser = argparse.ArgumentParser(description="Zale ROI 评测（成本-收益核算）")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("report"); p.add_argument("--json", action="store_true")
     p.set_defaults(func=lambda a: (print_report(a.json))

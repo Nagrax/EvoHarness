@@ -2,8 +2,8 @@
 import pytest
 from sqlalchemy.orm import Session
 
-from evoharness.api import open_api
-from evoharness.work import user_docs as docs
+from zale.api import open_api
+from zale.work import user_docs as docs
 
 
 @pytest.fixture
@@ -121,11 +121,11 @@ def test_cached_row_is_not_authority_for_compare_and_swap(api):
 def test_http_autosave_transmits_revision_and_trusted_author(api, monkeypatch, tmp_path):
     import importlib
     from fastapi.testclient import TestClient
-    monkeypatch.setenv('EVOHARNESS_HOST', '0.0.0.0')
-    monkeypatch.setenv('EVOHARNESS_HOSTED_TOKEN', 'fake-autosave')
-    monkeypatch.setenv('EVOHARNESS_WORKSPACE_MANAGED', '0')
-    monkeypatch.setenv('EVOHARNESS_PUBLIC_DEMO', '0')
-    monkeypatch.setenv('EVOHARNESS_DATABASE_URL',
+    monkeypatch.setenv('ZALE_HOST', '0.0.0.0')
+    monkeypatch.setenv('ZALE_HOSTED_TOKEN', 'fake-autosave')
+    monkeypatch.setenv('ZALE_WORKSPACE_MANAGED', '0')
+    monkeypatch.setenv('ZALE_PUBLIC_DEMO', '0')
+    monkeypatch.setenv('ZALE_DATABASE_URL',
                        'sqlite:///' + (tmp_path / 'deployment.db').as_posix())
     import server.app as web
     web = importlib.reload(web)
@@ -148,6 +148,6 @@ def test_http_autosave_transmits_revision_and_trusted_author(api, monkeypatch, t
             assert client.post('/api/docs', headers=headers, json=payload).status_code == 422
     finally:
         web._WORK_API = None
-        monkeypatch.setenv('EVOHARNESS_HOST', '127.0.0.1')
-        monkeypatch.delenv('EVOHARNESS_HOSTED_TOKEN', raising=False)
+        monkeypatch.setenv('ZALE_HOST', '127.0.0.1')
+        monkeypatch.delenv('ZALE_HOSTED_TOKEN', raising=False)
         importlib.reload(web)

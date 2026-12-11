@@ -135,7 +135,7 @@ GOLDEN_CODING = {
     "situation": {
         "goal": [{"text": "让 SKILL.md frontmatter 字段被可靠解析", "basis": "explicit", "confidence": 0.95}],
         "triggers": [{"text": "技能名称或描述在列表里凭空缺失", "basis": "inferred", "confidence": 0.7}],
-        "context": [{"text": "EvoHarness 技能加载链路", "basis": "explicit", "confidence": 0.9}],
+        "context": [{"text": "Zale 技能加载链路", "basis": "explicit", "confidence": 0.9}],
         "entities": [
             {"text": "SKILL.md", "basis": "explicit", "confidence": 0.95},
             {"text": "frontmatter", "basis": "explicit", "confidence": 0.95},

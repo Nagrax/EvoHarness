@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import hashlib
 import json
 import re
@@ -2617,10 +2619,10 @@ def _evaluate_release_gate(metrics: dict[str, Any], gates_path: str) -> dict[str
 if __name__ == "__main__":
     import os
 
-    # 显式入口：可选 gates 文件由环境变量 EVOHARNESS_RELEASE_GATES 给出；缺省 None
+    # 显式入口：可选 gates 文件由环境变量 ZALE_RELEASE_GATES 给出；缺省 None
     # → 不评估也不写字段，默认输出语义与既有完全一致。
     # 置于文件末尾：core 运行期依赖 summarize_funnel 与 _evaluate_release_gate，
     # 两者必须先于本块定义，否则 `python -m agents.online_skill_eval` 触发 NameError。
     print(format_online_skill_eval(evaluate_online_skill_evolution(
-        gates_path=os.environ.get("EVOHARNESS_RELEASE_GATES") or None,
+        gates_path=env_get("ZALE_RELEASE_GATES") or None,
     )))

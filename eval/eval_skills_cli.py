@@ -22,7 +22,7 @@ import sys
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-EVOLUTION_DIR = REPO / ".evoharness" / "skill-evolution"
+EVOLUTION_DIR = REPO / ".zale" / "skill-evolution"
 
 
 def _read_json(path: Path, default):

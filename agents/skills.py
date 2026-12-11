@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import json
 import hashlib
 import math
@@ -44,7 +46,7 @@ def _skill_tier(skill_name: str) -> str:
 
 
 def _experimental_injection_enabled() -> bool:
-    """保守注入开关（EVOHARNESS_TIER_EXPERIMENTAL_INJECT），每次调用时读。"""
+    """保守注入开关（ZALE_TIER_EXPERIMENTAL_INJECT），每次调用时读。"""
     try:
         from .skill_tiers import experimental_injection_enabled
 
@@ -151,20 +153,20 @@ def discover_skills() -> list[SkillDefinition]:
         return _cached_skills
 
     skills: dict[str,SkillDefinition] = {}
-    # 用户级 skills 优先级最高：~/.evoharness/skills/<name>/SKILL.md。
-    # EVOHARNESS_SKILLS_ROOT 供测试与隔离实例指定独立目录（与 /api/skills/import 同一口径）。
-    configured = os.environ.get("EVOHARNESS_SKILLS_ROOT", "").strip()
-    user_dir = Path(configured) if configured else Path.home() / ".evoharness" / "skills"
+    # 用户级 skills 优先级最高：~/.zale/skills/<name>/SKILL.md。
+    # ZALE_SKILLS_ROOT 供测试与隔离实例指定独立目录（与 /api/skills/import 同一口径）。
+    configured = env_get("ZALE_SKILLS_ROOT", "").strip()
+    user_dir = Path(configured) if configured else state_root(Path.home()) / "skills"
     _load_skills_from_dir(user_dir, "user", skills)
-    # 项目级 skills 优先级较低：<cwd>/.evoharness/skills/<name>/SKILL.md
-    project_dir = Path.cwd() / ".evoharness" / "skills"
+    # 项目级 skills 优先级较低：<cwd>/.zale/skills/<name>/SKILL.md
+    project_dir = state_root(Path.cwd()) / "skills"
     _load_skills_from_dir(project_dir, "project", skills, overwrite=False)
 
     _cached_skills = list(skills.values())
     return _cached_skills
 
 def _load_skills_from_dir( base_dir: Path, source: str, skills:dict[str, SkillDefinition], overwrite: bool = True) -> None:
-    # 只加载目录形式的 skill，不加载 .evoharness/skills/foo.md 这种单文件形式。
+    # 只加载目录形式的 skill，不加载 .zale/skills/foo.md 这种单文件形式。
     if not base_dir.is_dir():
         return
     for entry in base_dir.iterdir():
@@ -308,7 +310,7 @@ def build_skill_descriptions() -> str:
     lines.append("To invoke a skill programmatically, use the `skill` tool with the skill name and optional arguments.")
     lines.append("")
     lines.append("# Skill Evolution")
-    lines.append("EvoHarness has an online skill evolution loop after each assistant response. Do not create or evolve skills during normal task execution unless the user explicitly asks for manual skill maintenance.")
+    lines.append("Zale has an online skill evolution loop after each assistant response. Do not create or evolve skills during normal task execution unless the user explicitly asks for manual skill maintenance.")
     lines.append("If manual maintenance is explicitly requested, call `skill_evolve` only for durable reusable feedback on an existing skill, and call `skill_create` only when no suitable existing skill exists.")
     lines.append("Never create or evolve skills from one-off task content, private secrets, temporary project facts, or assistant-only guesses.")
     return "\n".join(lines)

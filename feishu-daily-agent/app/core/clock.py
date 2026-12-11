@@ -1,6 +1,8 @@
 """时间与逻辑日工具：所有跨天判断必须经过这里，禁止依赖宿主本地时区。"""
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 from datetime import date, datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -47,7 +49,7 @@ def current_logical_date(tz_name: str) -> date:
     """
     import os
 
-    sim = (os.environ.get("FEISHU_SIM_LOGICAL_DATE") or "").strip()
+    sim = (env_get("FEISHU_SIM_LOGICAL_DATE") or "").strip()
     if sim:
         return date.fromisoformat(sim)
     return datetime.now(ZoneInfo(tz_name)).date()

@@ -30,11 +30,11 @@ from sqlalchemy.orm import sessionmaker
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from evoharness.api import open_api  # noqa: E402
-from evoharness.governance import authorization  # noqa: E402
-from evoharness.governance.authorization import AuthorizationError  # noqa: E402
-from evoharness.models import Base  # noqa: E402
-from evoharness.work.models import ExecutionRun  # noqa: E402
+from zale.api import open_api  # noqa: E402
+from zale.governance import authorization  # noqa: E402
+from zale.governance.authorization import AuthorizationError  # noqa: E402
+from zale.models import Base  # noqa: E402
+from zale.work.models import ExecutionRun  # noqa: E402
 
 
 @pytest.fixture()
@@ -148,7 +148,7 @@ def test_validate_binds_org_id(session):
 
 
 def test_resolve_send_identity_passes_grantee_through(session):
-    from evoharness.ids import sha256_json
+    from zale.ids import sha256_json
 
     authorization.approve(session, "owner", org_id="org", target_type="draft",
                           target_id="d1", target_revision=1,
@@ -243,7 +243,7 @@ def test_old_approval_replay_rejected_on_payload_change(api):
 
 
 def test_old_approval_replay_rejected_on_revision_change(api):
-    from evoharness.work import service as work_service
+    from zale.work import service as work_service
 
     task_id = _delegated_task(api)
     _approve(api, task_id, grantee="alice")

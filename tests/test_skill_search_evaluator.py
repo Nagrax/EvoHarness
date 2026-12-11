@@ -690,7 +690,7 @@ def test_cache_key_covers_protocol_and_reuse_gate(tmp_path):
     assert all(item != base for item in changed)
 
     # 与 DE-29 复用门串联：manifest 绑定 bundle/协议后，未绑定/跨 bundle 的旧记录拒绝
-    skill_dir = tmp_path / ".evoharness" / "skills" / "sop"
+    skill_dir = tmp_path / ".zale" / "skills" / "sop"
     skill_dir.mkdir(parents=True)
     (skill_dir / "SKILL.md").write_text(
         "---\nname: sop-skill\ndescription: 独立执行 SOP\nversion: 1.0.0\nproducer-kind: executable_sop\n---\n\n# 步骤\n",

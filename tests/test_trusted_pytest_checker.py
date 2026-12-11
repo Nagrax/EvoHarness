@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from evoharness.work.checker import MARKER, TrustedPytestRunner, parse_evidence
-from evoharness.work.integrity import test_support_digests as support_digests
+from zale.work.checker import MARKER, TrustedPytestRunner, parse_evidence
+from zale.work.integrity import test_support_digests as support_digests
 
 
 def test_passed_stdout_without_controller_and_junit_is_not_evidence(tmp_path):

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """测试隔离审计：测试用到的"路径真相源"是否被真正隔离。
 
-背景（2026-10-29 真实事故）：`get_evolution_dir()` = `Path.cwd()/.evoharness/...`，
+背景（2026-10-29 真实事故）：`get_evolution_dir()` = `Path.cwd()/.zale/...`，
 而 `rollback_drill` 只隔离了 HOME → **1547 行演练记录写进真实审计**。
 
 本脚本对每个测试文件检查：它触碰了哪些路径来源（cwd / HOME / get_evolution_dir /
@@ -59,7 +59,7 @@ def audit() -> list[dict]:
             if src == "cwd" and not any(re.search(p, text) for p in ISOLATION["cwd"]):
                 # An explicit evolution root isolates get_tier/get_evolution_dir,
                 # but cannot isolate direct filesystem calls on Path.cwd().
-                evolution_override = re.search(r"setenv\(\s*['\"]EVOHARNESS_EVOLUTION_DIR['\"]", text)
+                evolution_override = re.search(r"setenv\(\s*['\"]ZALE_EVOLUTION_DIR['\"]", text)
                 direct_cwd = re.search(r"Path\.cwd\(\)|get_memory_dir\(", text)
                 if not evolution_override or direct_cwd:
                     missing.append("cwd")

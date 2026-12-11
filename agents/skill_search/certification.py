@@ -36,6 +36,8 @@ NATIVE-ARCHITECTURE-INTEGRATION §7（晋级接缝行）/§8（发布事务与�
 """
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import hashlib
 import time
 from pathlib import Path
@@ -542,7 +544,7 @@ def certify_candidate(
     if not all([final_content_hash, final_bundle_sha, final_text_sha, release_bundle_sha]):
         return _reject("final_artifact_hashes_missing", "最终制品 hash 不完整（final_content/bundle/text/release）")
     # 渲染后 hash 记录：审计包装必须已纳入最终 bundle hash（复算校验，防测 A 发 B）
-    from evoharness.knowledge.release import _canonical_bundle_hash
+    from zale.knowledge.release import _canonical_bundle_hash
 
     recomputed = _canonical_bundle_hash(
         {
@@ -749,10 +751,10 @@ def adopt_certified_candidate(
                        "证书绑定的 release_gate 未通过：拒绝采用（不发布退化制品）",
                        violations=list(gate.get("violations") or []))
     import os as _os
-    if _os.environ.get("EVOHARNESS_REQUIRE_RELEASE_GATE", "").strip().lower()             in {"1", "true", "on", "yes"} and not (isinstance(gate, dict)
+    if env_get("ZALE_REQUIRE_RELEASE_GATE", "").strip().lower()             in {"1", "true", "on", "yes"} and not (isinstance(gate, dict)
                                                    and (gate.get("passed") or gate.get("ok"))):
         return _reject("release_gate_required",
-                       "组织模式要求证书携带通过的 release_gate（EVOHARNESS_REQUIRE_RELEASE_GATE=1）")
+                       "组织模式要求证书携带通过的 release_gate（ZALE_REQUIRE_RELEASE_GATE=1）")
     if str(certificate.get("state") or "") != STATE_CERTIFIED_CANDIDATE:
         return _reject(
             "certificate_state_invalid",
@@ -791,7 +793,7 @@ def adopt_certified_candidate(
     if expected_active_sha256 is None:
         expected_active_sha256 = str(cas.get("expected_active_sha256") or "") or None
 
-    from evoharness.knowledge.release import publish_skill_bundle
+    from zale.knowledge.release import publish_skill_bundle
 
     published = publish_skill_bundle(
         skill_name=skill_name,

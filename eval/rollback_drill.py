@@ -46,7 +46,7 @@ def run_drill() -> dict:
           tiers.get_tier(good))
 
     # ② 注入硬失败报告（模拟 RED 失败 + watch 状态 + 有 replay 样本）
-    os.environ["EVOHARNESS_TIER_AUTO_ROLLBACK"] = "1"
+    os.environ["ZALE_TIER_AUTO_ROLLBACK"] = "1"
     report = {
         "skills": [
             {"skill": bad, "status": "watch",
@@ -94,7 +94,7 @@ def run_drill() -> dict:
     # ⑤ 关闭开关时不得回退（防止默认自动回退误伤）
     tiers.set_tier(bad, tiers.TIER_STAGING, trigger="drill_reset",
                    actor="system", producer="rollback_drill")
-    os.environ["EVOHARNESS_TIER_AUTO_ROLLBACK"] = "0"
+    os.environ["ZALE_TIER_AUTO_ROLLBACK"] = "0"
     tiers.apply_eval_promotions({
         "skills": [{"skill": bad, "status": "watch",
                     "replay": {"count": 3}, "eval": {"hard_failures": 5}}]})
@@ -115,7 +115,7 @@ def main() -> int:
     original_cwd = Path.cwd()
     os.environ["HOME"] = str(home)
     os.environ["USERPROFILE"] = str(home)
-    # **cwd 也必须隔离**：get_evolution_dir() = cwd/.evoharness/skill-evolution，
+    # **cwd 也必须隔离**：get_evolution_dir() = cwd/.zale/skill-evolution，
     # 只隔离 HOME 会让演练把审计日志写进真实仓库（曾写入 1547 行）。
     os.chdir(home)
     try:
@@ -126,7 +126,7 @@ def main() -> int:
                 os.environ.pop(key, None)
             else:
                 os.environ[key] = value
-        os.environ.pop("EVOHARNESS_TIER_AUTO_ROLLBACK", None)
+        os.environ.pop("ZALE_TIER_AUTO_ROLLBACK", None)
         os.chdir(original_cwd)
         import shutil
         shutil.rmtree(home, ignore_errors=True)

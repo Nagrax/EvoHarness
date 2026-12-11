@@ -58,14 +58,14 @@ def test_backend_contract_isolates_storage_and_disables_model_calls(tmp_path, mo
     import os
     import sqlite3
 
-    monkeypatch.setenv('EVOHARNESS_DATABASE_URL', 'sqlite:///synthetic-production.db')
+    monkeypatch.setenv('ZALE_DATABASE_URL', 'sqlite:///synthetic-production.db')
     env = _isolate_env(tmp_path)
-    assert env['EVOHARNESS_DATABASE_URL'] == env['DATABASE_URL']
-    assert env['EVOHARNESS_DATABASE_URL'].startswith('sqlite:///' + tmp_path.resolve().as_posix())
-    assert env['EVOHARNESS_ALLOW_SERVER_KEY'] == '0'
-    assert env['EVOHARNESS_ALLOW_LOCAL_NO_KEY'] == '0'
+    assert env['ZALE_DATABASE_URL'] == env['DATABASE_URL']
+    assert env['ZALE_DATABASE_URL'].startswith('sqlite:///' + tmp_path.resolve().as_posix())
+    assert env['ZALE_ALLOW_SERVER_KEY'] == '0'
+    assert env['ZALE_ALLOW_LOCAL_NO_KEY'] == '0'
     assert not env['APIKEY'] and not env['OPENAI_API_KEY'] and not env['ANTHROPIC_API_KEY']
-    assert os.environ['EVOHARNESS_DATABASE_URL'] == 'sqlite:///synthetic-production.db'
+    assert os.environ['ZALE_DATABASE_URL'] == 'sqlite:///synthetic-production.db'
     path = tmp_path / 'synthetic-channel.db'
     daily_fixture(path)
     with sqlite3.connect(path) as db:

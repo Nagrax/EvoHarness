@@ -5,7 +5,7 @@
 1. §21 场景 1（无飞书根入口初始化合成组织、一个目标跨两单元三岗位协作交付）
    与场景 7（费用/等待/失败归属、预算耗尽停止新调用）离线端到端组合断言；
 2. 场景 2（离任/撤权围栏 + 接任不继承个人 token）与场景 6（跨入口一致权限/
-   状态；核心无飞书 SDK 反向依赖——ast 静态断言 evoharness/ 不 import 飞书 SDK）；
+   状态；核心无飞书 SDK 反向依赖——ast 静态断言 zale/ 不 import 飞书 SDK）；
 3. 三态表生成逻辑：远端列恒为未推送（未经授权），本地/Git 列有真实文件断言；
 4. clean checkout 报告结构：统计行解析 + 失败归类清单结构可执行；
 5. ORGANIZATION-ACCEPTANCE 与 FINAL-ACCEPTANCE 状态一致（引用同一 45 项表，
@@ -50,7 +50,7 @@ def env(tmp_path, monkeypatch):
     # 场景 1 前提：无飞书配置（相关环境变量一律不存在），业务库为临时 SQLite
     for name in ("FEISHU_APP_ID", "FEISHU_APP_SECRET", "FEISHU_VERIFICATION_TOKEN"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.delenv("EVOHARNESS_DATABASE_URL", raising=False)
+    monkeypatch.delenv("ZALE_DATABASE_URL", raising=False)
     return ScenarioEnv(tmp_path)
 
 
@@ -102,7 +102,7 @@ def test_scenario6_cross_entry_consistency_and_no_feishu_sdk(env):
     # 静态反向依赖断言独立复核：ast 扫描核心包，飞书 SDK 零 import
     assert scan_core_for_feishu_sdk(REPO) == []
     server_app = (REPO / "server" / "app.py").read_text(encoding="utf-8")
-    assert "from evoharness.__main__ import org_view" in server_app
+    assert "from zale.__main__ import org_view" in server_app
 
 
 # ── 组 3：三态表生成逻辑（远端恒未推送；本地/Git 列真实断言） ────────────────

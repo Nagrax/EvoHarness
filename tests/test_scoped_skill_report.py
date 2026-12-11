@@ -66,7 +66,7 @@ def test_producer_only_accepts_hash_and_full_ref_bound_usage(setup_report):
 
 
 def test_history_count_exact_scope_even_without_usage_log(tmp_path, monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(tmp_path))
+    monkeypatch.setenv("ZALE_EVOLUTION_DIR", str(tmp_path))
     scope = {"tenant": "t", "space": "s", "owner": "o", "producer": "p", "source_revision": 2}
     path = evo.history_dir(scope) / "demo.jsonl"
     path.parent.mkdir(parents=True)
@@ -77,7 +77,7 @@ def test_history_count_exact_scope_even_without_usage_log(tmp_path, monkeypatch)
 
 
 def test_stats_scope_key_delimiters_and_bad_rows(tmp_path, monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(tmp_path))
+    monkeypatch.setenv("ZALE_EVOLUTION_DIR", str(tmp_path))
     a = {"tenant": "a|b", "space": "c", "owner": "o", "producer": "p", "source_revision": 0}
     b = {"tenant": "a", "space": "b|c", "owner": "o", "producer": "p", "source_revision": 0}
     path = tmp_path / evo.USAGE_LOG
@@ -103,7 +103,7 @@ def test_real_skill_execution_persists_loaded_content_binding(tmp_path, monkeypa
     from agents import skills
     import hashlib
 
-    monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(tmp_path / "evolution"))
+    monkeypatch.setenv("ZALE_EVOLUTION_DIR", str(tmp_path / "evolution"))
     skill_dir = tmp_path / "demo"
     skill_dir.mkdir()
     skill = skill_dir / "SKILL.md"
@@ -134,7 +134,7 @@ def test_agent_turn_record_and_scoped_evaluation(tmp_path, monkeypatch):
     from agents.agent import Agent
     from agents.scoped_skill_report import evaluate_scoped_skill_from_log
 
-    monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(tmp_path / "state"))
+    monkeypatch.setenv("ZALE_EVOLUTION_DIR", str(tmp_path / "state"))
     directory = tmp_path / "demo"
     directory.mkdir()
     skill = directory / "SKILL.md"
@@ -189,7 +189,7 @@ def test_turn_collection_rejects_wrong_producer_plan_and_abort(tmp_path, monkeyp
     from agents import skills
     from agents.agent import Agent
     root = tmp_path / "state"
-    monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(root))
+    monkeypatch.setenv("ZALE_EVOLUTION_DIR", str(root))
     scope = {"tenant": "t", "space": "s", "owner": "o", "producer": "p", "source_revision": 1}
     directory = tmp_path / "demo"
     directory.mkdir()
@@ -228,7 +228,7 @@ def test_holdout_does_not_write_samples_or_reports(setup_report, monkeypatch):
                               run_id="before", outcomes=rows, evolution_root=root)
     report_file = root / "scoped_eval_reports" / (ref.cache_key() + ".json")
     before = report_file.read_bytes()
-    monkeypatch.setenv("EVOHARNESS_HOLDOUT_READONLY", "1")
+    monkeypatch.setenv("ZALE_HOLDOUT_READONLY", "1")
     result = write_scoped_skill_report(ref, skill, skill_sha256=digest, protocol_id="p",
                                        run_id="after", outcomes=rows, evolution_root=root)
     assert result == {"ok": False, "error": "skill_state_read_only"}

@@ -1,6 +1,6 @@
-# EvoHarness 开发导航
+# Zale 开发导航
 
-EvoHarness 是一个数字员工组织系统。`evoharness/` 负责组织、目标、任务、授权与知识；`agents/` 是执行运行时；Web、CLI 和飞书是同一产品的入口。个人数字分身沿用个人身份与知识范围，不等于组织员工。
+Zale 是一个数字员工组织系统。`zale/` 负责组织、目标、任务、授权与知识；`agents/` 是执行运行时；Web、CLI 和飞书是同一产品的入口。个人数字分身沿用个人身份与知识范围，不等于组织员工。
 
 ## 授权边界
 
@@ -8,9 +8,9 @@ EvoHarness 是一个数字员工组织系统。`evoharness/` 负责组织、目�
 
 ## 关键文件索引
 
-- [统一 API](../evoharness/api.py)、[根命令](../evoharness/__main__.py)、[配置](../evoharness/config.py)
-- [Worker](../evoharness/work/worker.py)、[执行适配](../evoharness/work/agent_adapter.py)
-- [知识检索](../evoharness/knowledge/retrieval.py)、[岗位 Skills](../evoharness/knowledge/scoped_skills.py)
+- [统一 API](../zale/api.py)、[根命令](../zale/__main__.py)、[配置](../zale/config.py)
+- [Worker](../zale/work/worker.py)、[执行适配](../zale/work/agent_adapter.py)
+- [知识检索](../zale/knowledge/retrieval.py)、[岗位 Skills](../zale/knowledge/scoped_skills.py)
 - [Web](../server/app.py)、[工作台](../frontend/index.html)、[门禁](../eval/digital_employee_gate.py)
 
 工作台由单文件提供，常用中文界面字形使用内嵌的 Noto Sans SC 字形子集。桌面侧栏与窄屏底部导航共用路由；会话权限和模型设置位于输入框内。波纹只在首页标题区和对话空态可见时绘制。组织或身份切换后，组织、目标和知识视图按新范围重新请求。修改这些流程时，运行 `tests/test_hero_waves.py` 与 `tests/test_workbench_frontend.py`，并在 375px 窄屏检查导航、会话列表与任务详情。

@@ -1,3 +1,5 @@
+
+from zale.compat import env_get, state_root
 import argparse
 import hashlib
 import json
@@ -7,17 +9,17 @@ import re
 import httpx
 from sqlalchemy import select
 
-from evoharness.organization import access, service
-from evoharness.organization.models import BusinessSpace, ChannelBinding, Organization
+from zale.organization import access, service
+from zale.organization.models import BusinessSpace, ChannelBinding, Organization
 
 
 FEISHU = "https://open.feishu.cn/open-apis"
 
 
 def configuration():
-    app_id = os.getenv("FEISHU_APP_ID", "").strip()
-    secret = os.getenv("FEISHU_APP_SECRET", "").strip()
-    chats = {value.strip() for value in os.getenv("FEISHU_CHAT_WHITELIST", "").split(",")
+    app_id = env_get("FEISHU_APP_ID", "").strip()
+    secret = env_get("FEISHU_APP_SECRET", "").strip()
+    chats = {value.strip() for value in env_get("FEISHU_CHAT_WHITELIST", "").split(",")
              if re.fullmatch(r"oc_[a-zA-Z0-9]+", value.strip())}
     return app_id, secret, chats
 
@@ -104,8 +106,8 @@ def import_task(api, principal, *, org_id, space_id, message_id, title, criteria
 
 
 def main():
-    from evoharness.application import Application
-    from evoharness.config import resolve_config
+    from zale.application import Application
+    from zale.config import resolve_config
 
     parser = argparse.ArgumentParser(description="批准指定飞书测试会话的单消息只读导入")
     parser.add_argument("--org", required=True)

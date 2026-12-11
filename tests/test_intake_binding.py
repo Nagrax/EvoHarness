@@ -14,8 +14,8 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.models import Base, Task
-from evoharness.work.intake_binding import (WorkBindingError,
+from zale.models import Base, Task
+from zale.work.intake_binding import (WorkBindingError,
                                            make_work_resolver,
                                            resolve_work_binding)
 

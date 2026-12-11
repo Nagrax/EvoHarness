@@ -21,10 +21,10 @@ import eval.context_strategies_run as runner
 def test_three_strategies_differ_only_by_env():
     assert set(runner.STRATEGIES) == {"s1_no_fold", "s2_current_fold", "s3_tail_keep"}
     # S1 禁用自动折叠；S2/S3 统一强制阈值（否则短任务根本触发不了折叠）
-    assert runner.STRATEGIES["s1_no_fold"] == {"EVOHARNESS_DISABLE_AUTO_FOLD": "1"}
-    assert runner.STRATEGIES["s2_current_fold"]["EVOHARNESS_AUTO_COMPACT_THRESHOLD"] == "0.30"
-    assert (runner.STRATEGIES["s3_tail_keep"]["EVOHARNESS_FOLD_KEEP_RECENT_TURNS"] == "4"
-            and runner.STRATEGIES["s3_tail_keep"]["EVOHARNESS_AUTO_COMPACT_THRESHOLD"] == "0.30")
+    assert runner.STRATEGIES["s1_no_fold"] == {"ZALE_DISABLE_AUTO_FOLD": "1"}
+    assert runner.STRATEGIES["s2_current_fold"]["ZALE_AUTO_COMPACT_THRESHOLD"] == "0.30"
+    assert (runner.STRATEGIES["s3_tail_keep"]["ZALE_FOLD_KEEP_RECENT_TURNS"] == "4"
+            and runner.STRATEGIES["s3_tail_keep"]["ZALE_AUTO_COMPACT_THRESHOLD"] == "0.30")
     # 三个策略的 env 必须互不相同（否则不是对照）
     seen = [json.dumps(v, sort_keys=True) for v in runner.STRATEGIES.values()]
     assert len(set(seen)) == 3
@@ -32,7 +32,7 @@ def test_three_strategies_differ_only_by_env():
 
 def test_force_fold_threshold_is_shared():
     """S2/S3 必须共用同一强制阈值——否则比较的就不是"尾部保留"这一个变量。"""
-    assert runner.FORCE_FOLD == {"EVOHARNESS_AUTO_COMPACT_THRESHOLD": "0.30"}
+    assert runner.FORCE_FOLD == {"ZALE_AUTO_COMPACT_THRESHOLD": "0.30"}
     for name in ("s2_current_fold", "s3_tail_keep"):
         for key, value in runner.FORCE_FOLD.items():
             assert runner.STRATEGIES[name][key] == value

@@ -27,8 +27,8 @@ def isolated_home(monkeypatch):
     home = Path(tempfile.mkdtemp(prefix="evo-drill-test-"))
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
-    monkeypatch.delenv("EVOHARNESS_TIER_AUTO_ROLLBACK", raising=False)
-    # **cwd 也必须隔离**：get_evolution_dir() = cwd/.evoharness/skill-evolution，
+    monkeypatch.delenv("ZALE_TIER_AUTO_ROLLBACK", raising=False)
+    # **cwd 也必须隔离**：get_evolution_dir() = cwd/.zale/skill-evolution，
     # 只隔离 HOME 会让演练把审计写进真实仓库（实测留下 20 行）。
     monkeypatch.chdir(home)
     from agents import skill_tiers
@@ -36,7 +36,7 @@ def isolated_home(monkeypatch):
     skill_tiers.reset_tier_cache()
     yield home
     skill_tiers.reset_tier_cache()
-    os.environ.pop("EVOHARNESS_TIER_AUTO_ROLLBACK", None)
+    os.environ.pop("ZALE_TIER_AUTO_ROLLBACK", None)
     shutil.rmtree(home, ignore_errors=True)
 
 

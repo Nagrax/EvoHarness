@@ -13,8 +13,8 @@ import pytest
 @pytest.fixture
 def web(monkeypatch, tmp_path):
     import importlib
-    monkeypatch.setenv("EVOHARNESS_HOST", "127.0.0.1")
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL",
+    monkeypatch.setenv("ZALE_HOST", "127.0.0.1")
+    monkeypatch.setenv("ZALE_DATABASE_URL",
                        "sqlite:///" + (tmp_path / "app.db").as_posix())
     # Isolate every credential source: no real .env, no inherited provider keys.
     for name in ("FEISHU_APP_ID", "FEISHU_APP_SECRET", "FEISHU_REDIRECT_URI"):
@@ -28,8 +28,8 @@ def web(monkeypatch, tmp_path):
 
 
 def test_vault_value_wins_over_environment(web, monkeypatch, tmp_path):
-    from evoharness.credentials import SecretStore
-    monkeypatch.setenv("EVOHARNESS_SECRET_ROOT", str(tmp_path / "vault"))
+    from zale.credentials import SecretStore
+    monkeypatch.setenv("ZALE_SECRET_ROOT", str(tmp_path / "vault"))
     store = SecretStore(tmp_path / "vault")
     store.put(value="vault-app-id", subject="deploy", provider="feishu",
               secret_id="feishu_app_id", allowed_actions=["feishu.auth"])
@@ -44,7 +44,7 @@ def test_vault_value_wins_over_environment(web, monkeypatch, tmp_path):
 
 
 def test_environment_is_used_when_no_vault_entry_exists(web, monkeypatch, tmp_path):
-    monkeypatch.setenv("EVOHARNESS_SECRET_ROOT", str(tmp_path / "empty-vault"))
+    monkeypatch.setenv("ZALE_SECRET_ROOT", str(tmp_path / "empty-vault"))
     monkeypatch.setenv("FEISHU_APP_ID", "env-only-id")
     monkeypatch.setenv("FEISHU_APP_SECRET", "env-only-secret")
     cfg = web._feishu_config()
@@ -64,7 +64,7 @@ def test_broken_vault_reports_missing_credentials_not_a_wrong_value(web, monkeyp
         "revision": 1, "created_at": "", "updated_at": "", "revoked": False,
         "expires_at": "", "sealed": "bm90LWEtdmFsaWQtYmxvYg==",
     }), encoding="utf-8")
-    monkeypatch.setenv("EVOHARNESS_SECRET_ROOT", str(root))
+    monkeypatch.setenv("ZALE_SECRET_ROOT", str(root))
     monkeypatch.delenv("FEISHU_APP_ID", raising=False)
     monkeypatch.delenv("FEISHU_APP_SECRET", raising=False)
 
@@ -75,8 +75,8 @@ def test_broken_vault_reports_missing_credentials_not_a_wrong_value(web, monkeyp
 
 
 def test_revoked_vault_credential_is_not_returned(web, monkeypatch, tmp_path):
-    from evoharness.credentials import SecretStore
-    monkeypatch.setenv("EVOHARNESS_SECRET_ROOT", str(tmp_path / "revoked-vault"))
+    from zale.credentials import SecretStore
+    monkeypatch.setenv("ZALE_SECRET_ROOT", str(tmp_path / "revoked-vault"))
     store = SecretStore(tmp_path / "revoked-vault")
     store.put(value="to-be-revoked", subject="deploy", provider="feishu",
               secret_id="feishu_app_id", allowed_actions=["feishu.auth"])
@@ -89,5 +89,5 @@ def test_vault_credential_never_raises_on_a_hostile_store(web, monkeypatch, tmp_
     """A store path that is a file, not a directory, must degrade, not crash."""
     bad_root = tmp_path / "not-a-dir"
     bad_root.write_text("x", encoding="utf-8")
-    monkeypatch.setenv("EVOHARNESS_SECRET_ROOT", str(bad_root))
+    monkeypatch.setenv("ZALE_SECRET_ROOT", str(bad_root))
     assert web._vault_credential("feishu_app_id") == ""

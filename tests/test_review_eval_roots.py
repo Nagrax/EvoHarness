@@ -30,12 +30,12 @@ def test_evolution_override_isolation_does_not_mask_direct_cwd_writes(tmp_path, 
     monkeypatch.setattr(audit, 'REPO', tmp_path)
     monkeypatch.setattr(audit, 'TESTS', tmp_path)
     (tmp_path / 'test_evolution.py').write_text(
-        'monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(tmp_path))\nset_tier("x", "core")\n',
+        'monkeypatch.setenv("ZALE_EVOLUTION_DIR", str(tmp_path))\nset_tier("x", "core")\n',
         encoding='utf-8')
     (tmp_path / 'test_direct.py').write_text(
-        'monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(tmp_path))\nPath.cwd().joinpath("x").write_text("x")\n',
+        'monkeypatch.setenv("ZALE_EVOLUTION_DIR", str(tmp_path))\nPath.cwd().joinpath("x").write_text("x")\n',
         encoding='utf-8')
     (tmp_path / 'test_memory.py').write_text(
-        'monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(tmp_path))\nget_memory_dir().joinpath("x").write_text("x")\n',
+        'monkeypatch.setenv("ZALE_EVOLUTION_DIR", str(tmp_path))\nget_memory_dir().joinpath("x").write_text("x")\n',
         encoding='utf-8')
     assert [row['file'] for row in audit.audit()] == ['test_direct.py', 'test_memory.py']

@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import asyncio
 import hashlib
 import json
@@ -81,7 +83,7 @@ def _project_hash() -> str:
 
 def get_memory_dir() -> Path:
     """返回当前项目的 memory 目录，不存在时自动创建。"""
-    d = Path.home() / ".evoharness" / "projects" / _project_hash() / "memory"
+    d = state_root(Path.home()) / "projects" / _project_hash() / "memory"
     d.mkdir(parents=True, exist_ok=True)
     return d
 
@@ -381,10 +383,10 @@ MAX_MEMORY_FILES = 200                    # 参与召回筛选的最多 memory �
 MAX_MEMORY_BYTES_PER_FILE = 4096          # 单个 memory 注入前的最大字节数。
 MAX_SESSION_MEMORY_BYTES = 60 * 1024      # 单个会话最多注入的 memory 总量。
 # 单次召回注入上限。LoCoMo 消融显示 5 条上限会损失召回（judge -7.3pp），
-# 记忆密集场景可通过环境变量调高，如 EVOHARNESS_MAX_MEMORY_RECALL=15。
+# 记忆密集场景可通过环境变量调高，如 ZALE_MAX_MEMORY_RECALL=15。
 # 非法值（如 'abc'）回退默认，避免 import agents.memory 直接抛 ValueError。
 def _env_int(name: str, default: int) -> int:
-    raw = os.environ.get(name)
+    raw = env_get(name)
     if raw is None:
         return default
     try:
@@ -393,12 +395,12 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
-MAX_MEMORY_RECALL = max(1, _env_int("EVOHARNESS_MAX_MEMORY_RECALL", 5))
+MAX_MEMORY_RECALL = max(1, _env_int("ZALE_MAX_MEMORY_RECALL", 5))
 
 # L3 过期降权开关（memory_lifecycle 移植）：默认开启；=0 回退旧行为（对照实验用）。
 # 三档语义：off（旧行为）/ soft（标注 stale+superseded，默认）/ filter（硬过滤被取代候选）
 def _lifecycle_mode() -> str:
-    raw = str(os.environ.get("EVOHARNESS_MEMORY_LIFECYCLE", "soft")).strip().lower()
+    raw = str(env_get("ZALE_MEMORY_LIFECYCLE", "soft")).strip().lower()
     if raw in {"0", "false", "no", "off"}:
         return "off"
     if raw in {"filter", "hard"}:
@@ -440,12 +442,12 @@ def _drop_superseded(headers: list["MemoryHeader"]) -> list["MemoryHeader"]:
 # 逐次读 env（与 _fold_keep_recent_turns 同一约定），便于对照实验按轮切换。
 def _stale_days() -> int:
     try:
-        return max(1, int(str(os.environ.get("EVOHARNESS_MEMORY_STALE_DAYS", "30")).strip()))
+        return max(1, int(str(env_get("ZALE_MEMORY_STALE_DAYS", "30")).strip()))
     except (TypeError, ValueError):
         return 30
 
 # 候选扫描只读头部：frontmatter 在文件最前，无需整读正文。
-HEADER_READ_BYTES = max(4096, _env_int("EVOHARNESS_MEMORY_HEADER_BYTES", 65536))
+HEADER_READ_BYTES = max(4096, _env_int("ZALE_MEMORY_HEADER_BYTES", 65536))
 
 # 触发召回的门槛：中文一行没有空格，只按 \s 判断会让整段中文请求永不召回。
 _CJK_RE = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af]")
@@ -531,7 +533,7 @@ def format_memory_manifest(headers: list[MemoryHeader]) -> str:
     L3 过期降权（memory_lifecycle 移植）：陈旧记忆在 manifest 里显式标注
     `[stale Nd]`，让选择器能看到"这条多久没更新"——这是真正的行为改变：
     旧实现只给时间戳，陈旧记忆与新鲜记忆在候选阶段完全同权。
-    开关 EVOHARNESS_MEMORY_LIFECYCLE=0 回退（对照实验用）。
+    开关 ZALE_MEMORY_LIFECYCLE=0 回退（对照实验用）。
     """
     lifecycle = _lifecycle_enabled()
     stale_days = _stale_days()
@@ -643,7 +645,7 @@ async def select_relevant_memories(
     if not candidates:
         return []
 
-    # L1 第三臂：硬过滤（EVOHARNESS_MEMORY_LIFECYCLE=filter）——把被取代的旧版本
+    # L1 第三臂：硬过滤（ZALE_MEMORY_LIFECYCLE=filter）——把被取代的旧版本
     # 直接从候选池剔除，而不是只加标注。与 soft（标注）/off（无）构成三臂对照。
     if _lifecycle_mode() == "filter":
         candidates = _drop_superseded(candidates)
@@ -683,7 +685,7 @@ async def select_relevant_memories(
         ]
         # L3 过期降权（memory_lifecycle 移植）：候选超过上限时按"新鲜度"排序再截断，
         # 而不是静默砍掉后面的——两周前的记忆和昨天的记忆不应该同权竞争。
-        # 开关 EVOHARNESS_MEMORY_LIFECYCLE=0 可回退旧行为（对照实验用）。
+        # 开关 ZALE_MEMORY_LIFECYCLE=0 可回退旧行为（对照实验用）。
         if len(selected) > MAX_MEMORY_RECALL and _lifecycle_enabled():
             selected = sorted(
                 selected, key=lambda h: h.mtime_ms, reverse=True)

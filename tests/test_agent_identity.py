@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import pytest
 
-from evoharness.api import open_api
-from evoharness.organization.models import (
+from zale.api import open_api
+from zale.organization.models import (
     Assignment, BusinessSpace, EmployeeProfile, Membership, Organization,
     OrganizationUnit, Position,
 )
@@ -116,7 +116,7 @@ def test_real_tasks_runs_and_artifacts_are_attached_to_the_position(api):
         org_id='org-a', space_id='space-1')
     assert created['ok'], created
     with api._session() as session:
-        from evoharness.models import Task
+        from zale.models import Task
         task = session.get(Task, created['data']['id'])
         task.assigned_position = 'pos-1'
         session.flush()
@@ -141,7 +141,7 @@ def test_tasks_of_other_positions_are_not_attributed(api):
         org_id='org-a', space_id='space-1')
     assert created['ok'], created
     with api._session() as session:
-        from evoharness.models import Task
+        from zale.models import Task
         task = session.get(Task, created['data']['id'])
         task.assigned_position = 'pos-other'
         session.flush()
@@ -166,12 +166,12 @@ def test_identity_route_is_behind_the_work_gate(tmp_path, monkeypatch):
 
     from fastapi.testclient import TestClient
 
-    monkeypatch.setenv('EVOHARNESS_HOST', '0.0.0.0')
-    monkeypatch.setenv('EVOHARNESS_HOSTED_TOKEN', 'fake-admin')
-    monkeypatch.setenv('EVOHARNESS_WORKSPACE_MANAGED', '0')
-    monkeypatch.setenv('EVOHARNESS_PUBLIC_DEMO', '0')
+    monkeypatch.setenv('ZALE_HOST', '0.0.0.0')
+    monkeypatch.setenv('ZALE_HOSTED_TOKEN', 'fake-admin')
+    monkeypatch.setenv('ZALE_WORKSPACE_MANAGED', '0')
+    monkeypatch.setenv('ZALE_PUBLIC_DEMO', '0')
     # Keep the deployment database probe on an isolated file.
-    monkeypatch.setenv('EVOHARNESS_DATABASE_URL',
+    monkeypatch.setenv('ZALE_DATABASE_URL',
                        'sqlite:///' + (tmp_path / 'deploy.db').as_posix())
     import server.app as web
     web = importlib.reload(web)
@@ -206,6 +206,6 @@ def test_identity_route_is_behind_the_work_gate(tmp_path, monkeypatch):
     finally:
         web._WORK_API = None
         api._app.engine.dispose()
-        monkeypatch.setenv('EVOHARNESS_HOST', '127.0.0.1')
-        monkeypatch.delenv('EVOHARNESS_HOSTED_TOKEN', raising=False)
+        monkeypatch.setenv('ZALE_HOST', '127.0.0.1')
+        monkeypatch.delenv('ZALE_HOSTED_TOKEN', raising=False)
         importlib.reload(web)

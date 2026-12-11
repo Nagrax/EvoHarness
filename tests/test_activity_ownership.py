@@ -25,11 +25,11 @@ TOOL_RESULT = "admin-1 私有工具输出"
 
 
 def _hosted_web(monkeypatch, tmp_path):
-    monkeypatch.setenv("EVOHARNESS_HOST", "0.0.0.0")
-    monkeypatch.setenv("EVOHARNESS_HOSTED_TOKEN", "shared-ops-token")
-    monkeypatch.setenv("EVOHARNESS_WORKSPACE_MANAGED", "0")
-    monkeypatch.setenv("EVOHARNESS_PUBLIC_DEMO", "0")
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL",
+    monkeypatch.setenv("ZALE_HOST", "0.0.0.0")
+    monkeypatch.setenv("ZALE_HOSTED_TOKEN", "shared-ops-token")
+    monkeypatch.setenv("ZALE_WORKSPACE_MANAGED", "0")
+    monkeypatch.setenv("ZALE_PUBLIC_DEMO", "0")
+    monkeypatch.setenv("ZALE_DATABASE_URL",
                        "sqlite:///" + (tmp_path / "deploy.db").as_posix())
     import server.app as web
 
@@ -52,8 +52,8 @@ def hosted(monkeypatch, tmp_path):
 
     with TestClient(web.app) as client:
         yield web, client
-    monkeypatch.setenv("EVOHARNESS_HOST", "127.0.0.1")
-    monkeypatch.delenv("EVOHARNESS_HOSTED_TOKEN", raising=False)
+    monkeypatch.setenv("ZALE_HOST", "127.0.0.1")
+    monkeypatch.delenv("ZALE_HOSTED_TOKEN", raising=False)
     importlib.reload(web)
 
 
@@ -200,10 +200,10 @@ def test_unowned_records_are_not_granted_to_any_admin_as_owned(hosted):
 
 def test_local_mode_keeps_existing_activity_access(monkeypatch, tmp_path):
     """local 单用户没有主体语义：owner 为空，读取不加新限制。"""
-    monkeypatch.setenv("EVOHARNESS_HOST", "127.0.0.1")
-    monkeypatch.delenv("EVOHARNESS_HOSTED_TOKEN", raising=False)
-    monkeypatch.setenv("EVOHARNESS_WORKSPACE_MANAGED", "0")
-    monkeypatch.setenv("EVOHARNESS_PUBLIC_DEMO", "0")
+    monkeypatch.setenv("ZALE_HOST", "127.0.0.1")
+    monkeypatch.delenv("ZALE_HOSTED_TOKEN", raising=False)
+    monkeypatch.setenv("ZALE_WORKSPACE_MANAGED", "0")
+    monkeypatch.setenv("ZALE_PUBLIC_DEMO", "0")
     import server.app as web
 
     web = importlib.reload(web)

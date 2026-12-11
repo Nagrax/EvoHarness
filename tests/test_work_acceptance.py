@@ -7,9 +7,9 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.models import Base, Task, TaskEvent, TaskStatus
-from evoharness.work import acceptance, execution, service
-from evoharness.work.acceptance import AcceptanceError
+from zale.models import Base, Task, TaskEvent, TaskStatus
+from zale.work import acceptance, execution, service
+from zale.work.acceptance import AcceptanceError
 
 
 def _allow(s, c, a):

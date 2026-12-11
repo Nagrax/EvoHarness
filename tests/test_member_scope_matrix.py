@@ -34,7 +34,7 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from evoharness.api import open_api  # noqa: E402
+from zale.api import open_api  # noqa: E402
 
 
 def _delegated_params(*, tenant: str, owner: str, org_id: str, title: str) -> dict:
@@ -52,8 +52,8 @@ TASK_B_TITLE = "org-B-private-task"
 @pytest.fixture()
 def member_env(monkeypatch, tmp_path):
     """hosted 模式 + 三个普通成员/一个管理员注册表 + 离线工作台数据。"""
-    monkeypatch.setenv("EVOHARNESS_HOSTED_TOKEN", "tok-root")
-    monkeypatch.setenv("EVOHARNESS_HOST", "0.0.0.0")
+    monkeypatch.setenv("ZALE_HOSTED_TOKEN", "tok-root")
+    monkeypatch.setenv("ZALE_HOST", "0.0.0.0")
     import server.app as web
 
     web = importlib.reload(web)
@@ -92,7 +92,7 @@ def member_env(monkeypatch, tmp_path):
     task_b = created_b["data"]["id"]
 
     # 组织登记（org 视图 / org_service 实体），org-B 用于跨组织负例
-    from evoharness.organization.models import Organization
+    from zale.organization.models import Organization
     with api._session() as session:
         for org_id, owner in (("org-A", "alice"), ("org-B", "bob")):
             session.add(Organization(org_id=org_id, title=f"Org {org_id}",
@@ -127,8 +127,8 @@ def member_env(monkeypatch, tmp_path):
     web._WORK_API = None
     api._app.engine.dispose()
     web.HOSTED_PRINCIPALS.clear()
-    monkeypatch.delenv("EVOHARNESS_HOSTED_TOKEN", raising=False)
-    monkeypatch.delenv("EVOHARNESS_HOST", raising=False)
+    monkeypatch.delenv("ZALE_HOSTED_TOKEN", raising=False)
+    monkeypatch.delenv("ZALE_HOST", raising=False)
     importlib.reload(web)
 
 
@@ -151,8 +151,8 @@ def test_same_org_member_cannot_issue_self_grant(member_env):
     assert response.json()["ok"] is False
     assert response.json()["reason_code"] == "principal_target_not_authorized"
     # 拒绝之后原 owner 的批准仍有效，不能由成员覆盖。
-    from evoharness.governance import authorization
-    from evoharness.ids import sha256_json
+    from zale.governance import authorization
+    from zale.ids import sha256_json
     with env.api._session() as session:
         decision = authorization.validate(
             session, org_id="org-A", target_type="work_item", target_id=str(env.task_a),

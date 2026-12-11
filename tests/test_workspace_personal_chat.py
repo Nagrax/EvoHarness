@@ -5,8 +5,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import inspect
 
-from evoharness.api import open_api
-from evoharness.organization import access
+from zale.api import open_api
+from zale.organization import access
 from server import app as web, workspace
 from server.personal_chat import PersonalChatConfig, PersonalChatReply
 
@@ -67,14 +67,14 @@ def test_cookie_login_routes_history_isolation_and_account_switch(tmp_path, monk
 
 
 def test_operator_profile_is_opt_in_and_never_uses_client_settings(monkeypatch):
-    monkeypatch.delenv("EVOHARNESS_PERSONAL_CHAT_ENABLED", raising=False)
+    monkeypatch.delenv("ZALE_PERSONAL_CHAT_ENABLED", raising=False)
     assert workspace.personal_chat_config({}) is None
-    monkeypatch.setenv("EVOHARNESS_PERSONAL_CHAT_ENABLED", "1")
+    monkeypatch.setenv("ZALE_PERSONAL_CHAT_ENABLED", "1")
     monkeypatch.setattr(web, "USE_OPENAI", True)
     monkeypatch.setattr(web, "API_BASE", "https://operator.invalid/v1")
     monkeypatch.setattr(web, "API_KEY", "server-secret-test")
     monkeypatch.setattr(web, "MODEL", "configured-model")
-    monkeypatch.setenv("EVOHARNESS_PERSONAL_CHAT_TOKEN_LIMIT", "100000")
+    monkeypatch.setenv("ZALE_PERSONAL_CHAT_TOKEN_LIMIT", "100000")
     config = workspace.personal_chat_config({"api_key": "untrusted", "api_base": "https://other.invalid"})
     assert (config.api_base, config.api_key, config.model) == (web.API_BASE, web.API_KEY, web.MODEL)
     assert config.timeout_seconds == 600 and config.default_token_limit == 100000

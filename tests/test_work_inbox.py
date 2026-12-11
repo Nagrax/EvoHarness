@@ -6,9 +6,9 @@ import pytest
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.clock import utcnow
-from evoharness.models import Base, InboxEvent, Task
-from evoharness.work import inbox
+from zale.clock import utcnow
+from zale.models import Base, InboxEvent, Task
+from zale.work import inbox
 
 
 @pytest.fixture
@@ -102,7 +102,7 @@ def test_crash_recovery_preserves_event_and_retries_once(session):
 
 
 def test_migrate_v17_inbox_preserves_old_rows(tmp_path):
-    from evoharness.migrations import migrate
+    from zale.migrations import migrate
     engine = create_engine('sqlite:///' + (tmp_path / 'old.db').as_posix())
     with engine.begin() as conn:
         conn.execute(text('CREATE TABLE system_state (key VARCHAR PRIMARY KEY, value TEXT, updated_at DATETIME)'))

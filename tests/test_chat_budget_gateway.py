@@ -15,8 +15,8 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.governance import chat_budget
-from evoharness.models import Base
+from zale.governance import chat_budget
+from zale.models import Base
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -41,7 +41,7 @@ def test_budget_enforced_switch(clean_env):
 def test_missing_org_fails_closed(clean_env):
     monkeypatch, tmp_path = clean_env
     monkeypatch.setenv(chat_budget.BUDGET_BYPASS_ENV, "1")
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL",
+    monkeypatch.setenv("ZALE_DATABASE_URL",
                        "sqlite:///" + (tmp_path / "chat.db").as_posix())
     with pytest.raises(RuntimeError, match="chat_budget_org_required"):
         chat_budget.build_chat_gateway_client(
@@ -55,13 +55,13 @@ def test_builds_gateway_aware_client_with_org(clean_env):
     # 预建业务库表（BudgetGateway 预留会访问预算表）
     engine = create_engine("sqlite:///" + db.as_posix(), future=True)
     Base.metadata.create_all(engine)
-    import evoharness.work.models  # noqa: F401 — 注册 Run 表
-    import evoharness.governance.models  # noqa: F401 — 注册预算表
+    import zale.work.models  # noqa: F401 — 注册 Run 表
+    import zale.governance.models  # noqa: F401 — 注册预算表
     engine.dispose()
     monkeypatch.setenv(chat_budget.BUDGET_BYPASS_ENV, "1")
     monkeypatch.setenv(chat_budget.CHAT_ORG_ENV, "org")
     monkeypatch.setenv(chat_budget.CHAT_SPACE_ENV, "space")
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL", "sqlite:///" + db.as_posix())
+    monkeypatch.setenv("ZALE_DATABASE_URL", "sqlite:///" + db.as_posix())
     client = chat_budget.build_chat_gateway_client(
         api_base="http://127.0.0.1:9/v1", api_key="synthetic", model="m",
         use_openai=True, principal_id="web-chat")
@@ -74,7 +74,7 @@ def test_builds_gateway_aware_client_with_org(clean_env):
 def test_server_get_agent_requires_org_in_org_mode(clean_env):
     monkeypatch, tmp_path = clean_env
     monkeypatch.setenv(chat_budget.BUDGET_BYPASS_ENV, "1")
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL",
+    monkeypatch.setenv("ZALE_DATABASE_URL",
                        "sqlite:///" + (tmp_path / "server.db").as_posix())
     import server.app as web
     with pytest.raises(RuntimeError, match="budget_gateway_unavailable"):

@@ -48,7 +48,7 @@ def test_facts_are_nonzero():
 
 def test_handoff_has_no_stale_gate_count():
     """HANDOFF 里的门禁数必须与最新一次成功 gate 一致。"""
-    handoff = Path(r"D:/claudecode/.zcode/workflows/evoharness-optimize-audit/HANDOFF.md")
+    handoff = Path(r"D:/claudecode/.zcode/workflows/zale-optimize-audit/HANDOFF.md")
     if not handoff.is_file():
         return
     text = handoff.read_text(encoding="utf-8")

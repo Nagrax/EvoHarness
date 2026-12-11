@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import argparse
 import asyncio
 import os
@@ -44,8 +46,8 @@ from .online_skill_eval import format_online_skill_eval_async
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="evoharness",
-        description="EvoHarness — a minimal coding agent",
+        prog="zale",
+        description="Zale — a minimal coding agent",
         add_help=False,
     )
     parser.add_argument("prompt", nargs="*", help="One-shot prompt")
@@ -69,8 +71,8 @@ def parse_args() -> argparse.Namespace:
         "--root",
         nargs=argparse.REMAINDER,
         default=None,
-        help="转发到根入口 python -m evoharness（init/serve/org/work/doctor），"
-             "例如: evoharness --root org view --org org-demo；原个人会话 CLI 不受影响",
+        help="转发到根入口 python -m zale（init/serve/org/work/doctor），"
+             "例如: zale --root org view --org org-demo；原个人会话 CLI 不受影响",
     )
     parser.add_argument("--help", "-h", action="store_true", help="Show help")
     return parser.parse_args()
@@ -79,13 +81,13 @@ def parse_args() -> argparse.Namespace:
 def _forward_to_root(root_args: list[str]) -> int:
     """DE-43 兼容转发：组织命令走根入口；个人会话 CLI 行为保持不变。"""
     if not root_args:
-        print("usage: evoharness --root init | serve | org | work | doctor [...]")
+        print("usage: zale --root init | serve | org | work | doctor [...]")
         return 2
-    print("[forward] 已转发到根入口 python -m evoharness " + " ".join(root_args))
+    print("[forward] 已转发到根入口 python -m zale " + " ".join(root_args))
     repo_root = Path(__file__).resolve().parents[1]
     if str(repo_root) not in sys.path:
         sys.path.insert(0, str(repo_root))
-    from evoharness.__main__ import main as root_main
+    from zale.__main__ import main as root_main
 
     return root_main(root_args)
 
@@ -154,13 +156,13 @@ def _is_anthropic_compatible_base_url(base_url: str | None) -> bool:
 
 
 def _resolve_api_config(cli_api_base: str | None) -> tuple[str | None, str | None, bool]:
-    generic_api_key = _clean_env(os.environ.get("APIKEY")) or _clean_env(os.environ.get("EVOHARNESS_API_KEY"))
-    openai_api_key = _clean_env(os.environ.get("OPENAI_API_KEY"))
-    anthropic_api_key = _clean_env(os.environ.get("ANTHROPIC_API_KEY"))
+    generic_api_key = _clean_env(env_get("APIKEY")) or _clean_env(env_get("ZALE_API_KEY"))
+    openai_api_key = _clean_env(env_get("OPENAI_API_KEY"))
+    anthropic_api_key = _clean_env(env_get("ANTHROPIC_API_KEY"))
 
-    generic_api_base = _clean_env(os.environ.get("API")) or _clean_env(os.environ.get("EVOHARNESS_API_BASE"))
-    openai_api_base = _clean_env(os.environ.get("OPENAI_BASE_URL"))
-    anthropic_api_base = _clean_env(os.environ.get("ANTHROPIC_BASE_URL"))
+    generic_api_base = _clean_env(env_get("API")) or _clean_env(env_get("ZALE_API_BASE"))
+    openai_api_base = _clean_env(env_get("OPENAI_BASE_URL"))
+    anthropic_api_base = _clean_env(env_get("ANTHROPIC_BASE_URL"))
 
     resolved_api_base = _clean_env(cli_api_base) or generic_api_base or openai_api_base or anthropic_api_base
 
@@ -288,7 +290,7 @@ async def run_repl(agent: Agent) -> None:
         if inp == "/skills":
             skills = discover_skills()
             if not skills:
-                print_info("No skills found. Add skills to .evoharness/skills/<name>/SKILL.md")
+                print_info("No skills found. Add skills to .zale/skills/<name>/SKILL.md")
             else:
                 print_skill_entries(skills)
             continue
@@ -480,9 +482,9 @@ def main() -> None:
     _load_env_file()
 
     if args.help:
-        # 自定义帮助文本，展示 EvoHarness 支持的启动参数和 REPL 内置命令。
+        # 自定义帮助文本，展示 Zale 支持的启动参数和 REPL 内置命令。
         print("""
-Usage: evoharness [options] [prompt]
+Usage: zale [options] [prompt]
 
 Options:
   --yolo, -y          Skip all confirmation prompts (bypassPermissions mode)
@@ -513,14 +515,14 @@ REPL commands:
   /<skill-name>       Invoke a skill (e.g. /commit "fix types")
 
 Examples:
-  evoharness "fix the bug in src/app.ts"
-  evoharness --yolo "run all tests and fix failures"
-  evoharness --plan "how would you refactor this?"
-  evoharness --max-cost 0.50 --max-turns 20 "implement feature X"
-  MODEL=deepseek-chat APIKEY=sk-xxx API=https://api.deepseek.com/anthropic evoharness "hello"
-  MODEL=gpt-4o OPENAI_API_KEY=sk-xxx OPENAI_BASE_URL=https://aihubmix.com/v1 evoharness "hello"
-  evoharness --resume
-  evoharness  # starts interactive REPL
+  zale "fix the bug in src/app.ts"
+  zale --yolo "run all tests and fix failures"
+  zale --plan "how would you refactor this?"
+  zale --max-cost 0.50 --max-turns 20 "implement feature X"
+  MODEL=deepseek-chat APIKEY=sk-xxx API=https://api.deepseek.com/anthropic zale "hello"
+  MODEL=gpt-4o OPENAI_API_KEY=sk-xxx OPENAI_BASE_URL=https://aihubmix.com/v1 zale "hello"
+  zale --resume
+  zale  # starts interactive REPL
 """)
         sys.exit(0)
 
@@ -536,7 +538,7 @@ Examples:
     # 将命令行布尔开关统一转换成 Agent 内部使用的权限模式。
     permission_mode = _resolve_permission_mode(args)
     # 模型优先使用命令行参数，其次读取 .env 中的 MODEL，最后回落到默认模型。
-    model = args.model or os.environ.get("MODEL") or "deepseek-chat"
+    model = args.model or env_get("MODEL") or "deepseek-chat"
     resolved_api_base, resolved_api_key, resolved_use_openai = _resolve_api_config(args.api_base)
 
     # 没有可用 API key 时无法调用模型，直接提示配置方式并退出。
@@ -552,7 +554,7 @@ Examples:
     # 创建主 Agent。OpenAI-compatible 和 Anthropic 原生接口使用不同的 base URL 参数名传入。
     # DE-15：组织模式必须经预算网关（与 Agent 直连阻断同一开关）；本地模式保持原直连。
     sdk_client = None
-    from evoharness.governance import chat_budget
+    from zale.governance import chat_budget
     if chat_budget.budget_enforced():
         try:
             sdk_client = chat_budget.build_chat_gateway_client(

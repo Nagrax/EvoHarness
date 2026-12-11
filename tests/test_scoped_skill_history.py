@@ -29,8 +29,8 @@ def env(tmp_path, monkeypatch):
     skills = tmp_path / "skills"
     (skills / "deploy").mkdir(parents=True)
     (skills / "deploy" / "SKILL.md").write_text(SKILL, encoding="utf-8")
-    monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(evolution))
-    monkeypatch.setenv("EVOHARNESS_SKILLS_ROOT", str(skills))
+    monkeypatch.setenv("ZALE_EVOLUTION_DIR", str(evolution))
+    monkeypatch.setenv("ZALE_SKILLS_ROOT", str(skills))
     evo.reset_usage_cache()
     yield skills
     evo.reset_usage_cache()

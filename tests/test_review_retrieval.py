@@ -3,11 +3,11 @@ import json
 import pytest
 
 from test_execution_knowledge import env
-from evoharness.knowledge.retrieval import execution_index, RetrievalError
-from evoharness.organization.models import Assignment, Membership, Organization, BusinessSpace, Position
-from evoharness.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
-from evoharness.governance.budget_gateway import BudgetGateway
-from evoharness.work.worker import WorkWorker
+from zale.knowledge.retrieval import execution_index, RetrievalError
+from zale.organization.models import Assignment, Membership, Organization, BusinessSpace, Position
+from zale.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
+from zale.governance.budget_gateway import BudgetGateway
+from zale.work.worker import WorkWorker
 
 
 @pytest.mark.parametrize('change', ['membership', 'grant', 'assignment', 'position', 'org', 'space'])
@@ -44,7 +44,7 @@ def test_role_revocation_during_model_call_stops_delivery(env):
 
 
 def test_scheduler_assignment_actor_uses_the_members_private_scope(env):
-    from evoharness.work.models import ExecutionRun
+    from zale.work.models import ExecutionRun
     app, _, task_id, run_id, (_, private, _) = env
     with app.transaction() as session:
         session.get(ExecutionRun, run_id).actor_id = 'asg-support'

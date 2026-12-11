@@ -15,8 +15,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from eval import paired_dreaming_check as pdc
-from evoharness.governance import budget
-from evoharness.models import Base
+from zale.governance import budget
+from zale.models import Base
 
 DATE = "2026-11-21"
 

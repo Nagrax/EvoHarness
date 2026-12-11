@@ -26,11 +26,11 @@ from sqlalchemy.orm import sessionmaker
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from agents import subagent, tools
-from evoharness.governance import budget
-from evoharness.models import Base, Task, TaskStatus
-from evoharness.work import execution, service, supplements
-from evoharness.work.models import Artifact, ExecutionRun
-from evoharness.workflows import code_fix
+from zale.governance import budget
+from zale.models import Base, Task, TaskStatus
+from zale.work import execution, service, supplements
+from zale.work.models import Artifact, ExecutionRun
+from zale.workflows import code_fix
 
 # ── 合成仓库内容 ──────────────────────────────────────────────────
 

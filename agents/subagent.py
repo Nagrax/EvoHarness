@@ -1,8 +1,10 @@
 """子代理系统 —— 内置代理类型 + 自定义代理类型的 fork-return 模式。
 镜像了 Claude Code 的 AgentTool：explore（只读）、plan（结构化）、general（全量工具），
-另外支持通过 .evoharness/agents/*.md 定义用户自定义代理。"""
+另外支持通过 .zale/agents/*.md 定义用户自定义代理。"""
 
 from __future__ import annotations
+
+from zale.compat import env_get, state_root
 
 from pathlib import Path
 
@@ -14,11 +16,11 @@ from .tools import tool_definitions, ToolDef
 # explore / plan 子代理只能拿到这几个只读工具，避免它们修改项目文件或系统状态。
 READ_ONLY_TOOLS = {"read_file", "list_files", "grep_search"}
 
-# 内置代理类型集合：这些类型由代码定义，不允许被 .evoharness/agents/*.md 的同名自定义代理覆盖其语义保证。
+# 内置代理类型集合：这些类型由代码定义，不允许被 .zale/agents/*.md 的同名自定义代理覆盖其语义保证。
 BUILTIN_AGENT_TYPES = ("explore", "plan", "general")
 
 # explore 子代理的系统提示词：定位为“代码库搜索专家”，强调只读、快速搜索和清晰汇报。
-EXPLORE_PROMPT = """You are a file search specialist for EvoHarness. You excel at thoroughly navigating and exploring codebases.
+EXPLORE_PROMPT = """You are a file search specialist for Zale. You excel at thoroughly navigating and exploring codebases.
 
 === CRITICAL: READ-ONLY MODE - NO FILE MODIFICATIONS ===
 This is a READ-ONLY exploration task. You are STRICTLY PROHIBITED from:
@@ -66,7 +68,7 @@ Return a structured plan with:
 4. Potential risks or considerations"""
 
 # general 子代理的系统提示词：允许使用除 agent 外的完整工具集，适合独立完成更复杂任务。
-GENERAL_PROMPT = """You are an agent for EvoHarness. Given the user's message, you should use the tools available to complete the task. Complete the task fully—don't gold-plate, but don't leave it half-done. When you complete the task, respond with a concise report covering what was done and any key findings — the caller will relay this to the user, so it only needs the essentials.
+GENERAL_PROMPT = """You are an agent for Zale. Given the user's message, you should use the tools available to complete the task. Complete the task fully—don't gold-plate, but don't leave it half-done. When you complete the task, respond with a concise report covering what was done and any key findings — the caller will relay this to the user, so it only needs the essentials.
 
 Your strengths:
 - Searching for code, configurations, and patterns across large codebases
@@ -82,7 +84,7 @@ Guidelines:
 
 # ─── Custom agent discovery ─────────────────────────────────
 
-# 自定义代理发现结果的进程内缓存；读取 .evoharness/agents/*.md 后会复用，避免每次调用 agent 工具都扫目录。
+# 自定义代理发现结果的进程内缓存；读取 .zale/agents/*.md 后会复用，避免每次调用 agent 工具都扫目录。
 _cached_custom_agents: dict[str, dict] | None = None
 
 
@@ -94,9 +96,9 @@ def _discover_custom_agents() -> dict[str, dict]:
 
     agents: dict[str, dict] = {}
     # User-level (lower priority)
-    _load_agents_from_dir(Path.home() / ".evoharness" / "agents", agents)
+    _load_agents_from_dir(state_root(Path.home()) / "agents", agents)
     # Project-level (higher priority, overwrites)
-    _load_agents_from_dir(Path.cwd() / ".evoharness" / "agents", agents)
+    _load_agents_from_dir(state_root(Path.cwd()) / "agents", agents)
 
     _cached_custom_agents = agents
     return agents
@@ -175,7 +177,7 @@ def get_code_fix_engine_config(instructions: str = "") -> dict:
 
 
 # ─── DE-40：岗位工作执行引擎的受限工具白名单 ────
-# 调度器（evoharness.work.scheduling）选出的工作项由现有执行循环以受限子代理
+# 调度器（zale.work.scheduling）选出的工作项由现有执行循环以受限子代理
 # 运行：可读写隔离工作区并跑测试，但不得递归创建子代理（无 agent 工具）、
 # 不得演化/创建 skill（改的是任务工作区，不是执行方法）。
 WORK_EXECUTOR_AGENT_TYPE = "work_executor"
@@ -187,11 +189,11 @@ _WORK_EXECUTOR_TOOLS_FALLBACK = frozenset({
 
 
 def _work_executor_tools() -> frozenset:
-    """以 evoharness.work.executor 的受限工具集为准；缺依赖时退回同名白名单。"""
+    """以 zale.work.executor 的受限工具集为准；缺依赖时退回同名白名单。"""
     try:
-        from evoharness.work.executor import CODING_TOOLS
+        from zale.work.executor import CODING_TOOLS
         return frozenset(CODING_TOOLS)
-    except Exception:  # noqa: BLE001 — evoharness 未随部署提供时不阻塞 Agent 启动
+    except Exception:  # noqa: BLE001 — zale 未随部署提供时不阻塞 Agent 启动
         return _WORK_EXECUTOR_TOOLS_FALLBACK
 
 
@@ -245,6 +247,6 @@ def build_agent_descriptions() -> str:
 
 
 def reset_agent_cache() -> None:
-    """清空自定义代理缓存；测试或运行中刷新 .evoharness/agents 配置时使用。"""
+    """清空自定义代理缓存；测试或运行中刷新 .zale/agents 配置时使用。"""
     global _cached_custom_agents
     _cached_custom_agents = None

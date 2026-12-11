@@ -9,12 +9,12 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.clock import utcnow
-from evoharness.governance import authorization as auth
-from evoharness.governance.authorization import AuthorizationError
-from evoharness.ids import sha256_json
-from evoharness.models import Base, Outbox, OutboxStatus
-from evoharness.outbox import enqueue
+from zale.clock import utcnow
+from zale.governance import authorization as auth
+from zale.governance.authorization import AuthorizationError
+from zale.ids import sha256_json
+from zale.models import Base, Outbox, OutboxStatus
+from zale.outbox import enqueue
 
 
 @pytest.fixture()
@@ -171,7 +171,7 @@ def test_send_identity_frozen_without_silent_fallback(session):
 
 def test_decision_registered_by_product_migration(tmp_path):
     from sqlalchemy import inspect
-    from evoharness.migrations import migrate
+    from zale.migrations import migrate
     engine = create_engine("sqlite:///" + str(tmp_path / "gov.db"))
     report = migrate(engine, backup_dir=tmp_path / "b")
     assert report["ok"]

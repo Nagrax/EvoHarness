@@ -2,10 +2,10 @@
 import logging
 import json
 from dataclasses import replace
-from evoharness import outbox as _core
-from evoharness.outbox_pacing import resolve_policy
-from evoharness.outbox import *
-from evoharness.governance import decisions as _governance
+from zale import outbox as _core
+from zale.outbox_pacing import resolve_policy
+from zale.outbox import *
+from zale.governance import decisions as _governance
 from app.core.config import get_settings
 from app.feishu.transport import get_transport
 logger = logging.getLogger(__name__)

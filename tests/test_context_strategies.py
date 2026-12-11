@@ -1,9 +1,9 @@
 """W15 回归：上下文四策略对照的开关接线。
 
 四策略（E-05）映射到真实 env/机制：
-  S1 无折叠        → EVOHARNESS_DISABLE_AUTO_FOLD=1（本轮新增：只挡自动路径）
+  S1 无折叠        → ZALE_DISABLE_AUTO_FOLD=1（本轮新增：只挡自动路径）
   S2 当前折叠      → 默认（整段折叠，keep=0）
-  S3 尾部保留 N 轮  → EVOHARNESS_FOLD_KEEP_RECENT_TURNS=N
+  S3 尾部保留 N 轮  → ZALE_FOLD_KEEP_RECENT_TURNS=N
   S4 阶段交接      → _loop_stages_active（plan 文件激活阶段机）
 
 验收：四策略均实跑且真实接线；同题同模型同预算。
@@ -27,8 +27,8 @@ def _read_const(module: str, expr: str, env: dict | None = None) -> object:
         f"print(json.dumps({{'value': {expr}}}))\n"
     )
     full_env = {k: v for k, v in os.environ.items()
-                if k not in {"EVOHARNESS_DISABLE_AUTO_FOLD",
-                             "EVOHARNESS_FOLD_KEEP_RECENT_TURNS"}}
+                if k not in {"ZALE_DISABLE_AUTO_FOLD",
+                             "ZALE_FOLD_KEEP_RECENT_TURNS"}}
     full_env.update(env or {})
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, timeout=180,
                          env=full_env, cwd=str(REPO), check=False)
@@ -38,7 +38,7 @@ def _read_const(module: str, expr: str, env: dict | None = None) -> object:
 
 def test_s1_disable_auto_fold_switch_exists_and_read():
     assert (REPO / "agents" / "agent.py").read_text(encoding="utf-8").count(
-        "EVOHARNESS_DISABLE_AUTO_FOLD") >= 1
+        "ZALE_DISABLE_AUTO_FOLD") >= 1
 
 
 def test_s1_only_blocks_auto_path_not_manual_tool():
@@ -46,20 +46,20 @@ def test_s1_only_blocks_auto_path_not_manual_tool():
     source = (REPO / "agents" / "agent.py").read_text(encoding="utf-8")
     # 开关在 _check_and_compact（自动路径），不在 _compact_conversation（手动入口）
     check_fn = source.split("async def _check_and_compact")[1].split("async def _compact_conversation")[0]
-    assert "EVOHARNESS_DISABLE_AUTO_FOLD" in check_fn
+    assert "ZALE_DISABLE_AUTO_FOLD" in check_fn
     compact_fn = source.split("async def _compact_conversation")[1].split("async def _compact_anthropic")[0]
-    assert "EVOHARNESS_DISABLE_AUTO_FOLD" not in compact_fn
+    assert "ZALE_DISABLE_AUTO_FOLD" not in compact_fn
 
 
 def test_s3_keep_recent_turns_env_read_each_call():
     """尾部保留逐次读 env（每次调用都取，便于对照实验中按轮切换）。"""
     assert _read_const("agents.agent", "__import__('agents.agent',fromlist=['x'])._fold_keep_recent_turns()",
-                       {"EVOHARNESS_FOLD_KEEP_RECENT_TURNS": "0"}) == 0
+                       {"ZALE_FOLD_KEEP_RECENT_TURNS": "0"}) == 0
     assert _read_const("agents.agent", "__import__('agents.agent',fromlist=['x'])._fold_keep_recent_turns()",
-                       {"EVOHARNESS_FOLD_KEEP_RECENT_TURNS": "4"}) == 4
+                       {"ZALE_FOLD_KEEP_RECENT_TURNS": "4"}) == 4
     # 非法值回退 0
     assert _read_const("agents.agent", "__import__('agents.agent',fromlist=['x'])._fold_keep_recent_turns()",
-                       {"EVOHARNESS_FOLD_KEEP_RECENT_TURNS": "abc"}) == 0
+                       {"ZALE_FOLD_KEEP_RECENT_TURNS": "abc"}) == 0
 
 
 def test_four_strategies_have_distinct_config_profiles():

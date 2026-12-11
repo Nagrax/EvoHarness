@@ -6,7 +6,7 @@ from threading import Barrier
 
 import pytest
 
-from evoharness.organization.access import ensure_delivery_skill
+from zale.organization.access import ensure_delivery_skill
 from agents.skill_evolution import _skill_io_path
 
 
@@ -16,7 +16,7 @@ SPACE = "space-" + "b" * 32
 
 @pytest.fixture
 def starter_path(tmp_path, monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_SKILLS_ROOT", str(tmp_path))
+    monkeypatch.setenv("ZALE_SKILLS_ROOT", str(tmp_path))
     return _skill_io_path(tmp_path / f"delivery-{EMPLOYEE}-{SPACE}" / "SKILL.md")
 
 

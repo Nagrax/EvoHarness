@@ -1,7 +1,7 @@
 """用户旅程证据台账（W2 收窄版）：追加式 JSONL + 两条 fail-closed 不变量。
 
 背景（审核 EH-13 / §7 codex-agent-tester 的"证据追加式存储"机制）：
-产品库已有追加式与幂等（``evoharness/work/intake_journal.py`` 的
+产品库已有追加式与幂等（``zale/work/intake_journal.py`` 的
 UniqueConstraint + 重复跳过），但对"证据"还缺两条语义：
 
 1. 同一记录 ID 携带**不同内容**时，旧行为是静默 ``skipped``
@@ -171,7 +171,7 @@ def _normalise_effects(record: dict) -> list[str]:
 
 def default_ledger() -> Path:
     """未指定台账路径时的默认位置（eval/runs 已 gitignore，属运行产物）。"""
-    env = (os.environ.get("EVOHARNESS_JOURNEY_LEDGER") or "").strip()
+    env = (os.environ.get("ZALE_JOURNEY_LEDGER") or "").strip()
     if env:
         return Path(env).expanduser()
     return Path(__file__).resolve().parent / "runs" / "journey-ledger.jsonl"

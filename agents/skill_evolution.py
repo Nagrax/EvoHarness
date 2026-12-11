@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import json
 import os
 import re
@@ -20,32 +22,32 @@ ONLINE_PROVENANCE_INDEX = "online_skill_provenance.json"
 SKILL_USAGE_STATS = "skill_usage_stats.json"
 SKILL_LOAD_ERRORS_LOG = "skill_load_errors.jsonl"
 HISTORY_DIR = "history"
-HOLDOUT_READONLY_ENV = "EVOHARNESS_HOLDOUT_READONLY"
+HOLDOUT_READONLY_ENV = "ZALE_HOLDOUT_READONLY"
 
 
 def skill_state_read_only() -> bool:
     """holdout 只读模式：禁止一切 Skill/usage/provenance/status/tier 写入。
 
-    只由评测进程显式设置（`EVOHARNESS_HOLDOUT_READONLY=1`），默认关闭，不影响生产路径。
+    只由评测进程显式设置（`ZALE_HOLDOUT_READONLY=1`），默认关闭，不影响生产路径。
     """
-    raw = os.environ.get(HOLDOUT_READONLY_ENV, "0").strip().lower()
+    raw = env_get(HOLDOUT_READONLY_ENV, "0").strip().lower()
     return raw in {"1", "true", "yes", "on"}
 
 
 def get_evolution_dir() -> Path:
     """进化台账目录。
 
-    `EVOHARNESS_EVOLUTION_DIR` 可覆盖；否则跟随 `EVOHARNESS_SKILLS_ROOT`
+    `ZALE_EVOLUTION_DIR` 可覆盖；否则跟随 `ZALE_SKILLS_ROOT`
     的父级（部署期把 skill 放共享盘时，台账应跟 skill 在一起）；
-    都没有时保持历史行为：当前目录下的 `.evoharness/skill-evolution`。
+    都没有时保持历史行为：当前目录下的 `.zale/skill-evolution`。
     """
-    override = os.environ.get("EVOHARNESS_EVOLUTION_DIR", "").strip()
+    override = env_get("ZALE_EVOLUTION_DIR", "").strip()
     if override:
         return Path(override)
-    skills_root = os.environ.get("EVOHARNESS_SKILLS_ROOT", "").strip()
+    skills_root = env_get("ZALE_SKILLS_ROOT", "").strip()
     if skills_root:
-        return Path(skills_root).parent / ".evoharness" / "skill-evolution"
-    return Path.cwd() / ".evoharness" / "skill-evolution"
+        return state_root(Path(skills_root).parent) / "skill-evolution"
+    return state_root(Path.cwd()) / "skill-evolution"
 
 
 def _scope_part(value: object) -> str:
@@ -366,17 +368,17 @@ def resolve_skill_file(skill_name: str, *, target: str = "active", active_dir: s
 def _skills_root(target: str) -> Path:
     """skill 根目录。
 
-    `EVOHARNESS_SKILLS_ROOT` 可覆盖（部署期把 skill 放到共享盘，
+    `ZALE_SKILLS_ROOT` 可覆盖（部署期把 skill 放到共享盘，
     或测试期隔离到临时目录）。未设置时保持历史行为：当前目录下的
-    `.evoharness/skills` / 用户 home 下的同名目录。
+    `.zale/skills` / 用户 home 下的同名目录。
     """
-    override = os.environ.get("EVOHARNESS_SKILLS_ROOT", "").strip()
+    override = env_get("ZALE_SKILLS_ROOT", "").strip()
     if override:
         return Path(override)
     target = (target or "project").strip().lower()
     if target == "user":
-        return Path.home() / ".evoharness" / "skills"
-    return Path.cwd() / ".evoharness" / "skills"
+        return state_root(Path.home()) / "skills"
+    return state_root(Path.cwd()) / "skills"
 
 
 def _normalize_context(context: str | None) -> str:
@@ -793,15 +795,15 @@ def _prune_source_allowed(source: object) -> bool:
 
     统一口径前两门漂移：僵尸门已纳 project、usage prune 只纳 user，导致 project
     自进化 skill 的 retrieved∈[3,39] 且 used==0 落在两门之间永不清理。其余来源仍
-    仅在显式 env 开关（EVOHARNESS_SKILL_PRUNE_OTHER_SOURCES；旧名
-    EVOHARNESS_SKILL_PRUNE_PROJECT 作兼容别名识别，实际 gate 的正是"非默认来源"）
+    仅在显式 env 开关（ZALE_SKILL_PRUNE_OTHER_SOURCES；旧名
+    ZALE_SKILL_PRUNE_PROJECT 作兼容别名识别，实际 gate 的正是"非默认来源"）
     下纳入——project 早已默认纳入，旧名易误读为"只 gate project"。
     """
     normalized = str(source or "").strip().lower()
     if normalized in {"user", "project"}:
         return True
-    for key in ("EVOHARNESS_SKILL_PRUNE_OTHER_SOURCES", "EVOHARNESS_SKILL_PRUNE_PROJECT"):
-        if os.environ.get(key, "").strip().lower() in {"1", "true", "yes", "on"}:
+    for key in ("ZALE_SKILL_PRUNE_OTHER_SOURCES", "ZALE_SKILL_PRUNE_PROJECT"):
+        if env_get(key, "").strip().lower() in {"1", "true", "yes", "on"}:
             return True
     return False
 
@@ -814,10 +816,10 @@ def maybe_archive_never_retrieved_skill(skill_name: str, stats: dict[str, Any], 
     都清，僵尸孵化期不再无限挂起。仅 retrieved==0 不足以覆盖：retrieved 为 1/2
     但从未被真正使用的 skill 因 retrieved>0 恒 incubating，原先永不被清理。
     """
-    zombie_days = _parse_int(os.environ.get("EVOHARNESS_SKILL_ZOMBIE_DAYS"), 14)
+    zombie_days = _parse_int(env_get("ZALE_SKILL_ZOMBIE_DAYS"), 14)
     # 检索次数上限默认 2：更大量检索的"未使用"skill 由 usage prune 负责兜底，
     # 此处只兜少量检索却从未被使用的情形；确需放宽仍可用环境变量覆盖。
-    max_retrieved = _parse_int(os.environ.get("EVOHARNESS_SKILL_ZOMBIE_MAX_RETRIEVED"), 2)
+    max_retrieved = _parse_int(env_get("ZALE_SKILL_ZOMBIE_MAX_RETRIEVED"), 2)
     source = str(stats.get("source") or "").strip().lower()
     if not _prune_source_allowed(source):
         return False
@@ -856,10 +858,10 @@ def record_usage_samples(
 
     被检索到就记一条当轮对话——包括"被检索但模型没用"的轮次，那类样本是
     真实的低分答卷，让通过率惩罚"检索得到却不被采纳"的 skill。
-    每进程每天每 skill 最多 EVOHARNESS_USAGE_SAMPLE_DAY_LIMIT 条（默认 4），
+    每进程每天每 skill 最多 ZALE_USAGE_SAMPLE_DAY_LIMIT 条（默认 4），
     防高频 skill 灌爆样本池；文件超 20MB 停写兜底。
     """
-    limit = _parse_int(os.environ.get("EVOHARNESS_USAGE_SAMPLE_DAY_LIMIT"), 4)
+    limit = _parse_int(env_get("ZALE_USAGE_SAMPLE_DAY_LIMIT"), 4)
     day = _today()
     path = get_evolution_dir() / USAGE_SAMPLES
     try:
@@ -895,8 +897,8 @@ def record_usage_samples(
 
 
 def _maybe_prune_stale_skill(skill_name: str, stats: dict[str, Any]) -> bool:
-    min_retrieved = _parse_int(os.environ.get("EVOHARNESS_SKILL_USAGE_PRUNE_MIN_RETRIEVED"), 40)
-    max_used = _parse_int(os.environ.get("EVOHARNESS_SKILL_USAGE_PRUNE_MAX_USED"), 0)
+    min_retrieved = _parse_int(env_get("ZALE_SKILL_USAGE_PRUNE_MIN_RETRIEVED"), 40)
+    max_used = _parse_int(env_get("ZALE_SKILL_USAGE_PRUNE_MAX_USED"), 0)
     # 来源口径与僵尸门统一：project 级自进化 skill 同样纳入（原先只纳 user，project
     # 僵尸落在两门之间永不清理）。
     if not _prune_source_allowed(stats.get("source")):

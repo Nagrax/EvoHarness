@@ -33,7 +33,7 @@ vm.createContext(ctx);vm.runInContext(labels+drawer,ctx);
  for(const code of ['claim_run','queued','live','run-secret','private reason','generation']) assert(technical.includes(code),code);
  assert(technical.startsWith('<summary>技术详情</summary>'));
  for(const id of ['wdApprove','wdPause','wdCancel','wdNote','wdEvidence','wdCost']) assert(body.includes(id),id);
- assert(!html.includes('ehFooterVer'));assert(!html.includes('EvoHarness · 本地闭环版'));
+ assert(!html.includes('ehFooterVer'));assert(!html.includes('Zale · 本地闭环版'));
 })().catch(e=>{console.error(e);process.exitCode=1});
 '''
     result = subprocess.run([node, '-e', script, str(frontend)], capture_output=True,

@@ -111,7 +111,7 @@ def test_evicted_session_recoverable_from_disk(tmp_path, monkeypatch):
     """淘汰只清内存态：磁盘会话历史仍在，可恢复。"""
     import agents.session as session_mod
 
-    sess_dir = tmp_path / ".evoharness" / "sessions"
+    sess_dir = tmp_path / ".zale" / "sessions"
     sess_dir.mkdir(parents=True, exist_ok=True)
     # load_session 读模块级 SESSION_DIR；直接把模块指向 tmp（与既有测试同法）
     monkeypatch.setattr(session_mod, "SESSION_DIR", sess_dir)

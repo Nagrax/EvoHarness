@@ -2,7 +2,7 @@
 
 背景：_parse_skill_file 原为 except Exception: return None——SKILL.md 写坏（GBK 编码、
 front matter 格式错）时 skill 无声消失，无任何日志（2026-09-16 名创面试复盘定位的排障
-盲区）。现改为两类溯源记录，落盘到 .evoharness/skill-evolution/skill_load_errors.jsonl：
+盲区）。现改为两类溯源记录，落盘到 .zale/skill-evolution/skill_load_errors.jsonl：
   - load_failed：解析抛异常（编码错/文件坏），skill 不加载；
   - load_warning：不抛异常但行为静默变坏——front matter 未闭合（meta 全空、全文进正文）、
     中文冒号导致字段被 frontmatter.py 的 find(":") 整行跳过（元数据丢失、检索精度下降）。
@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from agents.skills import _parse_skill_file
 
-ERRORS_PATH = Path(".evoharness") / "skill-evolution" / "skill_load_errors.jsonl"
+ERRORS_PATH = Path(".zale") / "skill-evolution" / "skill_load_errors.jsonl"
 
 
 def _recorded(tmp_path: Path) -> list[dict]:

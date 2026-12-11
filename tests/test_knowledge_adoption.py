@@ -13,10 +13,10 @@ import pytest
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.knowledge import reconcile
-from evoharness.knowledge import service as knowledge_service
-from evoharness.knowledge.models import KnowledgeClaim
-from evoharness.models import Base
+from zale.knowledge import reconcile
+from zale.knowledge import service as knowledge_service
+from zale.knowledge.models import KnowledgeClaim
+from zale.models import Base
 
 CONTRA = reconcile.Evidence("contradicts", ["commit:abc123"],
                             "配置已改为 5s")

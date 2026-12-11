@@ -28,15 +28,15 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.governance import authorization, decisions
-from evoharness.governance.decisions import GovernanceError
-from evoharness.knowledge import service as knowledge
-from evoharness.models import Base, OutboxStatus
-from evoharness.organization import service as org
-from evoharness.organization.service import AuthenticatedPrincipal
-from evoharness.organization.models import BusinessSpace, Organization
-from evoharness.outbox import enqueue
-from evoharness.workflows import knowledge_answer as ka
+from zale.governance import authorization, decisions
+from zale.governance.decisions import GovernanceError
+from zale.knowledge import service as knowledge
+from zale.models import Base, OutboxStatus
+from zale.organization import service as org
+from zale.organization.service import AuthenticatedPrincipal
+from zale.organization.models import BusinessSpace, Organization
+from zale.outbox import enqueue
+from zale.workflows import knowledge_answer as ka
 
 PROJECT = Path(__file__).resolve().parents[1]
 from delivery_fixtures import delivery_fixture
@@ -72,7 +72,7 @@ def session():
 @pytest.fixture()
 def qa_space(session):
     """组织 + 业务空间责任人（升级目标来自配置，不猜 owner）。"""
-    session.add(Organization(org_id="org", title="EvoHarness", owner_principal_id="boss"))
+    session.add(Organization(org_id="org", title="Zale", owner_principal_id="boss"))
     session.add(BusinessSpace(space_id="support", org_id="org", title="支持",
                               owner_principal_id="space-owner"))
     session.flush()

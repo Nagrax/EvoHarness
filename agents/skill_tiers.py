@@ -25,6 +25,8 @@
 
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import hashlib
 import json
 import os
@@ -66,7 +68,7 @@ def capability_attribution(*, position_id: str = "", objective_id: str = "",
 
     归因只随原版本评测晋级链传递（报告 item["capability_attribution"] →
     apply_eval_promotions → set_tier 审计行 evidence），不提供第二晋级链；
-    键契约与 evoharness.organization.capabilities.capability_attribution 一致。
+    键契约与 zale.organization.capabilities.capability_attribution 一致。
     """
     body = {"position_id": str(position_id or "").strip(),
             "objective_id": str(objective_id or "").strip(),
@@ -77,17 +79,17 @@ def capability_attribution(*, position_id: str = "", objective_id: str = "",
 def experimental_injection_enabled() -> bool:
     """保守注入开关，每次调用时读环境变量（monkeypatch.setenv 可测，不 import 期固化）。
 
-    EVOHARNESS_TIER_EXPERIMENTAL_INJECT=0 时实验区 skill 不进检索命中（默认开=
+    ZALE_TIER_EXPERIMENTAL_INJECT=0 时实验区 skill 不进检索命中（默认开=
     召回带标注）。保守模式的代价：使用窗口样本断供、只剩证据组，自动晋升不可达
     ——与"写入即上线攒证据"的冷启动逻辑冲突，故默认注入带标注。
     """
-    raw = os.environ.get("EVOHARNESS_TIER_EXPERIMENTAL_INJECT", "1").strip().lower()
+    raw = env_get("ZALE_TIER_EXPERIMENTAL_INJECT", "1").strip().lower()
     return raw not in {"0", "false", "no", "off"}
 
 
 def _auto_rollback_enabled() -> bool:
     # 自动回退门：默认关（staging skill 认证状态跌 watch 且硬失败>0 时才回实验区）。
-    raw = os.environ.get("EVOHARNESS_TIER_AUTO_ROLLBACK", "").strip().lower()
+    raw = env_get("ZALE_TIER_AUTO_ROLLBACK", "").strip().lower()
     return raw in {"1", "true", "yes", "on"}
 
 

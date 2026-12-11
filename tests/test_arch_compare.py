@@ -1,6 +1,6 @@
 """架构对比（试验场）回归：设计维度必须映射到真实开关。
 
-用户诉求是把 EvoHarness 当试验场，比较"重封装 / 轻量 / 插件式"三种 harness 设计。
+用户诉求是把 Zale 当试验场，比较"重封装 / 轻量 / 插件式"三种 harness 设计。
 要比较，差异就必须是**真实可配置的行为**；否则只是纸面分类。
 
 本文件固定两件事：
@@ -59,7 +59,7 @@ def test_plan_reports_no_blockers():
 
 
 def test_memory_prefetch_switch_defaults_on(monkeypatch):
-    monkeypatch.delenv("EVOHARNESS_DISABLE_MEMORY_PREFETCH", raising=False)
+    monkeypatch.delenv("ZALE_DISABLE_MEMORY_PREFETCH", raising=False)
     import subprocess
 
     code = (
@@ -70,7 +70,7 @@ def test_memory_prefetch_switch_defaults_on(monkeypatch):
     )
     import os
 
-    env = {k: v for k, v in os.environ.items() if k != "EVOHARNESS_DISABLE_MEMORY_PREFETCH"}
+    env = {k: v for k, v in os.environ.items() if k != "ZALE_DISABLE_MEMORY_PREFETCH"}
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, timeout=120,
                          env=env, cwd=str(REPO), check=False)
     assert out.returncode == 0, out.stderr.decode("utf-8", "replace")[-400:]
@@ -92,8 +92,8 @@ def test_memory_prefetch_switch_parsing(value, expected):
         "import agents.agent as a\n"
         "print(json.dumps({'disabled': a._memory_prefetch_disabled()}))\n"
     )
-    env = {k: v for k, v in os.environ.items() if k != "EVOHARNESS_DISABLE_MEMORY_PREFETCH"}
-    env["EVOHARNESS_DISABLE_MEMORY_PREFETCH"] = value
+    env = {k: v for k, v in os.environ.items() if k != "ZALE_DISABLE_MEMORY_PREFETCH"}
+    env["ZALE_DISABLE_MEMORY_PREFETCH"] = value
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, timeout=120,
                          env=env, cwd=str(REPO), check=False)
     assert out.returncode == 0, out.stderr.decode("utf-8", "replace")[-400:]

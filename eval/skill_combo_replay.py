@@ -65,7 +65,7 @@ def synthetic_duplicate_pair() -> tuple[dict, dict]:
 
 
 def load_skills_for_replay(skills: list[dict]):
-    """把合成 skill 注入 compute_skill_conflicts 的输入（不写真实 .evoharness）。"""
+    """把合成 skill 注入 compute_skill_conflicts 的输入（不写真实 .zale）。"""
     from agents.skills import compute_skill_conflicts
 
     class _S:

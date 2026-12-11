@@ -19,11 +19,11 @@ import pytest
 from sqlalchemy import create_engine, select, func
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.models import Base, Task, TaskEvent, TaskStatus
-from evoharness.work import acceptance, execution, service
-from evoharness.work.acceptance import AcceptanceError
-from evoharness.work.models import Artifact
-from evoharness.ids import sha256_text
+from zale.models import Base, Task, TaskEvent, TaskStatus
+from zale.work import acceptance, execution, service
+from zale.work.acceptance import AcceptanceError
+from zale.work.models import Artifact
+from zale.ids import sha256_text
 
 
 def _allow(s, c, a):

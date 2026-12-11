@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "EvoHarness v1.4 implementation contract drafts",
+  "title": "Zale v1.4 implementation contract drafts",
   "description": "设计契约草案；不是已部署API。生产实现须用完整Schema/Pydantic验证并补跨字段权限测试。",
   "schema_revision": "1.4",
   "$defs": {

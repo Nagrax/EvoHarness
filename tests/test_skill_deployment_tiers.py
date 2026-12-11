@@ -55,7 +55,7 @@ def sandbox(tmp_path, monkeypatch):
 
 
 def _hand_write_skill(root: Path, name: str, *, anchor: str = ANCHOR_CORE) -> Path:
-    skill_dir = root / ".evoharness" / "skills" / name
+    skill_dir = root / ".zale" / "skills" / name
     skill_dir.mkdir(parents=True)
     (skill_dir / "SKILL.md").write_text(
         f"---\nname: {name}\ndescription: hand written {anchor}\n"
@@ -211,12 +211,12 @@ def test_conservative_mode_excludes_experimental(sandbox, monkeypatch):
     _hand_write_skill(sandbox, "cons-core", anchor=ANCHOR_CORE)
     reset_skill_cache()
 
-    monkeypatch.setenv("EVOHARNESS_TIER_EXPERIMENTAL_INJECT", "0")
+    monkeypatch.setenv("ZALE_TIER_EXPERIMENTAL_INJECT", "0")
     names = {h["name"] for h in retrieve_relevant_skills(f"q {ANCHOR_EXP} {ANCHOR_CORE}")}
     assert "cons-exp" not in names and "cons-core" in names
 
     # env 每次调用时读：同进程内翻转立即生效（非 import 期固化）。
-    monkeypatch.setenv("EVOHARNESS_TIER_EXPERIMENTAL_INJECT", "1")
+    monkeypatch.setenv("ZALE_TIER_EXPERIMENTAL_INJECT", "1")
     names2 = {h["name"] for h in retrieve_relevant_skills(f"q {ANCHOR_EXP} {ANCHOR_CORE}")}
     assert {"cons-exp", "cons-core"} <= names2
 
@@ -319,7 +319,7 @@ def test_dry_run_never_promotes(sandbox):
 
 
 def test_repair_preserves_tier(sandbox):
-    skill_dir = sandbox / ".evoharness" / "skills" / "rep-core"
+    skill_dir = sandbox / ".zale" / "skills" / "rep-core"
     skill_dir.mkdir(parents=True)
     # "中文内容" 的 GBK 字节：utf-8-sig 必然解码失败（encoding kind，确定性最高）
     (skill_dir / "SKILL.md").write_bytes("中文内容".encode("gbk"))

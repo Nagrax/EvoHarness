@@ -39,7 +39,7 @@ def main():
         plugins=[probe],
     )
     print(
-        "\nEVOHARNESS_PYTEST_RECEIPT="
+        "\nZALE_PYTEST_RECEIPT="
         + json.dumps(
             {
                 "version": 1,

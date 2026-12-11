@@ -4,19 +4,19 @@ from datetime import timedelta
 import pytest
 
 from agents.frontmatter import format_frontmatter
-from evoharness.api import WorkApi
-from evoharness.application import Application
-from evoharness.clock import utcnow
-from evoharness.knowledge.skill_scope_events import record_scope_event
-from evoharness.organization.models import BusinessSpace, Membership, Organization
+from zale.api import WorkApi
+from zale.application import Application
+from zale.clock import utcnow
+from zale.knowledge.skill_scope_events import record_scope_event
+from zale.organization.models import BusinessSpace, Membership, Organization
 
 
 @pytest.fixture
 def scoped(tmp_path, monkeypatch):
     root = tmp_path / 'skills'
     root.mkdir()
-    monkeypatch.setenv('EVOHARNESS_SKILLS_ROOT', str(root))
-    monkeypatch.setenv('EVOHARNESS_EVOLUTION_DIR', str(tmp_path / 'evolution'))
+    monkeypatch.setenv('ZALE_SKILLS_ROOT', str(root))
+    monkeypatch.setenv('ZALE_EVOLUTION_DIR', str(tmp_path / 'evolution'))
     app = Application.open('sqlite:///' + (tmp_path / 'scoped.db').as_posix())
     with app.transaction() as session:
         for org, tenant, owner in [('one', 't1', 'alice'), ('two', 't2', 'bob')]:
@@ -261,7 +261,7 @@ def test_hosted_http_and_operation_share_member_scope(scoped, monkeypatch):
 
 def test_registry_preserves_trusted_namespace(monkeypatch):
     import server.app as web
-    monkeypatch.setenv('EVOHARNESS_HOSTED_PRINCIPALS', json.dumps({'token': {
+    monkeypatch.setenv('ZALE_HOSTED_PRINCIPALS', json.dumps({'token': {
         'subject': 'alice', 'org_ids': ['one'], 'tenant_id': 't1', 'app_id': 'app'}}))
     principal = web._load_hosted_principals()['token']
     assert principal['tenant_id'] == 't1' and principal['app_id'] == 'app'

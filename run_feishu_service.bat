@@ -2,12 +2,12 @@
 chcp 65001 >nul
 setlocal EnableExtensions
 
-rem EvoHarness Feishu agent launcher.
+rem Zale Feishu agent launcher.
 rem Called by Windows Task Scheduler. Restart duty belongs to the task itself.
 rem IMPORTANT: keep this file ASCII-only. Non-ASCII comments break batch
 rem parsing under some console code pages and produce cryptic errors.
 
-set "REPO=D:\EvoHarness"
+set "REPO=D:\Zale"
 set "APPDIR=%REPO%\feishu-daily-agent"
 set "PYEXE=%REPO%\.venv\Scripts\python.exe"
 set "LOGDIR=%APPDIR%\logs"

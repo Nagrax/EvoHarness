@@ -1,6 +1,6 @@
 """Legacy migration adapter; the product core owns the schema and migrations."""
-from evoharness.migrations import SCHEMA_VERSION, MigrationContext
-from evoharness import migrations as _core
+from zale.migrations import SCHEMA_VERSION, MigrationContext
+from zale import migrations as _core
 from app.core.config import get_settings
 
 def _context():

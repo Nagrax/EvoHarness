@@ -10,7 +10,7 @@
 在 hosted（对外绑定）模式下完全无认证——任何能访问端口的人都能晋级 core、
 改写 SKILL.md、停掉别人的会话。本地模式不受影响（无账号体系，符合设计）。
 
-fail-closed：hosted 模式未配置 EVOHARNESS_HOSTED_TOKEN 时**拒绝启动**，
+fail-closed：hosted 模式未配置 ZALE_HOSTED_TOKEN 时**拒绝启动**，
 而不是把管理写入口裸露在外。
 """
 
@@ -30,7 +30,7 @@ REPO = Path(__file__).resolve().parents[1]
 
 def _load_hosted(monkeypatch, token: str):
     """以 hosted 模式加载 server.app（子进程不行——这里用 env + reload，随后恢复）。"""
-    monkeypatch.setenv("EVOHARNESS_HOSTED_TOKEN", token)
+    monkeypatch.setenv("ZALE_HOSTED_TOKEN", token)
     import server.app as appmod
 
     return importlib.reload(appmod)
@@ -44,24 +44,24 @@ def test_hosted_without_token_refuses_to_start():
     code = (
         "import sys, os\n"
         f"sys.path.insert(0, {str(REPO)!r})\n"
-        "os.environ['EVOHARNESS_HOST'] = '0.0.0.0'\n"
-        "os.environ.pop('EVOHARNESS_HOSTED_TOKEN', None)\n"
-        "os.environ.pop('EVOHARNESS_ALLOW_UNAUTHED_HOSTED', None)\n"
+        "os.environ['ZALE_HOST'] = '0.0.0.0'\n"
+        "os.environ.pop('ZALE_HOSTED_TOKEN', None)\n"
+        "os.environ.pop('ZALE_ALLOW_UNAUTHED_HOSTED', None)\n"
         "import server.app\n"
     )
     proc = subprocess.run([sys.executable, "-c", code], capture_output=True,
                           timeout=120, cwd=str(REPO), env={**os.environ})
     combined = proc.stdout.decode("utf-8", "replace") + proc.stderr.decode("utf-8", "replace")
     assert proc.returncode != 0, "hosted 无 token 必须拒绝启动"
-    assert "EVOHARNESS_HOSTED_TOKEN" in combined, "拒绝信息必须指明缺什么"
+    assert "ZALE_HOSTED_TOKEN" in combined, "拒绝信息必须指明缺什么"
 
 
 def test_hosted_with_token_starts():
     code = (
         "import sys, os, json\n"
         f"sys.path.insert(0, {str(REPO)!r})\n"
-        "os.environ['EVOHARNESS_HOST'] = '0.0.0.0'\n"
-        "os.environ['EVOHARNESS_HOSTED_TOKEN'] = 'tok-123'\n"
+        "os.environ['ZALE_HOST'] = '0.0.0.0'\n"
+        "os.environ['ZALE_HOSTED_TOKEN'] = 'tok-123'\n"
         "import server.app as m\n"
         "print(json.dumps({'mode': m.DEPLOYMENT_MODE}))\n"
     )
@@ -75,8 +75,8 @@ def test_local_mode_starts_without_token():
     code = (
         "import sys, os, json\n"
         f"sys.path.insert(0, {str(REPO)!r})\n"
-        "os.environ['EVOHARNESS_HOST'] = '127.0.0.1'\n"
-        "os.environ.pop('EVOHARNESS_HOSTED_TOKEN', None)\n"
+        "os.environ['ZALE_HOST'] = '127.0.0.1'\n"
+        "os.environ.pop('ZALE_HOSTED_TOKEN', None)\n"
         "import server.app as m\n"
         "print(json.dumps({'mode': m.DEPLOYMENT_MODE}))\n"
     )
@@ -91,8 +91,8 @@ def test_local_mode_starts_without_token():
 
 @pytest.fixture()
 def hosted_client(monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_HOSTED_TOKEN", "tok-test")
-    monkeypatch.setenv("EVOHARNESS_HOST", "0.0.0.0")
+    monkeypatch.setenv("ZALE_HOSTED_TOKEN", "tok-test")
+    monkeypatch.setenv("ZALE_HOST", "0.0.0.0")
     import server.app as appmod
 
     appmod = importlib.reload(appmod)
@@ -102,8 +102,8 @@ def hosted_client(monkeypatch):
     yield appmod, client
     # 必须恢复本地模式：reload 留下的 hosted 模块级状态会污染后续测试
     #（实测 test_local_mode_stays_open 因此拿到 401）。
-    monkeypatch.delenv("EVOHARNESS_HOSTED_TOKEN", raising=False)
-    monkeypatch.delenv("EVOHARNESS_HOST", raising=False)
+    monkeypatch.delenv("ZALE_HOSTED_TOKEN", raising=False)
+    monkeypatch.delenv("ZALE_HOST", raising=False)
     importlib.reload(appmod)
 
 

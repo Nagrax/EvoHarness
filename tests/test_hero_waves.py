@@ -102,10 +102,10 @@ def test_rail_matches_linger_icon_column():
     # 比隐藏规则更强，不是弱化）。
     assert 'class="rail-top"' not in t
 def test_no_single_character_logos():
-    """禁止单字 logo；头像统一用 EvoHarness logo（用户 2026-11-22 明确要求）。"""
+    """禁止单字 logo；头像统一用 Zale logo（用户 2026-11-22 明确要求）。"""
     t = _t()
     # 头像用真实 logo 图，不再是字母/单字
-    assert "class=\"av-logo\"" in t, "头像应使用 EvoHarness logo"
+    assert "class=\"av-logo\"" in t, "头像应使用 Zale logo"
     assert ".av-logo img{" in t or "av-logo" in t, "缺 logo 头像样式"
     # 旧的拟人动物脸与字母缩写都不得残留
     assert "avatarSvg(" not in t, "不应保留拟人动物脸生成器"
@@ -124,7 +124,7 @@ def test_copy_follows_linger_agent_and_room_wording():
     t = _t()
     assert "助手" not in t, "不应出现「助手」"
     assert "新对话" not in t, "不应出现「新对话」"
-    assert "EvoHarness</span>" in t
+    assert "Zale</span>" in t
     # 会话无消息时的摘要与 Linger 的 noMessages 一致
     assert "暂无消息" in t
     # 权限模式用 Codex 的措辞，不用「直执」
@@ -246,7 +246,7 @@ def test_wiki_header_has_no_edit_button_until_a_profile_exists():
     页头「编辑个人资料」（zh-CN wiki.editProfile）只在**已生成个人资料**时才渲染；
     没有资料时 wiki-profile-page 渲染 `wiki.profileEmpty`「你的个人资料还没有生成。」
     和 `wiki.addSource`「添加来源」。
-    EvoHarness 没有生成式个人档案，恒处于「没有资料」状态：原先常驻的「编辑个人资料」
+    Zale 没有生成式个人档案，恒处于「没有资料」状态：原先常驻的「编辑个人资料」
     点了只会跳到配置模型弹窗（U-07），已撤下。
     旧口径（0.1.7 `tab === "wiki" ? null : <WikiProfileEditButton/>`）随基准升级作废。
     另：页头没有「刷新」钮，刷新状态只在横幅位出现（成功常态不渲染）。

@@ -32,7 +32,7 @@ class Matcher:
                 )
                 # DE-15：组织模式下 embedding 逐次经预算网关（category=embedding）；
                 # 归属缺失/网关不可用 → 明确告警并降级关键词（不产生未记账付费调用）。
-                from evoharness.governance.feishu_budget import maybe_wrap_openai
+                from zale.governance.feishu_budget import maybe_wrap_openai
                 self._client = maybe_wrap_openai(client, principal="feishu-embedding")
             except Exception as exc:
                 logger.warning("embedding 客户端初始化失败，降级为关键词模式: %s", exc)

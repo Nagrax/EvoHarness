@@ -1,4 +1,4 @@
-"""EvoHarness 飞书机器人 · 本地面板（零依赖，只用标准库）。
+"""Zale 飞书机器人 · 本地面板（零依赖，只用标准库）。
 
 解决什么问题
 ------------
@@ -22,6 +22,8 @@
 """
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import json
 import os
 import sqlite3
@@ -31,11 +33,11 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-REPO = Path(r"D:\EvoHarness")
+REPO = Path(r"D:\Zale")
 AGENT = REPO / "feishu-daily-agent"
 DB = AGENT / "data" / "agent.db"
 LOG = AGENT / "logs" / "service.out"
-TASK_NAME = "EvoHarnessFeishuAgent"
+TASK_NAME = "ZaleFeishuAgent"
 PORT = 8790
 
 # ── 健康水位（DE-23）：与 app/domain/health.py 同一套维度口径 ──
@@ -56,7 +58,7 @@ HEALTH_ACTIONS = {
     "lastDailyReport": "检查调度器心跳与日报开关，必要时手动补跑",
 }
 
-# ── 工作台概览（DE-28）：与工作台/CLI 共用 evoharness/api.py 契约层 ──
+# ── 工作台概览（DE-28）：与工作台/CLI 共用 zale/api.py 契约层 ──
 # 面板只做观与启停的纪律不变：这里只调统一契约层读数，不自己数业务状态。
 _WORK_API = None
 
@@ -64,7 +66,7 @@ _WORK_API = None
 def work_summary() -> dict:
     """工作台健康概览；契约层不可用时如实报原因，不用空数据假装正常。"""
     global _WORK_API
-    url = (os.environ.get("EVOHARNESS_DATABASE_URL") or "").strip()
+    url = (env_get("ZALE_DATABASE_URL") or "").strip()
     if not url:
         return {"ok": False, "reason_code": "database_not_configured",
                 "next_action": "configure_evo_harness_database_url", "retryable": False,
@@ -73,7 +75,7 @@ def work_summary() -> dict:
         sys.path.insert(0, str(REPO))
     if _WORK_API is None:
         try:
-            from evoharness.api import open_api
+            from zale.api import open_api
         except Exception as exc:  # noqa: BLE001 — 缺依赖要可见
             return {"ok": False, "reason_code": "runtime_unavailable",
                     "detail": f"{type(exc).__name__}: {exc}"[:200], "retryable": False,
@@ -424,7 +426,7 @@ def stop_service() -> dict:
 
 PAGE = """<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
-<title>EvoHarness 飞书机器人</title>
+<title>Zale 飞书机器人</title>
 <style>
  body{font-family:-apple-system,"Segoe UI",Microsoft YaHei,sans-serif;margin:0;background:#f6f7f9;color:#1f2329}
  .wrap{max-width:900px;margin:0 auto;padding:24px}
@@ -445,7 +447,7 @@ PAGE = """<!DOCTYPE html>
  .hint{color:#8f959e;font-size:12px;line-height:1.7}
  code{background:#f2f3f5;padding:1px 5px;border-radius:4px}
 </style></head><body><div class="wrap">
-<h1>EvoHarness 飞书机器人</h1>
+<h1>Zale 飞书机器人</h1>
 <div class="sub" id="sub">读取中…</div>
 
 <div class="card">
@@ -638,7 +640,7 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     # 只绑回环：面板带启停动作与日志/路径信息，禁止原样暴露公网（见模块 docstring）。
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
-    print(f"EvoHarness 面板已启动：http://127.0.0.1:{PORT}")
+    print(f"Zale 面板已启动：http://127.0.0.1:{PORT}")
     print("关闭此窗口即停止面板（飞书机器人不受影响）")
     try:
         server.serve_forever()

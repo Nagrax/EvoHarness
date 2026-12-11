@@ -51,13 +51,13 @@ def test_clean_pair_not_flagged():
     assert not replay["duplicates"]
 
 
-def test_replay_never_touches_real_evoharness():
-    """评测器必须在内存 stub 上跑，不写真实 .evoharness（实验隔离）。"""
+def test_replay_never_touches_real_zale():
+    """评测器必须在内存 stub 上跑，不写真实 .zale（实验隔离）。"""
     source = Path(scr.__file__).read_text(encoding="utf-8")
     assert "discover_skills()" not in source.replace(
         "skills = skills if skills is not None else discover_skills()", ""), (
         "replay 路径不得触发 discover_skills() 读真实技能库")
-    assert ".evoharness" not in Path(scr.__file__).read_text(encoding="utf-8").split("def replay")[1].split("def ")[0], (
+    assert ".zale" not in Path(scr.__file__).read_text(encoding="utf-8").split("def replay")[1].split("def ")[0], (
         "replay 主路径不得写真实部署分区")
 
 

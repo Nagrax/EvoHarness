@@ -1,4 +1,4 @@
-"""第三臂回归：硬过滤（EVOHARNESS_MEMORY_LIFECYCLE=filter）。
+"""第三臂回归：硬过滤（ZALE_MEMORY_LIFECYCLE=filter）。
 
 三档语义：
   off    旧行为（无标注、无过滤）
@@ -31,12 +31,12 @@ def test_lifecycle_mode_three_values(monkeypatch):
     for raw, expected in (("0", "off"), ("off", "off"), ("false", "off"),
                           ("1", "soft"), ("soft", "soft"), ("", "soft"),
                           ("filter", "filter"), ("hard", "filter")):
-        monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", raw)
+        monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", raw)
         assert mem._lifecycle_mode() == expected, f"{raw!r} → {mem._lifecycle_mode()}"
 
 
 def test_hard_filter_drops_superseded(monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "filter")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "filter")
     headers = [
         _h("quota-old.md", "quota", 90),
         _h("quota-new.md", "quota", 1),
@@ -63,7 +63,7 @@ def test_hard_filter_falls_back_when_all_superseded(monkeypatch):
 
 def test_filter_mode_manifest_has_no_superseded_marker(monkeypatch):
     """filter 臂已剔除旧版，manifest 里自然不该再出现 superseded 标注。"""
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "filter")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "filter")
     headers = [_h("quota-old.md", "quota", 90), _h("quota-new.md", "quota", 1)]
     kept = mem._drop_superseded(headers)
     manifest = mem.format_memory_manifest(kept)
@@ -72,7 +72,7 @@ def test_filter_mode_manifest_has_no_superseded_marker(monkeypatch):
 
 
 def test_soft_mode_keeps_both_with_marker(monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "soft")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "soft")
     headers = [_h("quota-old.md", "quota", 90), _h("quota-new.md", "quota", 1)]
     manifest = mem.format_memory_manifest(headers)
     assert "quota-old.md" in manifest and "quota-new.md" in manifest
@@ -80,7 +80,7 @@ def test_soft_mode_keeps_both_with_marker(monkeypatch):
 
 
 def test_off_mode_no_marker_no_filter(monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "0")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "0")
     headers = [_h("quota-old.md", "quota", 90), _h("quota-new.md", "quota", 1)]
     assert mem._lifecycle_enabled() is False
     manifest = mem.format_memory_manifest(headers)

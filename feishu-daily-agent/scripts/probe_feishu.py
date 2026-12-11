@@ -4,6 +4,8 @@
 """
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import argparse
 import hashlib
 import json
@@ -91,13 +93,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--read", action="store_true")
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--target", default="")
-    parser.add_argument("--message", default="EvoHarness F01 探针")
+    parser.add_argument("--message", default="Zale F01 探针")
     parser.add_argument("--json", default="")
     args = parser.parse_args(argv)
     if not args.read and not args.write:
         parser.error("必须显式选择 --read 或 --write（两者分开执行）")
-    if not (os.environ.get("FEISHU_APP_ID") and os.environ.get("FEISHU_APP_SECRET")
-            and os.environ.get("FEISHU_OWNER_OPEN_ID")):
+    if not (env_get("FEISHU_APP_ID") and env_get("FEISHU_APP_SECRET")
+            and env_get("FEISHU_OWNER_OPEN_ID")):
         payload = _blocked("missing_credentials")
         if args.json:
             Path(args.json).parent.mkdir(parents=True, exist_ok=True)

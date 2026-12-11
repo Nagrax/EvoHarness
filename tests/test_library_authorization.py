@@ -3,9 +3,9 @@ import importlib
 
 import pytest
 
-from evoharness.api import open_api
-from evoharness.ids import sha256_text
-from evoharness.work import user_docs as docs
+from zale.api import open_api
+from zale.ids import sha256_text
+from zale.work import user_docs as docs
 
 
 @pytest.fixture
@@ -87,13 +87,13 @@ def test_folder_requires_active_folder_parent_and_rejects_cycles(api):
 
 @pytest.fixture
 def web_client(api, monkeypatch, tmp_path):
-    monkeypatch.setenv('EVOHARNESS_HOST', '0.0.0.0')
-    monkeypatch.setenv('EVOHARNESS_HOSTED_TOKEN', 'fake-admin')
-    monkeypatch.setenv('EVOHARNESS_WORKSPACE_MANAGED', '0')
-    monkeypatch.setenv('EVOHARNESS_PUBLIC_DEMO', '0')
-    # 连接器接口会额外探测 EVOHARNESS_DATABASE_URL 指向的库（部署主库）。
+    monkeypatch.setenv('ZALE_HOST', '0.0.0.0')
+    monkeypatch.setenv('ZALE_HOSTED_TOKEN', 'fake-admin')
+    monkeypatch.setenv('ZALE_WORKSPACE_MANAGED', '0')
+    monkeypatch.setenv('ZALE_PUBLIC_DEMO', '0')
+    # 连接器接口会额外探测 ZALE_DATABASE_URL 指向的库（部署主库）。
     # 测试必须指向隔离库，否则会读到仓库里真实的 .env 部署数据。
-    monkeypatch.setenv('EVOHARNESS_DATABASE_URL',
+    monkeypatch.setenv('ZALE_DATABASE_URL',
                        'sqlite:///' + (tmp_path / 'deploy.db').as_posix())
     import server.app as web
     web = importlib.reload(web)
@@ -108,8 +108,8 @@ def web_client(api, monkeypatch, tmp_path):
     with TestClient(web.app) as client:
         yield web, client
     web._WORK_API = None
-    monkeypatch.setenv('EVOHARNESS_HOST', '127.0.0.1')
-    monkeypatch.delenv('EVOHARNESS_HOSTED_TOKEN', raising=False)
+    monkeypatch.setenv('ZALE_HOST', '127.0.0.1')
+    monkeypatch.delenv('ZALE_HOSTED_TOKEN', raising=False)
     importlib.reload(web)
 
 
@@ -212,7 +212,7 @@ def test_shared_attachments_and_activity_follow_chat_admin_boundary(web_client):
 
 def test_space_ownership_and_disabling_apply_to_lists_and_known_ids(web_client):
     web, client = web_client
-    from evoharness.organization.models import BusinessSpace, Organization
+    from zale.organization.models import BusinessSpace, Organization
     with web._WORK_API._session() as db:
         for org in ['a', 'b']:
             db.add(Organization(org_id=org, title=org, owner_principal_id='alice'))

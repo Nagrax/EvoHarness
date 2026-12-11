@@ -1,7 +1,7 @@
-"""EvoHarness Agent 桥（L9049）：协同层显式求助执行层大脑。
+"""Zale Agent 桥（L9049）：协同层显式求助执行层大脑。
 
 设计约束：
-- 默认关闭（FEISHU_EVOHARNESS_ASK_ENABLED=0），开启后仅当消息带「问：」前缀
+- 默认关闭（FEISHU_ZALE_ASK_ENABLED=0），开启后仅当消息带「问：」前缀
   才调用 http://127.0.0.1:8800/api/chat（SSE）；失败/超时返回 None，调用方
   优雅回落到经验库流程——协同层不能因为执行层不可用而停摆。
 - 桥接层只做传输与裁剪，不做策略：答案走标准草稿审批链（respect 部署模式）。
@@ -23,7 +23,7 @@ MAX_ANSWER_CHARS = 1800  # 草稿/卡片体积约束（FEISHU_DAILY_CARD_MAX_BYT
 
 def enabled() -> bool:
     try:
-        return bool(get_settings().evoharness_ask_enabled)
+        return bool(get_settings().zale_ask_enabled)
     except Exception:  # noqa: BLE001 — 配置异常按关闭处理
         return False
 
@@ -39,7 +39,7 @@ def strip_ask_prefix(text: str) -> str | None:
 
 
 def fetch_answer(question: str) -> str | None:
-    """向 EvoHarness Web 服务提一个问题，收集 SSE 文本帧；失败返回 None。"""
+    """向 Zale Web 服务提一个问题，收集 SSE 文本帧；失败返回 None。"""
     settings = get_settings()
     payload = {
         "session_id": f"feishu-ask-{abs(hash(question)) % 10**8}",
@@ -51,7 +51,7 @@ def fetch_answer(question: str) -> str | None:
         import requests
 
         with requests.post(
-            f"{settings.evoharness_ask_base_url}/api/chat",
+            f"{settings.zale_ask_base_url}/api/chat",
             json=payload, stream=True, timeout=(5, ANSWER_TIMEOUT),
         ) as resp:
             if resp.status_code != 200:

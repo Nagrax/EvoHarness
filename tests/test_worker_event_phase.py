@@ -7,15 +7,15 @@ from types import SimpleNamespace
 import pytest
 from sqlalchemy import select
 
-from evoharness.__main__ import main
-from evoharness.api import WorkApi
-from evoharness.application import Application
-from evoharness.clock import utcnow
-from evoharness.governance import budget
-from evoharness.models import InboxEvent, Task
-from evoharness.work import inbox, timers
-from evoharness.work.models import ExecutionRun
-from evoharness.work.worker import WorkWorker, WorkerConfig
+from zale.__main__ import main
+from zale.api import WorkApi
+from zale.application import Application
+from zale.clock import utcnow
+from zale.governance import budget
+from zale.models import InboxEvent, Task
+from zale.work import inbox, timers
+from zale.work.models import ExecutionRun
+from zale.work.worker import WorkWorker, WorkerConfig
 from ops.single_active import SingleActiveRefused
 
 
@@ -78,12 +78,12 @@ def enqueue(env, ident, key='event-one'):
     ('destination', 'work_notice_destination_changed'),
 ])
 def test_queued_work_notice_rechecks_live_facts_before_dispatch(env, change, reason):
-    from evoharness import outbox
-    from evoharness.models import Outbox
-    from evoharness.organization.models import Assignment, BusinessSpace, Membership, Organization
-    from evoharness.ports import TransportResult
-    from evoharness.work.notifications import binding
-    from evoharness.work.wakeups import resolve_recipient
+    from zale import outbox
+    from zale.models import Outbox
+    from zale.organization.models import Assignment, BusinessSpace, Membership, Organization
+    from zale.ports import TransportResult
+    from zale.work.notifications import binding
+    from zale.work.wakeups import resolve_recipient
 
     ident = task(env)
     with env.app.transaction() as s:
@@ -133,10 +133,10 @@ def test_deadline_scan_enters_real_worker_inbox_once(env):
 
 
 def test_unknown_delivery_enters_observation_inbox_without_resending(env):
-    from evoharness import outbox
-    from evoharness.models import Outbox
-    from evoharness.ports import TransportResult
-    from evoharness.work.notifications import binding
+    from zale import outbox
+    from zale.models import Outbox
+    from zale.ports import TransportResult
+    from zale.work.notifications import binding
     ident = task(env)
     with env.app.transaction() as s:
         current = s.get(Task, ident)
@@ -158,7 +158,7 @@ def test_unknown_delivery_enters_observation_inbox_without_resending(env):
 
 
 def test_once_consumes_pending_events_before_selecting_one_run(env, monkeypatch):
-    from evoharness.work import worker_cli
+    from zale.work import worker_cli
     ident = task(env)
     event = enqueue(env, ident)
     monkeypatch.setattr(worker_cli, 'build_worker', lambda *args, **kwargs: env.worker)
@@ -170,10 +170,10 @@ def test_once_consumes_pending_events_before_selecting_one_run(env, monkeypatch)
 
 @pytest.mark.parametrize('change', ['none', 'before_send', 'after_retry'])
 def test_different_task_notices_merge_but_each_retains_live_authority(env, change):
-    from evoharness import outbox
-    from evoharness.models import Outbox
-    from evoharness.ports import TransportResult
-    from evoharness.work.notifications import binding
+    from zale import outbox
+    from zale.models import Outbox
+    from zale.ports import TransportResult
+    from zale.work.notifications import binding
     now = utcnow()
     tasks = [task(env, title='Task A'), task(env, title='Task B')]
     ids = []
@@ -214,8 +214,8 @@ def test_different_task_notices_merge_but_each_retains_live_authority(env, chang
 
 
 def test_worker_reports_unwired_notice_delivery_and_accepts_injected_dispatcher(env):
-    from evoharness import outbox
-    from evoharness.ports import TransportResult
+    from zale import outbox
+    from zale.ports import TransportResult
     with env.app.transaction() as s:
         outbox.enqueue(s, intent='local-test-notice', tenant='local', kind='notice',
             target_type='chat', target_id='synthetic-chat', payload={'text': 'ONE'})
@@ -248,11 +248,11 @@ def test_notification_adapter_outage_does_not_stop_work_consumer_or_expose_secre
 @pytest.mark.parametrize('change', ['source', 'revision', 'recall', 'binding', 'source_chat', 'source_thread', 'content_type'])
 @pytest.mark.parametrize('after_claim', [False, True])
 def test_feishu_work_source_reverified_before_run_and_at_action_boundary(env, change, after_claim):
-    from evoharness.governance.authorization import AuthorizationError
-    from evoharness.models import Message, Source
-    from evoharness.organization.models import ChannelBinding
-    from evoharness.work import scheduling
-    from evoharness.work.event_sources import feishu_message
+    from zale.governance.authorization import AuthorizationError
+    from zale.models import Message, Source
+    from zale.organization.models import ChannelBinding
+    from zale.work import scheduling
+    from zale.work.event_sources import feishu_message
     ident = task(env)
     with env.app.transaction() as s:
         source = Source(tenant='local', owner='founder', chat_id='synthetic-chat', source_type='p2p')
@@ -344,7 +344,7 @@ def test_timer_after_delivery_can_start_readonly_followup(env, monkeypatch):
         s.get(Task, ident).status = 'waiting_acceptance'
         timer = timers.set_timer(s, task_id=ident, owner='founder',
             note='CHECK-TEST-RESULTS', due_at=now + timedelta(minutes=30), now=now)
-    monkeypatch.setattr('evoharness.clock.utcnow', lambda: now + timedelta(minutes=31))
+    monkeypatch.setattr('zale.clock.utcnow', lambda: now + timedelta(minutes=31))
     result = env.worker.run_once()
     assert not result['inbox']['failed'], result
     with env.app.transaction() as s:
@@ -410,7 +410,7 @@ def test_clarification_response_queues_only_with_real_approval(env):
 
 
 def test_unattended_run_rechecks_live_assignment_after_queueing(env):
-    from evoharness.organization.models import Membership
+    from zale.organization.models import Membership
     ident = task(env)
     enqueue(env, ident)
     env.worker.run_once()

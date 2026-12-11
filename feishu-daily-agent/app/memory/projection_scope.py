@@ -1,5 +1,7 @@
 """Permission-preserving identities and fixed namespaces for managed projections."""
 from __future__ import annotations
+
+from zale.compat import env_get, state_root
 from dataclasses import dataclass
 import hashlib
 import json
@@ -52,7 +54,7 @@ def _projection_io_path(path: Path) -> Path:
 
 
 def root_for(scope: ProjectionScope) -> Path:
-    explicit = os.environ.get("EVOHARNESS_SKILLS_ROOT", "").strip()
+    explicit = env_get("ZALE_SKILLS_ROOT", "").strip()
     if explicit and scope == default_scope():
         return _projection_io_path(Path(explicit).resolve())
     if explicit:
@@ -60,7 +62,7 @@ def root_for(scope: ProjectionScope) -> Path:
     else:
         from app.core.config import get_settings
         settings = get_settings()
-        base = Path(settings.test_db_prefix or tempfile.gettempdir()).resolve() if settings.test_mode else Path(settings.evoharness_root or Path.cwd()).resolve() / ".evoharness"
+        base = Path(settings.test_db_prefix or tempfile.gettempdir()).resolve() if settings.test_mode else state_root(Path(settings.zale_root or Path.cwd()).resolve())
     return _projection_io_path(base / "knowledge-projections" / scope.key / "skills")
 
 def bind_root(root: Path, scope: ProjectionScope) -> None:

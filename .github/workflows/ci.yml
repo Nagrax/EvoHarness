@@ -25,7 +25,7 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
       - name: Syntax check
-        run: python -m compileall agents server evoharness integration eval
+        run: python -m compileall agents server zale evoharness integration eval
       - name: Parse agents/
         run: >-
           python -c "import ast, pathlib;
@@ -33,7 +33,7 @@ jobs:
           for p in pathlib.Path('agents').rglob('*.py')];
           print('agents/ parsed')"
       - name: Product imports cleanly
-        run: python -c "import evoharness, server.app; print('imports ok')"
+        run: python -c "import zale, evoharness, server.app; print('imports ok')"
 
   product-gate:
     runs-on: ${{ matrix.os }}

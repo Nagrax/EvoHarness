@@ -143,7 +143,7 @@ def test_evolve_from_agent_uses_extract_now_when_ok(tmp_path, monkeypatch):
 
     class _A:
         async def extract_now(self, hint=""):
-            skill = tmp_path / ".evoharness" / "skills" / "s1"
+            skill = tmp_path / ".zale" / "skills" / "s1"
             skill.mkdir(parents=True)
             (skill / "SKILL.md").write_text("# s1\n", encoding="utf-8")
             return {"ok": True}

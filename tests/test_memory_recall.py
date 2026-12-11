@@ -51,10 +51,10 @@ def test_max_memory_recall_default():
 def test_max_memory_recall_env_override(monkeypatch):
     import agents.memory as memory
 
-    monkeypatch.setenv("EVOHARNESS_MAX_MEMORY_RECALL", "15")
+    monkeypatch.setenv("ZALE_MAX_MEMORY_RECALL", "15")
     reloaded = importlib.reload(memory)
     assert reloaded.MAX_MEMORY_RECALL == 15
-    monkeypatch.delenv("EVOHARNESS_MAX_MEMORY_RECALL")
+    monkeypatch.delenv("ZALE_MAX_MEMORY_RECALL")
     reloaded = importlib.reload(memory)
     assert reloaded.MAX_MEMORY_RECALL == 5
     # 结束后再 reload 一次，避免其他测试看到 monkeypatch 中的临时模块状态。

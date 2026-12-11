@@ -268,10 +268,10 @@ def run_model_smoke(*, max_tokens: int = 2400, env: Mapping[str, str] | None = N
           "entries_with_basis": n, "explicit_grounding_pass_rate": float|None}
     """
     merged = _resolve_smoke_keys(env)
-    api_key = _pick_env(merged, "APIKEY", "EVOHARNESS_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY")
+    api_key = _pick_env(merged, "APIKEY", "ZALE_API_KEY", "ANTHROPIC_API_KEY", "OPENAI_API_KEY")
     if not api_key:
         return {"skipped": "no_api_key"}
-    api_base = _pick_env(merged, "API", "EVOHARNESS_API_BASE", "OPENAI_BASE_URL", "ANTHROPIC_BASE_URL")
+    api_base = _pick_env(merged, "API", "ZALE_API_BASE", "OPENAI_BASE_URL", "ANTHROPIC_BASE_URL")
     model = _pick_env(merged, "MODEL") or "deepseek-chat"
     try:
         from agents.agent import Agent

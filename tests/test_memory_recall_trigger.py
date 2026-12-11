@@ -24,7 +24,7 @@ import agents.memory as mem
 @pytest.fixture()
 def memory_dir(tmp_path, monkeypatch):
     home = tmp_path / "home"
-    memdir = home / ".evoharness" / "memories"
+    memdir = home / ".zale" / "memories"
     memdir.mkdir(parents=True)
     monkeypatch.setattr(mem, "get_memory_dir", lambda: memdir)
     return memdir
@@ -215,9 +215,9 @@ def test_lifecycle_toggle_does_not_change_truncation_order(memory_dir, monkeypat
             _side_query_returning(names), set(), 0)
         return [Path(item.path).name for item in await handle.task]
 
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "1")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "1")
     on = asyncio.run(run())
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "0")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "0")
     off = asyncio.run(run())
     assert on == off, f"开关不得改变截断顺序：on={on} off={off}"
 
@@ -229,7 +229,7 @@ def test_manifest_marks_stale_memories_when_lifecycle_on(monkeypatch):
     """陈旧记忆在 manifest 里带 [stale Nd]，让选择器能降权——这是行为改变本身。"""
     import time as _time
 
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "1")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "1")
     now_ms = _time.time() * 1000
     headers = [
         mem.MemoryHeader(filename="fresh.md", file_path="/x/fresh.md",
@@ -249,7 +249,7 @@ def test_manifest_no_stale_marker_when_lifecycle_off(monkeypatch):
     """对照腿：关闭后 manifest 与旧行为逐字一致（只差这一个标注）。"""
     import time as _time
 
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "0")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "0")
     now_ms = _time.time() * 1000
     headers = [
         mem.MemoryHeader(filename="old.md", file_path="/x/old.md",
@@ -264,8 +264,8 @@ def test_manifest_no_stale_marker_when_lifecycle_off(monkeypatch):
 def test_stale_threshold_is_configurable(monkeypatch):
     import time as _time
 
-    monkeypatch.setenv("EVOHARNESS_MEMORY_STALE_DAYS", "1")
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "1")
+    monkeypatch.setenv("ZALE_MEMORY_STALE_DAYS", "1")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "1")
     now_ms = _time.time() * 1000
     headers = [
         mem.MemoryHeader(filename="d2.md", file_path="/x/d2.md", description="d",

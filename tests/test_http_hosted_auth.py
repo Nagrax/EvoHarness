@@ -9,7 +9,7 @@
 修复语义：
 - hosted 模式下所有 /api/work/* 端点先过统一 token 门（_work_gate）；
 - 操作者身份（Principal）只来自受信 token→主体注册表（HOSTED_PRINCIPALS，
-  可由 env EVOHARNESS_HOSTED_PRINCIPALS 或测试注入配置）；共享 HOSTED_TOKEN
+  可由 env ZALE_HOSTED_PRINCIPALS 或测试注入配置）；共享 HOSTED_TOKEN
   回落为管理员主体；
 - 正文 actor_id 只作声明被校验（与受信主体不一致 → principal_actor_mismatch）；
 - 知识可见集从 Principal 派生，owner_scope/include_private 参数不再作为
@@ -30,8 +30,8 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from evoharness.api import open_api  # noqa: E402
-from evoharness.knowledge import service as knowledge  # noqa: E402
+from zale.api import open_api  # noqa: E402
+from zale.knowledge import service as knowledge  # noqa: E402
 
 ALICE_CREATE_PARAMS = {
     "tenant": "tenant-A", "owner": "alice", "title": "synthetic-task",
@@ -46,8 +46,8 @@ PRIVATE_KNOWLEDGE_PARAMS = {"space": "space-A", "subject": "private-test",
 @pytest.fixture()
 def hosted_env(monkeypatch, tmp_path):
     """hosted 模式 server.app + 受信 token 注册表 + 离线工作台数据。"""
-    monkeypatch.setenv("EVOHARNESS_HOSTED_TOKEN", "tok-root")
-    monkeypatch.setenv("EVOHARNESS_HOST", "0.0.0.0")
+    monkeypatch.setenv("ZALE_HOSTED_TOKEN", "tok-root")
+    monkeypatch.setenv("ZALE_HOST", "0.0.0.0")
     import server.app as web
 
     web = importlib.reload(web)
@@ -78,8 +78,8 @@ def hosted_env(monkeypatch, tmp_path):
     web._WORK_API = None
     api._app.engine.dispose()
     web.HOSTED_PRINCIPALS.clear()
-    monkeypatch.delenv("EVOHARNESS_HOSTED_TOKEN", raising=False)
-    monkeypatch.delenv("EVOHARNESS_HOST", raising=False)
+    monkeypatch.delenv("ZALE_HOSTED_TOKEN", raising=False)
+    monkeypatch.delenv("ZALE_HOST", raising=False)
     importlib.reload(web)
 
 
@@ -334,8 +334,8 @@ def test_registered_admin_token_allowed(hosted_env):
 
 
 def test_local_mode_work_endpoints_stay_open(monkeypatch, tmp_path):
-    monkeypatch.delenv("EVOHARNESS_HOSTED_TOKEN", raising=False)
-    monkeypatch.delenv("EVOHARNESS_HOST", raising=False)
+    monkeypatch.delenv("ZALE_HOSTED_TOKEN", raising=False)
+    monkeypatch.delenv("ZALE_HOST", raising=False)
     import server.app as web
 
     web = importlib.reload(web)

@@ -96,7 +96,7 @@ def compose() -> str:
     autorun = _latest_autorun()
     fe = _feishu_eval_metrics()
 
-    lines = ["📊 EvoHarness 闭环自迭代报告", f"🕐 {time.strftime('%Y-%m-%d %H:%M')}"]
+    lines = ["📊 Zale 闭环自迭代报告", f"🕐 {time.strftime('%Y-%m-%d %H:%M')}"]
 
     if autorun:
         ok = autorun.get("ok")

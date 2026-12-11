@@ -330,7 +330,7 @@ def find_best_match(
 def _sync_claim_bridge(session: Session, experience: Experience) -> None:
     """DE-16：owning source（Experience）生命周期 → 知识主张自动同步/失效。"""
     try:
-        from evoharness.knowledge.experience_bridge import sync_experience
+        from zale.knowledge.experience_bridge import sync_experience
 
         sync_experience(session, experience)
     except Exception as exc:  # noqa: BLE001 — 主张登记是次级投影，不回滚 Experience 事实

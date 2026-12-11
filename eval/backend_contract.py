@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EvoHarness 后端契约评测：逐个端点验证真实功能，而不是只看 200。
+"""Zale 后端契约评测：逐个端点验证真实功能，而不是只看 200。
 
 设计原则：
 - 每个端点配「正向 + 至少一个负向」断言，负向必须能被拒绝或明确报错；
@@ -31,12 +31,12 @@ def _isolate_env(tmp: Path) -> dict:
 
     env = isolated_env(REPO, tmp)
     env.update({
-        "EVOHARNESS_HOST": "127.0.0.1",
-        "EVOHARNESS_WORKSPACE_MANAGED": "0", "EVOHARNESS_PUBLIC_DEMO": "0",
-        "EVOHARNESS_ALLOW_SERVER_KEY": "0", "EVOHARNESS_ALLOW_LOCAL_NO_KEY": "0",
+        "ZALE_HOST": "127.0.0.1",
+        "ZALE_WORKSPACE_MANAGED": "0", "ZALE_PUBLIC_DEMO": "0",
+        "ZALE_ALLOW_SERVER_KEY": "0", "ZALE_ALLOW_LOCAL_NO_KEY": "0",
         "APIKEY": "", "OPENAI_API_KEY": "", "ANTHROPIC_API_KEY": "",
-        "EVOHARNESS_SKILLS_ROOT": str(tmp / "skills"),
-        "EVOHARNESS_EVOLUTION_DIR": str(tmp / "evolution"),
+        "ZALE_SKILLS_ROOT": str(tmp / "skills"),
+        "ZALE_EVOLUTION_DIR": str(tmp / "evolution"),
     })
     return env
 
@@ -53,7 +53,7 @@ def daily_fixture(path: Path) -> None:
     """Create synthetic reports using the product schema, never the live channel DB."""
     from sqlalchemy import create_engine
     from sqlalchemy.orm import Session
-    from evoharness.models import DailyReport
+    from zale.models import DailyReport
 
     engine = create_engine("sqlite:///" + path.as_posix())
     try:
@@ -229,14 +229,14 @@ def main() -> int:
 
         # ── ⑤b POST /api/skills/import 本机技能导入 ───────
         # 宿主模式入口（工作区模式前端走 /api/access/skills/import，同一套校验）。
-        # 只写隔离的 EVOHARNESS_SKILLS_ROOT，不碰用户真实技能目录。
+        # 只写隔离的 ZALE_SKILLS_ROOT，不碰用户真实技能目录。
         try:
             r = client.post("/api/skills/import", json={
                 "name": "contract-skill", "description": "契约用例",
                 "content": "# 契约技能\n\n用于验证导入写盘。"})
             body = r.json() if r.status_code == 200 else {}
             data = body.get("data") or {}
-            root = Path(os.environ["EVOHARNESS_SKILLS_ROOT"])
+            root = Path(os.environ["ZALE_SKILLS_ROOT"])
             written = root / "contract-skill" / "SKILL.md"
             text = written.read_text(encoding="utf-8") if written.is_file() else ""
             ok = (r.status_code == 200 and body.get("ok") is True
@@ -273,7 +273,7 @@ def main() -> int:
             r = client.post("/api/skills/import", json={
                 "name": "contract-skill", "content": "# 覆盖尝试"})
             body = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
-            root = Path(os.environ["EVOHARNESS_SKILLS_ROOT"])
+            root = Path(os.environ["ZALE_SKILLS_ROOT"])
             text = (root / "contract-skill" / "SKILL.md").read_text(encoding="utf-8")
             ok = (r.status_code == 409 and body.get("reason_code") == "skill_already_exists"
                   and "覆盖尝试" not in text)

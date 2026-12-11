@@ -20,8 +20,8 @@ def isolated(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
-    monkeypatch.delenv("EVOHARNESS_HOLDOUT_READONLY", raising=False)
-    monkeypatch.setenv("EVOHARNESS_AUTO_SKILL_EVOLUTION", "1")
+    monkeypatch.delenv("ZALE_HOLDOUT_READONLY", raising=False)
+    monkeypatch.setenv("ZALE_AUTO_SKILL_EVOLUTION", "1")
     monkeypatch.setattr(session_store, "SESSION_DIR", tmp_path / "sessions")
     return tmp_path
 
@@ -211,7 +211,7 @@ def test_store_unavailable_does_not_crash_main_path(isolated, monkeypatch):
 def test_holdout_readonly_does_not_claim_or_write(isolated, monkeypatch):
     agent = _agent()
     _seed(agent)
-    monkeypatch.setenv("EVOHARNESS_HOLDOUT_READONLY", "1")
+    monkeypatch.setenv("ZALE_HOLDOUT_READONLY", "1")
     assert agent._pop_pending_skill_extraction_window("") is None
     assert extraction_store.load_window(agent.session_id)["status"] == "pending"
 

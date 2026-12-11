@@ -109,11 +109,11 @@ def build(out: Path, *, with_git: bool, with_db: bool) -> tuple[int, int]:
     stamp = datetime.now().strftime("%Y-%m-%d")
     commit = git("rev-parse", "--short", "HEAD").strip()
 
-    readme = f"""# EvoHarness 交接包
+    readme = f"""# Zale 交接包
 
 打包时间：{datetime.now().isoformat(sep=' ', timespec='seconds')}
 仓库提交：{commit}（分支 master）
-基准上游：Nagraax/EvoHarness @ aa0e781（2026-11-09）
+基准上游：Nagraax/Zale @ aa0e781（2026-11-09）
 
 ## 先读
 
@@ -216,7 +216,7 @@ def main(argv: list[str] | None = None) -> int:
 
     stamp = datetime.now().strftime("%Y%m%d")
     out = Path(args.out) if args.out else (
-        ROOT.parent / f"EvoHarness-handoff-{stamp}.zip"
+        ROOT.parent / f"Zale-handoff-{stamp}.zip"
     )
 
     total, skipped = build(out, with_git=not args.no_git, with_db=args.with_db)

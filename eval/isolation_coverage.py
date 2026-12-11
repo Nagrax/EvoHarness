@@ -51,7 +51,7 @@ def prepare() -> int:
         return pulled
     root=Path(__file__).resolve().parents[1]
     return subprocess.run(["docker","build","-f",str(root/"ops/Dockerfile.checker"),
-                           "-t","evoharness-checker:latest",str(root)],check=False).returncode
+                           "-t","zale-checker:latest",str(root)],check=False).returncode
 
 
 def main(argv=None):

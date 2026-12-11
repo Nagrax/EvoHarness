@@ -1,6 +1,6 @@
 """M2 沉淀链路 IR 门回归测试：off 逐字符兼容 + annotate 观测 + strict 拦截 + 区渲染/剥除。
 
-覆盖 agents/online_skill_evolution.py 的 IR 门接入（EVOHARNESS_IR_MODE=off|annotate|strict）：
+覆盖 agents/online_skill_evolution.py 的 IR 门接入（ZALE_IR_MODE=off|annotate|strict）：
 - off 模式：extract 提示词、maintain 提示词、SKILL.md 写盘、provenance 行逐字符回现网（F-3：provenance 零 ir_* 注入）
 - annotate：只观测（basis 不改写、errors/grounding 只落 provenance），无 gaps/rules 不新增正文区
 - strict：先修复再降级后拦截（ir_rejected 在 confirm_write 之前，不写盘）
@@ -43,15 +43,15 @@ requires_m1 = pytest.mark.skipif(
 )
 
 requires_smoke = pytest.mark.skipif(
-    os.environ.get("EVOHARNESS_IR_SMOKE", "").strip().lower() not in {"1", "true", "yes", "on"},
-    reason="手动模型冒烟：设 EVOHARNESS_IR_SMOKE=1 且 .env 配好 API/APIKEY/MODEL 后运行",
+    os.environ.get("ZALE_IR_SMOKE", "").strip().lower() not in {"1", "true", "yes", "on"},
+    reason="手动模型冒烟：设 ZALE_IR_SMOKE=1 且 .env 配好 API/APIKEY/MODEL 后运行",
 )
 
 
 # ── 固化现网字面量（HEAD=5c6ad55 的 extract/maintain system prompt，逐字节锚点） ──
 
 LEGACY_EXTRACT_SYSTEM = (
-    "You are EvoHarness's online Skill Extractor.\n"
+    "You are Zale's online Skill Extractor.\n"
     "Extract at most ONE reusable skill candidate from a live conversation window.\n"
     "Output ONLY strict JSON: {\"skills\": []} or {\"skills\": [{...}]}.\n\n"
     "Candidate fields: name, description, when_to_use, instructions, evidence, tags.\n\n"
@@ -66,7 +66,7 @@ LEGACY_EXTRACT_SYSTEM = (
 )
 
 LEGACY_MAINTAIN_SYSTEM = (
-    "You are EvoHarness's online Skill Set Manager.\n"
+    "You are Zale's online Skill Set Manager.\n"
     "Decide whether a candidate should add a new skill, merge into an existing skill, "
     "revise an existing skill (contradiction replacement), or be discarded.\n"
     "Output ONLY strict JSON.\n\n"
@@ -106,7 +106,7 @@ RECORD_TOP_KEYS = {
 @pytest.fixture(autouse=True)
 def _ir_sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "off")
+    monkeypatch.setenv("ZALE_IR_MODE", "off")
     reset_skill_cache()
     yield tmp_path
     reset_skill_cache()
@@ -183,12 +183,12 @@ def run_ingest(side_query, **kwargs) -> dict:
 
 
 def skill_body(root: Path, skill_name: str) -> str:
-    raw = (root / ".evoharness" / "skills" / skill_name / "SKILL.md").read_text(encoding="utf-8")
+    raw = (root / ".zale" / "skills" / skill_name / "SKILL.md").read_text(encoding="utf-8")
     return raw.split("---\n\n", 1)[1]
 
 
 def last_provenance_row(root: Path) -> dict:
-    path = root / ".evoharness" / "skill-evolution" / "online_provenance.jsonl"
+    path = root / ".zale" / "skill-evolution" / "online_provenance.jsonl"
     lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
     assert lines, f"provenance 未落盘: {path}"
     return json.loads(lines[-1])
@@ -257,22 +257,22 @@ def parse_ir_sections(body: str) -> tuple[list[dict], list[dict]]:
 # ── #1-#3 提示词契约 ────────────────────────────────────────────
 
 def test_extract_prompt_off_mode_unchanged(monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "off")
+    monkeypatch.setenv("ZALE_IR_MODE", "off")
     assert ose._ir_mode() == "off"
     assert ose._extract_system_prompt(ose._ir_mode()) == LEGACY_EXTRACT_SYSTEM
     assert ose._EXTRACT_SYSTEM_BASE == LEGACY_EXTRACT_SYSTEM
     assert ose._extract_system_prompt("off").endswith('return {"skills": []}.\n')
     # 非法值归 off
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "bogus")
+    monkeypatch.setenv("ZALE_IR_MODE", "bogus")
     assert ose._ir_mode() == "off"
-    monkeypatch.delenv("EVOHARNESS_IR_MODE", raising=False)
+    monkeypatch.delenv("ZALE_IR_MODE", raising=False)
     assert ose._ir_mode() == "off"
 
 
 def test_maintain_prompt_always_unchanged(tmp_path, monkeypatch):
     for name, mode in (("maintain-off", "off"), ("maintain-annotate", "annotate")):
         root = _enter_sandbox(tmp_path, monkeypatch, name)
-        monkeypatch.setenv("EVOHARNESS_IR_MODE", mode)
+        monkeypatch.setenv("ZALE_IR_MODE", mode)
         side_query = make_side_query([extract_json(base_extract_obj()), decision_json(action="add")])
         result = run_ingest(side_query)
         assert result["action"] == "add", result
@@ -281,14 +281,14 @@ def test_maintain_prompt_always_unchanged(tmp_path, monkeypatch):
 
 
 def test_extract_prompt_annotate_addendum(monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "annotate")
+    monkeypatch.setenv("ZALE_IR_MODE", "annotate")
     assert ose._ir_mode() == "annotate"
     annotate = ose._extract_system_prompt("annotate")
     assert annotate == ose._EXTRACT_SYSTEM_BASE + ose._IR_EXTRACT_ADDENDUM
     for keyword in ("basis", "confidence", "knowledge_gaps", "decision_rules", "evidence"):
         assert keyword in ose._IR_EXTRACT_ADDENDUM
     assert ose._extract_system_prompt("strict") == annotate
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "strict")
+    monkeypatch.setenv("ZALE_IR_MODE", "strict")
     assert ose._extract_system_prompt(ose._ir_mode()) == annotate
 
 
@@ -329,7 +329,7 @@ def test_off_mode_write_bytes_unchanged(tmp_path, monkeypatch):
     side_query = make_side_query([extract_json(obj), decision_json(action="add")])
     result = run_ingest(side_query)
     assert result["ok"] and result["action"] == "add", result
-    raw = (root / ".evoharness" / "skills" / "readme-analyze-first" / "SKILL.md").read_text(encoding="utf-8")
+    raw = (root / ".zale" / "skills" / "readme-analyze-first" / "SKILL.md").read_text(encoding="utf-8")
     assert raw.split("---\n\n", 1)[1] == GOLDEN_OFF_BODY
     # F-3：off 模式 provenance 的 result 无任何 ir_* 键
     row = last_provenance_row(root)
@@ -342,7 +342,7 @@ def test_annotate_no_ir_fields_no_new_sections(tmp_path, monkeypatch):
     results: dict[str, dict] = {}
     for name, mode in (("noir-off", "off"), ("noir-annotate", "annotate")):
         root = _enter_sandbox(tmp_path, monkeypatch, name)
-        monkeypatch.setenv("EVOHARNESS_IR_MODE", mode)
+        monkeypatch.setenv("ZALE_IR_MODE", mode)
         side_query = make_side_query([extract_json(base_extract_obj()), decision_json(action="add")])
         result = run_ingest(side_query)
         assert result["action"] == "add", result
@@ -379,7 +379,7 @@ ANNOTATE_RICH_OBJ = base_extract_obj(
 @requires_m1
 def test_annotate_gaps_and_rules_rendered(tmp_path, monkeypatch):
     root = _enter_sandbox(tmp_path, monkeypatch, "annotate-rich")
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "annotate")
+    monkeypatch.setenv("ZALE_IR_MODE", "annotate")
     side_query = make_side_query([extract_json(ANNOTATE_RICH_OBJ), decision_json(action="add")])
     result = run_ingest(side_query)
     assert result["ok"] and result["action"] == "add", result
@@ -408,7 +408,7 @@ def test_annotate_gaps_and_rules_rendered(tmp_path, monkeypatch):
 @requires_m1
 def test_repairable_items_repaired_then_validated(tmp_path, monkeypatch):
     root = _enter_sandbox(tmp_path, monkeypatch, "annotate-repair")
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "annotate")
+    monkeypatch.setenv("ZALE_IR_MODE", "annotate")
     obj = base_extract_obj(
         evidence=[
             "裸字符串条目（R2 升级）",
@@ -449,7 +449,7 @@ def test_unrepairable_item_annotates_without_blocking(tmp_path, monkeypatch):
     results: dict[str, dict] = {}
     for name, mode in (("unrepairable-off", "off"), ("unrepairable-annotate", "annotate")):
         root = _enter_sandbox(tmp_path, monkeypatch, name)
-        monkeypatch.setenv("EVOHARNESS_IR_MODE", mode)
+        monkeypatch.setenv("ZALE_IR_MODE", mode)
         side_query = make_side_query([extract_json(obj), decision_json(action="add")])
         result = run_ingest(side_query)
         assert result["action"] == "add" and result["ok"], result
@@ -474,7 +474,7 @@ UNGROUNDED_OBJ = base_extract_obj(
 @requires_m1
 def test_strict_blocks_unrepairable(tmp_path, monkeypatch):
     root = _enter_sandbox(tmp_path, monkeypatch, "strict-block")
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "strict")
+    monkeypatch.setenv("ZALE_IR_MODE", "strict")
 
     async def _deny(_summary: str) -> bool:
         return False
@@ -485,7 +485,7 @@ def test_strict_blocks_unrepairable(tmp_path, monkeypatch):
     assert result["action"] == "ir_rejected", result
     assert result["ok"] is True
     assert result["ir_errors"] and "invalid:evidence.observations[0].text" in result["ir_errors"]
-    skills_root = root / ".evoharness" / "skills"
+    skills_root = root / ".zale" / "skills"
     assert not skills_root.exists() or not any(skills_root.iterdir())  # 无写盘
     row = last_provenance_row(root)
     assert row["action"] == "ir_rejected" and row["ok"] is True
@@ -495,7 +495,7 @@ def test_strict_blocks_unrepairable(tmp_path, monkeypatch):
 @requires_m1
 def test_strict_downgrades_ungrounded_explicit(tmp_path, monkeypatch):
     root = _enter_sandbox(tmp_path, monkeypatch, "strict-downgrade")
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "strict")
+    monkeypatch.setenv("ZALE_IR_MODE", "strict")
     side_query = make_side_query([extract_json(UNGROUNDED_OBJ), decision_json(action="add")])
     result = run_ingest(side_query)
     assert result["action"] == "add", result  # 降级后 errors 空，不拦截
@@ -510,7 +510,7 @@ def test_strict_downgrades_ungrounded_explicit(tmp_path, monkeypatch):
 @requires_m1
 def test_annotate_keeps_declared_basis_and_flags(tmp_path, monkeypatch):
     root = _enter_sandbox(tmp_path, monkeypatch, "annotate-keep")
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "annotate")
+    monkeypatch.setenv("ZALE_IR_MODE", "annotate")
     side_query = make_side_query([extract_json(UNGROUNDED_OBJ), decision_json(action="add")])
     result = run_ingest(side_query)
     assert result["action"] == "add", result
@@ -525,7 +525,7 @@ def test_annotate_keeps_declared_basis_and_flags(tmp_path, monkeypatch):
 
 @requires_m1
 def test_grounding_positive_overlap(monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "annotate")
+    monkeypatch.setenv("ZALE_IR_MODE", "annotate")
     obj = base_extract_obj(
         evidence=[{"text": "先分析现有文档结构再改写", "basis": "explicit", "confidence": 0.8}],
     )
@@ -577,7 +577,7 @@ MERGE_ECHO_WITH_PROSE = (
 def test_merge_revise_sections_single_and_fresh(tmp_path, monkeypatch, echo_body, echo_kind):
     root = _enter_sandbox(tmp_path, monkeypatch, f"merge-{echo_kind}")
     _precreate_target_skill(root)
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "annotate")
+    monkeypatch.setenv("ZALE_IR_MODE", "annotate")
     merged = echo_body if echo_body is not None else "# Docs Update Flow\n\n新版正文。"
     side_query = make_side_query(
         [
@@ -621,7 +621,7 @@ def test_merge_revise_sections_single_and_fresh(tmp_path, monkeypatch, echo_body
 
 def test_maintainer_payload_strips_ir_fields(tmp_path, monkeypatch):
     root = _enter_sandbox(tmp_path, monkeypatch, "payload-view")
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "annotate")
+    monkeypatch.setenv("ZALE_IR_MODE", "annotate")
     side_query = make_side_query([extract_json(ANNOTATE_RICH_OBJ), decision_json(action="add")])
     result = run_ingest(side_query)
     assert result["action"] == "add", result
@@ -633,7 +633,7 @@ def test_maintainer_payload_strips_ir_fields(tmp_path, monkeypatch):
 
 def test_confirm_write_gate_unchanged(tmp_path, monkeypatch):
     root = _enter_sandbox(tmp_path, monkeypatch, "confirm-deny")
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "annotate")
+    monkeypatch.setenv("ZALE_IR_MODE", "annotate")
 
     async def _deny(_summary: str) -> bool:
         return False
@@ -641,7 +641,7 @@ def test_confirm_write_gate_unchanged(tmp_path, monkeypatch):
     side_query = make_side_query([extract_json(ANNOTATE_RICH_OBJ), decision_json(action="add")])
     result = run_ingest(side_query, confirm_write=_deny)
     assert result["action"] == "add_denied" and result["ok"] is False, result
-    skills_root = root / ".evoharness" / "skills"
+    skills_root = root / ".zale" / "skills"
     assert not skills_root.exists() or not any(skills_root.iterdir())  # 无写盘
     row = last_provenance_row(root)
     assert row["ok"] is False and row["action"] == "add_denied"
@@ -691,7 +691,7 @@ def test_build_ir_record_shape_and_interlock():
 
 
 def test_ir_gate_off_noop(monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "off")
+    monkeypatch.setenv("ZALE_IR_MODE", "off")
     candidate = ose._coerce_candidate(base_extract_obj())
     gate = ose.apply_ir_gate(candidate, messages=make_messages())
     assert gate.mode == "off"
@@ -719,7 +719,7 @@ def test_ir_gate_fail_open(tmp_path, monkeypatch):
     monkeypatch.setattr(ose, "_ir_tools", lambda: _ExplodingTools())
     for name, mode in (("fail-open-annotate", "annotate"), ("fail-open-strict", "strict")):
         root = _enter_sandbox(tmp_path, monkeypatch, name)
-        monkeypatch.setenv("EVOHARNESS_IR_MODE", mode)
+        monkeypatch.setenv("ZALE_IR_MODE", mode)
         # 候选带 decision_rules/gaps：record=None 时两区绝不出现（不剥不追加）
         side_query = make_side_query([extract_json(ANNOTATE_RICH_OBJ), decision_json(action="add")])
         result = run_ingest(side_query)
@@ -803,16 +803,16 @@ def test_model_smoke_annotate(tmp_path, monkeypatch):
     _load_env_file_manual()
     api_key = (
         os.environ.get("APIKEY")
-        or os.environ.get("EVOHARNESS_API_KEY")
+        or os.environ.get("ZALE_API_KEY")
         or os.environ.get("OPENAI_API_KEY")
         or os.environ.get("ANTHROPIC_API_KEY")
     )
     if not api_key:
-        pytest.fail("EVOHARNESS_IR_SMOKE=1 已激活但未配置 API key（.env 需含 API/APIKEY/MODEL，见 main.py:99-103/:380）")
+        pytest.fail("ZALE_IR_SMOKE=1 已激活但未配置 API key（.env 需含 API/APIKEY/MODEL，见 main.py:99-103/:380）")
     model = os.environ.get("MODEL") or "deepseek-chat"
     api_base = (
         os.environ.get("API")
-        or os.environ.get("EVOHARNESS_API_BASE")
+        or os.environ.get("ZALE_API_BASE")
         or os.environ.get("OPENAI_BASE_URL")
         or os.environ.get("ANTHROPIC_BASE_URL")
     )
@@ -820,7 +820,7 @@ def test_model_smoke_annotate(tmp_path, monkeypatch):
         side_query = _build_manual_side_query(model, api_key, api_base)
     except ImportError as exc:
         pytest.skip(f"模型 SDK 不可用，无法执行手动冒烟: {exc}")
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "annotate")
+    monkeypatch.setenv("ZALE_IR_MODE", "annotate")
     monkeypatch.chdir(tmp_path)
     reset_skill_cache()
     try:

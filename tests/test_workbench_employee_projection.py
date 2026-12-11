@@ -1,7 +1,7 @@
-from evoharness.__main__ import org_view, seed_organization
-from evoharness.api import WorkApi
-from evoharness.application import Application
-from evoharness.organization.models import EmployeeProfile, Membership, Organization
+from zale.__main__ import org_view, seed_organization
+from zale.api import WorkApi
+from zale.application import Application
+from zale.organization.models import EmployeeProfile, Membership, Organization
 
 
 def test_employee_projection_is_scoped_and_excludes_runtime(tmp_path):
@@ -28,7 +28,7 @@ def test_employee_projection_is_scoped_and_excludes_runtime(tmp_path):
 
 def test_workbench_approval_and_start_through_fastapi(tmp_path, monkeypatch):
     from fastapi.testclient import TestClient
-    from evoharness.api import open_api
+    from zale.api import open_api
     import server.app as web
 
     api = open_api('sqlite:///' + (tmp_path / 'runs.db').as_posix(),

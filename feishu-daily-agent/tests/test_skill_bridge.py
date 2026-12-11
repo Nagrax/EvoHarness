@@ -1,6 +1,6 @@
 """飞书经验 ↔ skill 双向融合回归（B 方法，多层设计）。
 
-背景（2026-11-11 用户指出的架构割裂）：飞书沉淀问答对、EvoHarness 沉淀 skill，
+背景（2026-11-11 用户指出的架构割裂）：飞书沉淀问答对、Zale 沉淀 skill，
 两套各自演化互不相通。B 方法要求同一份知识双向可读写。
 
 多层设计的关键约束（不是"一个 skill 装全部"）：
@@ -22,7 +22,7 @@ CHAT = "oc_skill_chat"
 def _setup(settings, monkeypatch, tmp_path) -> None:
     monkeypatch.setattr(settings, "feishu_owner_open_id", OWNER)
     monkeypatch.setattr(settings, "feishu_owner_chat_id", CHAT)
-    monkeypatch.setenv("EVOHARNESS_SKILLS_ROOT", str(tmp_path / "skills"))
+    monkeypatch.setenv("ZALE_SKILLS_ROOT", str(tmp_path / "skills"))
 
 
 # ---------------- 领域归类 ----------------

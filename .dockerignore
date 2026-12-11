@@ -9,8 +9,10 @@
 !agents/**
 !server/
 !server/**
+!zale/
+!zale/**
 !evoharness/
-!evoharness/**
+!evoharness/*.py
 !ops/
 !ops/**
 !frontend/
@@ -46,7 +48,7 @@ docs
 **/*.db
 **/*.db-*
 **/.token_key*
-.evoharness
+.zale
 scratch
 paper
 

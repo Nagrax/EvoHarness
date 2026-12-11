@@ -13,11 +13,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 import pytest
 
-from evoharness.governance import authorization, decisions
-from evoharness.models import OutboxStatus
-from evoharness.organization import service as org
-from evoharness.organization.service import AuthenticatedPrincipal
-from evoharness.outbox import enqueue
+from zale.governance import authorization, decisions
+from zale.models import OutboxStatus
+from zale.organization import service as org
+from zale.organization.service import AuthenticatedPrincipal
+from zale.outbox import enqueue
 
 from app.core.config import get_settings
 from app.core.database import SessionLocal, session_scope

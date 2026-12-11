@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import os
 import platform
 import subprocess
@@ -16,7 +18,7 @@ from .tools import get_deferred_tool_names
 # ─── System prompt template (embedded) ──────────────────────
 
 SYSTEM_PROMPT_TEMPLATE = """\
-You are  EvoHarness, a lightweight coding assistant CLI.
+You are  Zale, a lightweight coding assistant CLI.
 You are an interactive agent that helps users with software engineering tasks. Use the instructions below and the tools available to you to assist the user.
 
 IMPORTANT: Assist with authorized security testing, defensive security, CTF challenges, and educational contexts. Refuse requests for destructive techniques, DoS attacks, mass targeting, supply chain compromise, or detection evasion for malicious purposes. Dual-use security tools (C2 frameworks, credential testing, exploit development) require clear authorization context: pentesting engagements, CTF competitions, security research, or defensive use cases.
@@ -144,8 +146,8 @@ def _resolve_includes(
 
 
 def _load_rules_dir(directory: Path) -> str:
-    """Load all .md files from .evoharness/rules/ directory."""
-    rules_dir = directory / ".evoharness" / "rules"
+    """Load all .md files from .zale/rules/ directory."""
+    rules_dir = state_root(directory) / "rules"
     if not rules_dir.is_dir():
         return ""
     try:
@@ -187,7 +189,7 @@ def load_claude_md() -> str:
         if parent == d:
             break
         d = parent
-    # Load .evoharness/rules/*.md from cwd
+    # Load .zale/rules/*.md from cwd
     rules = _load_rules_dir(Path.cwd())
     claude_md = ""
     if parts:
@@ -217,7 +219,7 @@ def build_system_prompt() -> str:
     from datetime import date
     today = date.today().isoformat()
     plat = f"{platform.system()} {platform.machine()}"
-    shell = (os.environ.get("ComSpec") or "cmd.exe") if sys.platform == "win32" else os.environ.get("SHELL", "/bin/sh")
+    shell = (env_get("ComSpec") or "cmd.exe") if sys.platform == "win32" else env_get("SHELL", "/bin/sh")
     git_context = get_git_context()
     claude_md = load_claude_md()
     memory_section = build_memory_prompt_section()

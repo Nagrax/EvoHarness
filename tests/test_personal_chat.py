@@ -11,13 +11,13 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker, Session
 from sqlalchemy.sql.dml import Update
 
-from evoharness.models import Base
-from evoharness.personal_chat import (
+from zale.models import Base
+from zale.personal_chat import (
     PersonalChatSession, PersonalChatBudgetPolicy, PersonalChatStore, personal_chat_budget_scope,
 )
-from evoharness.governance.models import BudgetLimit, BudgetReservation
-from evoharness.governance.budget import set_limit
-from evoharness.governance.budget_gateway import require_record, record_context, BudgetRecord
+from zale.governance.models import BudgetLimit, BudgetReservation
+from zale.governance.budget import set_limit
+from zale.governance.budget_gateway import require_record, record_context, BudgetRecord
 from server.personal_chat import install, PersonalChatConfig, PersonalChatReply
 
 

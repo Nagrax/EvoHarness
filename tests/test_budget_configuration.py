@@ -7,10 +7,10 @@ import pytest
 from sqlalchemy import select
 
 from test_execution_knowledge import env
-from evoharness.__main__ import main
-from evoharness.governance import budget
-from evoharness.governance.models import BudgetLimit
-from evoharness.organization.models import Membership
+from zale.__main__ import main
+from zale.governance import budget
+from zale.governance.models import BudgetLimit
+from zale.organization.models import Membership
 
 
 def test_cli_configures_both_required_layers_and_preserves_usage(tmp_path):

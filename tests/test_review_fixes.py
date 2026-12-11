@@ -69,23 +69,23 @@ def test_exposed_chat_without_auth_never_reaches_agent(monkeypatch):
 def _import_constants(env_extra: dict[str, str]) -> tuple[str, str]:
     """在子进程里以指定 env 导入 server.app，返回 (BIND_HOST, AUTO_CONFIRM)。
 
-    W08 之后，hosted（对外绑定）模式未配置 EVOHARNESS_HOSTED_TOKEN 会拒绝启动。
+    W08 之后，hosted（对外绑定）模式未配置 ZALE_HOSTED_TOKEN 会拒绝启动。
     这些测试只关心 AUTO_CONFIRM 与绑定地址的关系，因此显式设置
-    EVOHARNESS_ALLOW_UNAUTHED_HOSTED=1 跳过启动门（接受风险的内网部署形态），
+    ZALE_ALLOW_UNAUTHED_HOSTED=1 跳过启动门（接受风险的内网部署形态），
     不弱化产品本身。
     """
     env = dict(os.environ)
     for key in (
-        "EVOHARNESS_AUTO_CONFIRM",
-        "EVOHARNESS_HOST",
+        "ZALE_AUTO_CONFIRM",
+        "ZALE_HOST",
         "HOST",
         "PORT",
-        "EVOHARNESS_HOSTED_TOKEN",
-        "EVOHARNESS_ALLOW_UNAUTHED_HOSTED",
+        "ZALE_HOSTED_TOKEN",
+        "ZALE_ALLOW_UNAUTHED_HOSTED",
     ):
         env.pop(key, None)
     env.update(env_extra)
-    env.setdefault("EVOHARNESS_ALLOW_UNAUTHED_HOSTED", "1")
+    env.setdefault("ZALE_ALLOW_UNAUTHED_HOSTED", "1")
     code = "import server.app as a; print(a.BIND_HOST); print(a.AUTO_CONFIRM)"
     out = subprocess.run(
         [sys.executable, "-c", code], cwd=str(ROOT), env=env,
@@ -109,7 +109,7 @@ def test_auto_confirm_defaults_on_for_local_bind():
 
 
 def test_auto_confirm_env_override_wins():
-    host, auto = _import_constants({"HOST": "0.0.0.0", "EVOHARNESS_AUTO_CONFIRM": "1"})
+    host, auto = _import_constants({"HOST": "0.0.0.0", "ZALE_AUTO_CONFIRM": "1"})
     assert host == "0.0.0.0"
     assert auto == "True"
 

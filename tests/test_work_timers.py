@@ -6,8 +6,8 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.models import Base, InboxEvent, Task, WorkTimer
-from evoharness.work import timers
+from zale.models import Base, InboxEvent, Task, WorkTimer
+from zale.work import timers
 
 NOW = datetime(2026, 12, 2, 1, 0)
 
@@ -38,7 +38,7 @@ def test_followup_fires_once_into_inbox_without_run(session):
     event = s.scalar(select(InboxEvent))
     assert event.status == 'pending' and event.event_type == 'timer'
     assert json.loads(event.payload_json)['trigger'] == 'timer'
-    from evoharness.work.models import ExecutionRun
+    from zale.work.models import ExecutionRun
     assert list(s.scalars(select(ExecutionRun))) == []
 
 

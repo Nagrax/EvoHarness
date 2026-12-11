@@ -17,10 +17,10 @@ from app.models import DailyReport, OutboxStatus
 
 # 健康探针覆盖治理/组织/知识/Run 维度：注册并补齐产品核心表
 # （conftest 的 create_all 只含已导入模块的表；真实部署由迁移保证）。
-import evoharness.governance.models  # noqa: F401
-import evoharness.knowledge.models  # noqa: F401
-import evoharness.organization.models  # noqa: F401
-from evoharness.models import Base
+import zale.governance.models  # noqa: F401
+import zale.knowledge.models  # noqa: F401
+import zale.organization.models  # noqa: F401
+from zale.models import Base
 
 
 @pytest.fixture(autouse=True)
@@ -73,7 +73,7 @@ def test_receipt_unknown_detected_with_recovery_action():
 
 
 def test_run_lease_expiry_detected_with_recovery_action():
-    from evoharness.work.models import ExecutionRun
+    from zale.work.models import ExecutionRun
 
     _fresh_heartbeats()
     now = utcnow()
@@ -136,7 +136,7 @@ def test_event_latency_and_sync_watermark_detected(settings):
 
 
 def test_budget_unbounded_detected():
-    from evoharness.governance.models import BudgetReservation
+    from zale.governance.models import BudgetReservation
 
     _fresh_heartbeats()
     with session_scope() as session:
@@ -159,7 +159,7 @@ def test_projection_pending_detected(tmp_path, monkeypatch):
     pending.write_text('{"state": "pending"}', encoding="utf-8")
     two_hours_ago = (utcnow() - timedelta(hours=2)).timestamp()
     os.utime(pending, (two_hours_ago, two_hours_ago))
-    monkeypatch.setenv("EVOHARNESS_SKILLS_ROOT", str(skills_root))
+    monkeypatch.setenv("ZALE_SKILLS_ROOT", str(skills_root))
 
     _fresh_heartbeats()
     report = _probe()

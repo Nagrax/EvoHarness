@@ -26,8 +26,8 @@ from typing import Callable
 
 from sqlalchemy import update
 
-from evoharness.clock import utcnow
-from evoharness.models import SystemState
+from zale.clock import utcnow
+from zale.models import SystemState
 
 DEFAULT_LEASE_SECONDS = 90
 

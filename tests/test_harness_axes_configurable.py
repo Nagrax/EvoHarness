@@ -34,7 +34,7 @@ def read_const(module: str, attr: str, env: dict | None = None) -> object:
         f"print(json.dumps({{'value': getattr(m, {attr!r})}}))\n"
     )
     full_env = {k: v for k, v in os.environ.items()
-                if k not in {"EVOHARNESS_MAX_RESULT_CHARS", "EVOHARNESS_AUTO_COMPACT_THRESHOLD"}}
+                if k not in {"ZALE_MAX_RESULT_CHARS", "ZALE_AUTO_COMPACT_THRESHOLD"}}
     full_env.update(env or {})
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, timeout=180,
                          env=full_env, cwd=str(REPO), check=False)
@@ -53,13 +53,13 @@ def test_max_result_chars_default():
 @pytest.mark.parametrize("value,expected", [("20000", 20000), ("120000", 120000)])
 def test_max_result_chars_env_override(value, expected):
     assert read_const("agents.tools", "MAX_RESULT_CHARS",
-                      {"EVOHARNESS_MAX_RESULT_CHARS": value}) == expected
+                      {"ZALE_MAX_RESULT_CHARS": value}) == expected
 
 
 @pytest.mark.parametrize("bad", ["abc", "0", "-5", "  ", "1e3"])
 def test_max_result_chars_invalid_falls_back(bad):
     assert read_const("agents.tools", "MAX_RESULT_CHARS",
-                      {"EVOHARNESS_MAX_RESULT_CHARS": bad}) == 50000, f"非法值 {bad!r} 必须回退默认"
+                      {"ZALE_MAX_RESULT_CHARS": bad}) == 50000, f"非法值 {bad!r} 必须回退默认"
 
 
 # ── context_policy：折叠触发线 ─────────────────────────
@@ -72,14 +72,14 @@ def test_auto_compact_threshold_default():
 @pytest.mark.parametrize("value", ["0.85", "0.55"])
 def test_auto_compact_threshold_env_override(value):
     observed = float(read_const("agents.agent", "AUTO_COMPACT_THRESHOLD",
-                               {"EVOHARNESS_AUTO_COMPACT_THRESHOLD": value}))
+                               {"ZALE_AUTO_COMPACT_THRESHOLD": value}))
     assert observed == pytest.approx(float(value))
 
 
 @pytest.mark.parametrize("bad", ["abc", "0", "9.9", "-0.2", "nan"])
 def test_auto_compact_threshold_invalid_falls_back(bad):
     observed = float(read_const("agents.agent", "AUTO_COMPACT_THRESHOLD",
-                               {"EVOHARNESS_AUTO_COMPACT_THRESHOLD": bad}))
+                               {"ZALE_AUTO_COMPACT_THRESHOLD": bad}))
     assert observed == pytest.approx(0.70), (
         f"非法值 {bad!r} 必须回退默认，否则越界阈值会让折叠永不触发或每轮触发")
 
@@ -89,9 +89,9 @@ def test_auto_compact_threshold_invalid_falls_back(bad):
 
 def test_axes_revert_returns_to_default():
     overridden_tool = read_const("agents.tools", "MAX_RESULT_CHARS",
-                                 {"EVOHARNESS_MAX_RESULT_CHARS": "20000"})
+                                 {"ZALE_MAX_RESULT_CHARS": "20000"})
     overridden_ctx = float(read_const("agents.agent", "AUTO_COMPACT_THRESHOLD",
-                                      {"EVOHARNESS_AUTO_COMPACT_THRESHOLD": "0.55"}))
+                                      {"ZALE_AUTO_COMPACT_THRESHOLD": "0.55"}))
     assert overridden_tool == 20000
     assert overridden_ctx == pytest.approx(0.55)
 
@@ -113,5 +113,5 @@ def test_harness_axes_declare_real_envs():
         assert spec["variants"], "每个轴必须有可执行变体"
         assert any(v["name"] == "baseline" for v in spec["variants"]), "必须有 baseline 变体"
     # 声明的 env 必须真的被代码读取（上面各条已逐项验证 tool/context 两个轴）
-    assert "EVOHARNESS_MAX_RESULT_CHARS" in axes["tool_policy"]["envs"]
-    assert "EVOHARNESS_AUTO_COMPACT_THRESHOLD" in axes["context_policy"]["envs"]
+    assert "ZALE_MAX_RESULT_CHARS" in axes["tool_policy"]["envs"]
+    assert "ZALE_AUTO_COMPACT_THRESHOLD" in axes["context_policy"]["envs"]

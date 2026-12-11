@@ -57,8 +57,8 @@ def test_infra_counted_but_marked_not_capability():
 
 
 def test_lesson_file_lands_in_arm_home_memories(tmp_path):
-    """落盘路径契约：<ws>/<arm>/home/.evoharness/memories/frontmatter 合法。"""
-    mem_dir = tmp_path / "arm" / "home" / ".evoharness" / "memories"
+    """落盘路径契约：<ws>/<arm>/home/.zale/memories/frontmatter 合法。"""
+    mem_dir = tmp_path / "arm" / "home" / ".zale" / "memories"
     mem_dir.mkdir(parents=True)
     entry = {"holdout_failures": {"timeout": 2}}
     for lesson in derive_lessons(_events_from_checkpoint(entry, "arm", 1)):
@@ -76,4 +76,4 @@ def test_lesson_file_lands_in_arm_home_memories(tmp_path):
 def test_reflection_switch_defaults_off():
     """默认关闭：轮次行为与既有实验一致，打开才做对照。"""
     source = (REPO / "eval" / "evolution_experiment.py").read_text(encoding="utf-8")
-    assert 'EVOHARNESS_REFLECTION", "0"' in source, "反思开关默认必须是关"
+    assert 'ZALE_REFLECTION", "0"' in source, "反思开关默认必须是关"

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EvoHarness 最终组织验收编排器（DE-44，指南 §21 八个核心场景）。
+"""Zale 最终组织验收编排器（DE-44，指南 §21 八个核心场景）。
 
 定位（与 eval/digital_employee_gate.py 分工）：
 - 门禁（digital_employee_gate.py）回答"回归是否守住"；本脚本回答"指南 §21 的
@@ -67,7 +67,7 @@ DELIVERABLE_PATHS = [
     "README.md", "docs/OPERATIONS.md", "docs/AGENT-HANDOFF.md",
     "docs/digital-employee/contracts.schema.json",
     "docs/digital-employee/search-design-fixtures.json",
-    "evoharness/__main__.py", "evoharness/api.py",
+    "zale/__main__.py", "zale/api.py",
     "eval/digital_employee_gate.py", "eval/organization_eval.py",
     "eval/acceptance_check.py", "tests/test_organization_acceptance.py",
     "tests/delivery_fixtures.py", "tests/fixtures/loop-backlog.json",
@@ -107,25 +107,25 @@ class ScenarioEnv:
     """一个场景一个临时库；全部走仓库内真实服务实现。"""
 
     def __init__(self, workdir: Path):
-        from evoharness.api import WorkApi
-        from evoharness.application import Application
+        from zale.api import WorkApi
+        from zale.application import Application
         self.tmp = workdir
         self.db_url = "sqlite:///" + (workdir / "org-eval.db").as_posix()
         self.application = Application.open(self.db_url)
-        # 注意：work_resource_leases 表未注册进 evoharness/migrations.py 注册清单
+        # 注意：work_resource_leases 表未注册进 zale/migrations.py 注册清单
         # （见 collect_findings 的 F-N1），生产 Application.open 不建该表；
         # 验收库按测试同一路径补齐（模块导入 → create_all），缺口在报告单列。
-        import evoharness.work.scheduling  # noqa: F401
-        from evoharness.models import Base
+        import zale.work.scheduling  # noqa: F401
+        from zale.models import Base
         Base.metadata.create_all(self.application.engine)
         self.api = WorkApi(self.application, artifacts_dir=workdir / "artifacts")
         # R03：真实执行链装配——Worker + 受限 Agent 适配器 + 预算网关
         # （场景数据仍合成，但执行链是真实的：FakeProvider 脚本化回复，
         #  工具真实读写、检查真实运行、预算逐笔预留+结算）
-        from evoharness.governance import budget_gateway
-        from evoharness.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
-        from evoharness.work.worker import WorkWorker, WorkerConfig
-        from evoharness.workflows.code_fix import ScriptTestRunner
+        from zale.governance import budget_gateway
+        from zale.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
+        from zale.work.worker import WorkWorker, WorkerConfig
+        from zale.workflows.code_fix import ScriptTestRunner
         self.provider = FakeProvider(_provider_script)
         self.gateway = budget_gateway.BudgetGateway(self.application.session_factory)
         self.adapter = RestrictedAgentAdapter(
@@ -147,13 +147,13 @@ class ScenarioEnv:
 
 
 def _seed(env: ScenarioEnv) -> dict:
-    from evoharness.__main__ import seed_organization
+    from zale.__main__ import seed_organization
     with env.session() as session:
         return seed_organization(session)
 
 
 def _owner_principal():
-    from evoharness.organization.service import AuthenticatedPrincipal
+    from zale.organization.service import AuthenticatedPrincipal
     return AuthenticatedPrincipal(
         principal_id="founder", tenant_id="local", app_id="root", authenticated=True,
         authorities=frozenset({"organization.bootstrap", "organization.manage",
@@ -171,7 +171,7 @@ def _run_authorizer(env: ScenarioEnv):
 
 def _ensure_budget(env: ScenarioEnv) -> None:
     """R03：真实执行链需要预算配置（未配置的生产空间不自动付费，fail-closed）。"""
-    from evoharness.governance import budget as budget_svc
+    from zale.governance import budget as budget_svc
     with env.session() as session:
         budget_svc.set_limit(session, scope_kind="org", scope_id="org-demo",
                              limit_tokens=100000)
@@ -253,7 +253,7 @@ def _full_delivery(env: ScenarioEnv, task_id, *, out_dir: Path, actor: str,
     reviewed = env.api.review_acceptance(task_id, run_id=run_id, reviewer=reviewer,
                                          verdict="pass", notes="组织验收编排器复核")
     assert reviewed.get("ok") is True and reviewed["data"]["state"] == "done", reviewed
-    from evoharness.work import objectives
+    from zale.work import objectives
     with env.session() as session:
         # 验收后回写任务覆盖的里程碑证据（DE-39 语义：只回写覆盖项，幂等）
         objectives.record_task_evidence(session, task_id=task_id, actor_id=reviewer)
@@ -262,7 +262,7 @@ def _full_delivery(env: ScenarioEnv, task_id, *, out_dir: Path, actor: str,
 
 
 def _seed_task_ids(env: ScenarioEnv) -> list:
-    from evoharness.models import Task
+    from zale.models import Task
     with env.session() as session:
         rows = session.query(Task).filter_by(org_id="org-demo").order_by(Task.id).all()
         return [row.id for row in rows]
@@ -273,8 +273,8 @@ def _seed_task_ids(env: ScenarioEnv) -> list:
 
 
 def check_s1(env: ScenarioEnv) -> dict:
-    from evoharness.work import objectives
-    from evoharness.work.plans import plan_overview
+    from zale.work import objectives
+    from zale.work.plans import plan_overview
 
     checks = []
 
@@ -317,13 +317,13 @@ def check_s1(env: ScenarioEnv) -> dict:
 def check_s2(env: ScenarioEnv) -> dict:
     import json as _json
 
-    from evoharness.governance import decisions
-    from evoharness.organization import service as org
-    from evoharness.organization.models import (Assignment, EmployeeProfile,
+    from zale.governance import decisions
+    from zale.organization import service as org
+    from zale.organization.models import (Assignment, EmployeeProfile,
                                                 Membership, TenureReceipt)
-    from evoharness.organization.service import AuthenticatedPrincipal
-    from evoharness.work import execution, supplements
-    from evoharness.work.service import transition_to
+    from zale.organization.service import AuthenticatedPrincipal
+    from zale.work import execution, supplements
+    from zale.work.service import transition_to
 
     checks = []
 
@@ -354,7 +354,7 @@ def check_s2(env: ScenarioEnv) -> dict:
     triage_id = _seed_task_ids(env)[0]
     ai_support = _principal("ai-support")
     with env.session() as session:
-        from evoharness.models import Task
+        from zale.models import Task
         task = session.get(Task, triage_id)
         transition_to(session, triage_id, to_state="queued", actor="founder")
         context = org.resolve_context(session, ai_support, org_id="org-demo",
@@ -466,10 +466,10 @@ def check_s2(env: ScenarioEnv) -> dict:
 
 
 def check_s3(env: ScenarioEnv) -> dict:
-    from evoharness.models import Task
-    from evoharness.work import scheduling, supplements
-    from evoharness.work.execution import ExecutionRun
-    from evoharness.work.state import TRANSITIONS
+    from zale.models import Task
+    from zale.work import scheduling, supplements
+    from zale.work.execution import ExecutionRun
+    from zale.work.state import TRANSITIONS
 
     checks = []
 
@@ -505,7 +505,7 @@ def check_s3(env: ScenarioEnv) -> dict:
               f"holder_a={bool(lease)} holder_b={bool(blocked)}")
         scheduling.release_lease(session, lease.lease_id, holder_id="run-a")
     # ④ 失败恢复：批准 → Run 失败原因落行；任务状态机保留 queued/failed 恢复路径
-    from evoharness.work import execution
+    from zale.work import execution
     _approve_task(env, fix_id)
     started = env.api.start_run(fix_id, actor_id="ai-support",
                                 output_root=str(env.tmp / "out-s3"))
@@ -539,8 +539,8 @@ def check_s3(env: ScenarioEnv) -> dict:
 
 
 def check_s4(env: ScenarioEnv) -> dict:
-    from evoharness.models import Task
-    from evoharness.work import objectives
+    from zale.models import Task
+    from zale.work import objectives
 
     checks = []
 
@@ -609,8 +609,8 @@ def check_s4(env: ScenarioEnv) -> dict:
 
 
 def check_s5(env: ScenarioEnv) -> dict:
-    from evoharness.knowledge import service as knowledge
-    from evoharness.organization import capabilities as caps
+    from zale.knowledge import service as knowledge
+    from zale.organization import capabilities as caps
 
     checks = []
 
@@ -676,9 +676,9 @@ def check_s5(env: ScenarioEnv) -> dict:
 
 
 def scan_core_for_feishu_sdk(root: Path) -> list[str]:
-    """ast 级静态扫描：evoharness/ 不得 import 飞书 SDK（注释文本不算）。"""
+    """ast 级静态扫描：zale/ 不得 import 飞书 SDK（注释文本不算）。"""
     violations = []
-    core = root / "evoharness"
+    core = root / "zale"
     for path in sorted(core.rglob("*.py")):
         try:
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -701,7 +701,7 @@ def scan_core_for_feishu_sdk(root: Path) -> list[str]:
 def check_s6(env: ScenarioEnv, root: Path) -> dict:
     import io
 
-    from evoharness.__main__ import main as root_main, org_view
+    from zale.__main__ import main as root_main, org_view
 
     checks = []
 
@@ -714,7 +714,7 @@ def check_s6(env: ScenarioEnv, root: Path) -> dict:
     check("core_has_no_feishu_sdk_import", not violations, "; ".join(violations[:5]))
     server_app = (root / "server" / "app.py").read_text(encoding="utf-8")
     check("server_reuses_single_org_view",
-          "from evoharness.__main__ import org_view" in server_app,
+          "from zale.__main__ import org_view" in server_app,
           "server/app.py work_org_view 延迟导入 core org_view（无第二份投影）")
     check("server_work_api_single_entry", "_get_work_api()" in server_app,
           "server /api/work/* 走同一 WorkApi 契约层")
@@ -746,13 +746,13 @@ def check_s6(env: ScenarioEnv, root: Path) -> dict:
 
 
 def check_s7(env: ScenarioEnv) -> dict:
-    from evoharness.governance import budget as budget_svc
-    from evoharness.governance import decisions
-    from evoharness.governance.budget import BudgetError
-    from evoharness.models import Task
-    from evoharness.work import execution
-    from evoharness.work.execution import ExecutionRun
-    from evoharness.work.service import transition_to
+    from zale.governance import budget as budget_svc
+    from zale.governance import decisions
+    from zale.governance.budget import BudgetError
+    from zale.models import Task
+    from zale.work import execution
+    from zale.work.execution import ExecutionRun
+    from zale.work.service import transition_to
 
     checks = []
 
@@ -979,13 +979,13 @@ def offline_fixture_inventory(root: Path) -> dict:
 def collect_findings(root: Path) -> list[dict]:
     """验收中发现的真实产品接缝缺口（单列，不混入场景判定，不冒充通过）。"""
     findings = []
-    migrations_src = (root / "evoharness" / "migrations.py").read_text(encoding="utf-8")
-    if "import evoharness.work.scheduling" not in migrations_src:
+    migrations_src = (root / "zale" / "migrations.py").read_text(encoding="utf-8")
+    if "import zale.work.scheduling" not in migrations_src:
         findings.append({
-            "id": "F-N1", "severity": "medium", "where": "evoharness/migrations.py",
+            "id": "F-N1", "severity": "medium", "where": "zale/migrations.py",
             "detail": ("DE-40 资源租约表 work_resource_leases 未注册进迁移建表清单："
                        "生产 Application.open → migrate() 路径不建该表；调度回归与"
-                       "本验收库靠导入 evoharness.work.scheduling 后 create_all 补齐。"
+                       "本验收库靠导入 zale.work.scheduling 后 create_all 补齐。"
                        "修复为一行注册 import，属后续工单（不在 DE-44 code_mapping）。"),
         })
     return findings
@@ -1179,7 +1179,7 @@ def run_scenarios(root: Path, only=None, workdir: Path | None = None,
 
 
 def render_markdown(report: dict) -> str:
-    lines = ["# EvoHarness 最终组织验收报告（DE-44，指南 §21）", "",
+    lines = ["# Zale 最终组织验收报告（DE-44，指南 §21）", "",
              f"- 生成时间：{report['generated_at']}  根：`{report['root']}`",
              f"- git：`{report['branch']}@{report['git_head'][:12]}`",
              f"- 诚实口径：{report['honesty_note']}", ""]
@@ -1212,7 +1212,7 @@ def render_markdown(report: dict) -> str:
 def main(argv=None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-    parser = argparse.ArgumentParser(description="EvoHarness 最终组织验收编排器（DE-44）")
+    parser = argparse.ArgumentParser(description="Zale 最终组织验收编排器（DE-44）")
     parser.add_argument("--root", type=Path, default=REPO)
     parser.add_argument("--only", default="", help="逗号分隔场景 id，如 S1,S6")
     parser.add_argument("--output", type=Path, help="JSON 报告落盘路径")

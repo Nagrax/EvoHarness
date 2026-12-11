@@ -87,7 +87,7 @@ ctx.renderLibrary().then(()=>{
 
 def test_sharing_still_has_no_backend_and_says_nothing_misleading():
     """Sharing has no model — the empty state must not promise a feature."""
-    from evoharness.work import user_docs
+    from zale.work import user_docs
     source = Path(user_docs.__file__).read_text(encoding="utf-8")
     assert "no sharing grant yet" in source, (
         "if a sharing model is added, update the shared tab and this test together"

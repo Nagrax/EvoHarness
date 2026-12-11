@@ -25,20 +25,20 @@ from sqlalchemy import select
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evoharness.__main__ import main as root_main
-from evoharness.api import WorkApi
-from evoharness.application import Application
-from evoharness.governance import budget, budget_gateway
-from evoharness.governance.budget_gateway import BudgetGateway
-from evoharness.governance.models import BudgetReservation
-from evoharness.work.agent_adapter import (
+from zale.__main__ import main as root_main
+from zale.api import WorkApi
+from zale.application import Application
+from zale.governance import budget, budget_gateway
+from zale.governance.budget_gateway import BudgetGateway
+from zale.governance.models import BudgetReservation
+from zale.work.agent_adapter import (
     FakeProvider,
     GatewayModelPort,
     RestrictedAgentAdapter,
 )
-from evoharness.work.models import ExecutionRun
-from evoharness.work.worker import WorkWorker, WorkerConfig
-from evoharness.workflows.code_fix import ScriptTestRunner
+from zale.work.models import ExecutionRun
+from zale.work.worker import WorkWorker, WorkerConfig
+from zale.workflows.code_fix import ScriptTestRunner
 
 try:
     import agents.agent  # noqa: F401  — 原生委派通道需要 agents 包（rich/SDK）
@@ -294,9 +294,9 @@ def test_conditional_execution_native_delegation(env, monkeypatch):
 @native_required
 def test_native_delegation_fails_closed_without_model_config(env, monkeypatch):
     """live 装配缺凭据 → model_not_configured（fail-closed，不静默降级）。"""
-    for key in ("APIKEY", "EVOHARNESS_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
+    for key in ("APIKEY", "ZALE_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(key, raising=False)
-    from evoharness.work.agent_adapter import _native_model_config
+    from zale.work.agent_adapter import _native_model_config
     assert _native_model_config() is None
     adapter = RestrictedAgentAdapter(
         gateway=BudgetGateway(env.application.session_factory),
@@ -372,7 +372,7 @@ def test_gateway_port_reserves_settles_and_records_intent(env):
 
 
 async def _call_once(port):
-    from evoharness.work.agent_adapter import _GatewayOpenAIClient
+    from zale.work.agent_adapter import _GatewayOpenAIClient
     client = _GatewayOpenAIClient(port)
     await client.chat.completions.create(model="fake-model",
                                          messages=[{"role": "user", "content": "hi"}])
@@ -409,7 +409,7 @@ def test_gateway_port_stream_usage_captured_then_settled(env):
 
 
 def _gateway_client(port):
-    from evoharness.work.agent_adapter import _GatewayOpenAIClient
+    from zale.work.agent_adapter import _GatewayOpenAIClient
     return _GatewayOpenAIClient(port)
 
 

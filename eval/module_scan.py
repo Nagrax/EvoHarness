@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EvoHarness 模块优化扫描器：按可机器验证的信号找「值得优化的模块」。
+"""Zale 模块优化扫描器：按可机器验证的信号找「值得优化的模块」。
 
 不是风格检查，每条规则都要能被代码或实测复现：
   - 超大函数/类：单文件最大函数行数 → 可读性与改动风险
@@ -26,7 +26,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 SCAN_DIRS = ("agents", "server", "eval")
 SKIP_PARTS = {"__pycache__", ".pytest_cache", "runs", "node_modules"}
-IMPORT_SKIP_DIRS = SKIP_PARTS | {".git", ".venv", "venv", "scratch", "data", ".evoharness"}
+IMPORT_SKIP_DIRS = SKIP_PARTS | {".git", ".venv", "venv", "scratch", "data", ".zale", ".evoharness"}
 TEST_PREFIX = "test_"
 
 

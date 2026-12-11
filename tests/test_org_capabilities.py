@@ -34,16 +34,16 @@ from agents import memory as memory_mod
 from agents import online_skill_evolution as ose
 from agents import skill_tiers
 from agents.skills import create_skill, reset_skill_cache
-from evoharness.governance import budget as budget_svc
-from evoharness.knowledge import service as knowledge
-from evoharness.models import Base, Task, TaskStatus
-from evoharness.organization import capabilities as caps
-from evoharness.organization import service as org
-from evoharness.organization.capabilities import CapabilityEvidence
-from evoharness.organization.models import Assignment, Membership, OrganizationEvent, Position
-from evoharness.organization.service import AuthenticatedPrincipal, OrganizationError
-from evoharness.work import scheduling
-from evoharness.work import service as work_service
+from zale.governance import budget as budget_svc
+from zale.knowledge import service as knowledge
+from zale.models import Base, Task, TaskStatus
+from zale.organization import capabilities as caps
+from zale.organization import service as org
+from zale.organization.capabilities import CapabilityEvidence
+from zale.organization.models import Assignment, Membership, OrganizationEvent, Position
+from zale.organization.service import AuthenticatedPrincipal, OrganizationError
+from zale.work import scheduling
+from zale.work import service as work_service
 
 OWNER = AuthenticatedPrincipal(principal_id="founder", tenant_id="tn", app_id="app",
                                authenticated=True,
@@ -81,7 +81,7 @@ def session():
 def org_setup(session):
     """单组织两单元：swe（dev/support，声明能力 code.fix）与 qa_eng（qa/verify+support，
     声明能力 test.verify）。mallory 只有角色名没有管理授权。"""
-    org.bootstrap_organization(session, OWNER, org_id="org", title="EvoHarness",
+    org.bootstrap_organization(session, OWNER, org_id="org", title="Zale",
                                membership_id="m0", budget_limit=100)
     org.create_unit(session, OWNER, org_id="org", unit_id="dev", title="研发")
     org.create_unit(session, OWNER, org_id="org", unit_id="qa", title="质量")
@@ -478,13 +478,13 @@ def test_online_ingest_carries_capability_attribution(tmp_path, monkeypatch):
     assert result["action"] == "discard"
     assert result["capability_attribution"] == attribution
     # provenance 行（原链路留痕）携带归因
-    provenance = tmp_path / ".evoharness" / "skill-evolution" / "online_provenance.jsonl"
+    provenance = tmp_path / ".zale" / "skill-evolution" / "online_provenance.jsonl"
     rows = [json.loads(line) for line in provenance.read_text(encoding="utf-8").splitlines() if line.strip()]
     assert rows[-1]["result"]["capability_attribution"] == attribution
     # 无归因调用零注入：result 不出现归因键（旧调用逐字节兼容）
     result2 = asyncio.run(ose.online_ingest(messages=messages, side_query=_extract_then_discard()))
     assert "capability_attribution" not in result2
-    # 键契约与 evoharness.organization.capabilities 归一化一致
+    # 键契约与 zale.organization.capabilities 归一化一致
     assert ose._attach_attribution({}, attribution)["capability_attribution"] == caps.normalize_attribution(attribution)
 
 

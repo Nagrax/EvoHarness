@@ -11,7 +11,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import List, Literal, Optional
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -107,7 +107,7 @@ class Settings(BaseSettings):
     log_level: str = Field("INFO", alias="LOG_LEVEL")
     raw_payload_retention_days: int = Field(7, alias="RAW_PAYLOAD_RETENTION_DAYS")
     business_retention_days: int = Field(180, alias="BUSINESS_RETENTION_DAYS")
-    evoharness_root: str = Field("", alias="EVOHARNESS_ROOT")
+    zale_root: str = Field("", validation_alias=AliasChoices("ZALE_ROOT", "EVOHARNESS_ROOT"))
     heartbeat_path: str = Field("data/heartbeat.json", alias="FEISHU_HEARTBEAT_PATH")
     heartbeat_stale_seconds: int = Field(300, alias="FEISHU_HEARTBEAT_STALE_SECONDS")
     outbox_backlog_alert_seconds: int = Field(900, alias="FEISHU_OUTBOX_BACKLOG_ALERT_SECONDS")
@@ -121,9 +121,9 @@ class Settings(BaseSettings):
     poll_interval_seconds: int = Field(45, alias="FEISHU_POLL_INTERVAL_SECONDS")
     poll_window_seconds: int = Field(3600, alias="FEISHU_POLL_WINDOW_SECONDS")
 
-    # ---- EvoHarness Agent 桥（L9049：问：路由到执行层大脑）----
-    evoharness_ask_enabled: bool = Field(False, alias="FEISHU_EVOHARNESS_ASK_ENABLED")
-    evoharness_ask_base_url: str = Field("http://127.0.0.1:8800", alias="EVOHARNESS_ASK_BASE_URL")
+    # ---- Zale Agent 桥（L9049：问：路由到执行层大脑）----
+    zale_ask_enabled: bool = Field(False, validation_alias=AliasChoices("FEISHU_ZALE_ASK_ENABLED", "FEISHU_EVOHARNESS_ASK_ENABLED"))
+    zale_ask_base_url: str = Field("http://127.0.0.1:8800", validation_alias=AliasChoices("ZALE_ASK_BASE_URL", "EVOHARNESS_ASK_BASE_URL"))
 
     # ---- 测试隔离 ----
     test_mode: bool = Field(False, alias="FEISHU_TEST_MODE")
@@ -132,7 +132,7 @@ class Settings(BaseSettings):
     @field_validator("database_url")
     @classmethod
     def resolve_database_url(cls, value: str) -> str:
-        from evoharness.storage import normalize_database_url
+        from zale.storage import normalize_database_url
         return normalize_database_url(value, base_dir=Path(__file__).resolve().parents[2])
 
     @field_validator("matcher_mode")

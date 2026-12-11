@@ -27,7 +27,7 @@ from agents.skill_search import contracts as sc
 from agents.skill_search import modules as sm
 from agents.skills import reset_skill_cache
 
-EVOLUTION_DIR_ENVS = ("EVOHARNESS_EVOLUTION_DIR", "EVOHARNESS_SKILLS_ROOT")
+EVOLUTION_DIR_ENVS = ("ZALE_EVOLUTION_DIR", "ZALE_SKILLS_ROOT")
 
 
 @pytest.fixture()
@@ -36,7 +36,7 @@ def sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
     for env in EVOLUTION_DIR_ENVS:
         monkeypatch.delenv(env, raising=False)
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "off")
+    monkeypatch.setenv("ZALE_IR_MODE", "off")
     reset_skill_cache()
     st.reset_tier_cache()
     yield tmp_path
@@ -87,7 +87,7 @@ version: 0.1.0
 
 
 def _write_skill(root: Path, slug: str, text: str) -> Path:
-    skill_dir = root / ".evoharness" / "skills" / slug
+    skill_dir = root / ".zale" / "skills" / slug
     skill_dir.mkdir(parents=True, exist_ok=True)
     (skill_dir / "SKILL.md").write_text(text, encoding="utf-8")
     return skill_dir

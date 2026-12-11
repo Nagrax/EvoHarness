@@ -14,9 +14,9 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.governance import budget, feishu_budget
-from evoharness.governance.models import BudgetReservation
-from evoharness.models import Base
+from zale.governance import budget, feishu_budget
+from zale.governance.models import BudgetReservation
+from zale.models import Base
 
 
 class _ChatCompletions:
@@ -55,8 +55,8 @@ class FakeOpenAI:
 def budget_env(tmp_path, monkeypatch):
     db = tmp_path / "budget.db"
     engine = create_engine("sqlite:///" + db.as_posix(), future=True)
-    import evoharness.governance.models  # noqa: F401 — 注册预算表
-    import evoharness.work.models  # noqa: F401
+    import zale.governance.models  # noqa: F401 — 注册预算表
+    import zale.work.models  # noqa: F401
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     with factory.begin() as session:
@@ -64,7 +64,7 @@ def budget_env(tmp_path, monkeypatch):
                          limit_tokens=10000)
         budget.set_limit(session, scope_kind="space", scope_id="space",
                          limit_tokens=10000)
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL", "sqlite:///" + db.as_posix())
+    monkeypatch.setenv("ZALE_DATABASE_URL", "sqlite:///" + db.as_posix())
     monkeypatch.setenv(feishu_budget.BUDGET_ENFORCE_ENV, "1")
     monkeypatch.setenv(feishu_budget.FEISHU_ORG_ENV, "org")
     monkeypatch.setenv(feishu_budget.FEISHU_SPACE_ENV, "space")

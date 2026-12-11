@@ -7,10 +7,10 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness import outbox
-from evoharness.models import Base, Outbox, OutboxStatus
-from evoharness.outbox_pacing import PacingPolicy, admission, in_quiet_hours, claim_checks
-from evoharness.ports import TransportResult
+from zale import outbox
+from zale.models import Base, Outbox, OutboxStatus
+from zale.outbox_pacing import PacingPolicy, admission, in_quiet_hours, claim_checks
+from zale.ports import TransportResult
 
 NOW = datetime(2026,12,2,4)  # 12:00 Asia/Shanghai
 QUIET = datetime(2026,12,2,16)  # 00:00 Asia/Shanghai

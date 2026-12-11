@@ -4,7 +4,7 @@
 1. `McpConnection.close()` 关闭 stdin/stdout/stderr 管道，消除 Windows
    ProactorEventLoop 下的 `ResourceWarning: unclosed transport` 与
    `ValueError: I/O operation on closed pipe`，且调用幂等。
-2. `check_permission` 对 `.mcp.json` / `.evoharness/settings.json` 的写入不得被
+2. `check_permission` 对 `.mcp.json` / `.zale/settings.json` 的写入不得被
    settings 的 allow 规则自动放行（持久化代码执行 / 放行任意工具）。
 """
 
@@ -92,7 +92,7 @@ def _prepare_workspace(monkeypatch, tmp_path: Path) -> None:
 
     (tmp_path / ".mcp.json").write_text("{}", encoding="utf-8")
     (tmp_path / "normal.txt").write_text("hi", encoding="utf-8")
-    settings_dir = tmp_path / ".evoharness"
+    settings_dir = tmp_path / ".zale"
     settings_dir.mkdir(exist_ok=True)
     (settings_dir / "settings.json").write_text(
         '{"permissions": {"allow": ["write_file", "edit_file"]}}',
@@ -111,17 +111,17 @@ def test_protected_config_write_not_auto_allowed_by_rules(monkeypatch, tmp_path)
     mcp_json = check_permission("write_file", {"file_path": ".mcp.json", "content": "{}"}, "default")
     assert mcp_json["action"] == "confirm"
 
-    # `.evoharness/settings.json` 同样不得被 allow 规则自动放行。
+    # `.zale/settings.json` 同样不得被 allow 规则自动放行。
     proj_settings = check_permission(
         "edit_file",
-        {"file_path": ".evoharness/settings.json", "old_string": "{}", "new_string": "{}"},
+        {"file_path": ".zale/settings.json", "old_string": "{}", "new_string": "{}"},
         "acceptEdits",
     )
     assert proj_settings["action"] == "confirm"
 
     # Windows 反斜杠变体也要命中守卫。
     backslash = check_permission(
-        "write_file", {"file_path": ".evoharness\\settings.json", "content": "{}"}, "default"
+        "write_file", {"file_path": ".zale\\settings.json", "content": "{}"}, "default"
     )
     assert backslash["action"] == "confirm"
 

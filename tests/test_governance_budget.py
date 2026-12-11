@@ -19,10 +19,10 @@ from sqlalchemy import create_engine
 from sqlalchemy.exc import SADeprecationWarning
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.governance import budget
-from evoharness.governance.budget import BudgetError
-from evoharness.governance.models import BudgetLimit
-from evoharness.models import Base
+from zale.governance import budget
+from zale.governance.budget import BudgetError
+from zale.governance.models import BudgetLimit
+from zale.models import Base
 
 
 @pytest.fixture()
@@ -206,8 +206,8 @@ import json, os, sys, time
 sys.path.insert(0, os.environ["EVO_REPO"])
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
-from evoharness.models import Base
-from evoharness.governance import budget
+from zale.models import Base
+from zale.governance import budget
 
 engine = create_engine("sqlite:///" + os.environ["EVO_DB"], connect_args={"timeout": 30})
 factory = sessionmaker(bind=engine, expire_on_commit=False)

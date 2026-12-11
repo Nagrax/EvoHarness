@@ -12,7 +12,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
-from evoharness.ids import sha256_json
+from zale.ids import sha256_json
 
 
 class SkillScopeError(ValueError):

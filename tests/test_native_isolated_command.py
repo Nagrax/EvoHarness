@@ -1,6 +1,6 @@
 import pytest
-from evoharness.work.agent_adapter import _translate_tool_input
-from evoharness.work.tool_isolation import DockerShellRunner
+from zale.work.agent_adapter import _translate_tool_input
+from zale.work.tool_isolation import DockerShellRunner
 
 
 def test_native_shell_syntax_is_preserved_for_the_container():

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""EvoHarness 迭代闭环编排器：评测 → 差异 → 迭代设计 → 实现 → 复测 → 回归门禁。
+"""Zale 迭代闭环编排器：评测 → 差异 → 迭代设计 → 实现 → 复测 → 回归门禁。
 
 设计要点（对应「用户不用发表观点」的要求）：
 - 三个输入信号源：后端契约、前端逐按钮、模块扫描、以及全量测试门禁；
@@ -1004,7 +1004,7 @@ def cmd_report() -> int:
     for item in state["items"]:
         counts[item["status"]] = counts.get(item["status"], 0) + 1
     rounds = state.get("rounds") or []
-    lines = ["# EvoHarness 迭代闭环报告", "",
+    lines = ["# Zale 迭代闭环报告", "",
              f"生成时间：{now_iso()}",
              f"累计轮次：{len(rounds)}",
              f"待办总数：{len(state['items'])}",
@@ -1046,7 +1046,7 @@ def cmd_report() -> int:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="EvoHarness 迭代闭环编排器")
+    parser = argparse.ArgumentParser(description="Zale 迭代闭环编排器")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("status"); p.set_defaults(func=lambda a: cmd_status())
     p = sub.add_parser("collect"); p.add_argument("--round", default="")

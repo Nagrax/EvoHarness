@@ -25,7 +25,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 PRED = REPO / "eval" / "runs" / "gaia-w18subset" / "predictions.jsonl"
 PRED_FULL = REPO / "eval" / "runs" / "gaia" / "predictions.jsonl"
-MODEL = os.environ.get("EVOHARNESS_EVAL_MODEL", "raccoon/sn-deepseek-v4-1-flash-1017")
+MODEL = os.environ.get("ZALE_EVAL_MODEL", "raccoon/sn-deepseek-v4-1-flash-1017")
 
 
 def load_failed_tasks(limit: int) -> list[dict]:
@@ -102,7 +102,7 @@ def seed_lesson(home: Path, arm: str) -> str:
 
     events = [FailureEvent(f"seed-{i}", "no-final-marker", "gaia") for i in range(3)]
     payload = lesson_to_memory(derive_lessons(events)[0])
-    mem_dir = home / ".evoharness" / "memories"
+    mem_dir = home / ".zale" / "memories"
     mem_dir.mkdir(parents=True, exist_ok=True)
     (mem_dir / payload["filename"]).write_text(payload["content"], encoding="utf-8")
     return payload["filename"]
@@ -116,7 +116,7 @@ def run_arm(arm: str, tasks: list[dict], workdir: Path) -> dict:
     lesson = seed_lesson(home, arm)
 
     env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home),
-           "PYTHONUTF8": "1", "MODEL": MODEL, "EVOHARNESS_MODEL": MODEL,
+           "PYTHONUTF8": "1", "MODEL": MODEL, "ZALE_MODEL": MODEL,
            # cwd 是隔离目录（worker 要在隔离 cwd 里干活），所以模块路径必须显式给，
            # 否则 `-m eval.evolution_experiment` 找不到包（真实踩坑）。
            "PYTHONPATH": str(REPO) + os.pathsep + os.environ.get("PYTHONPATH", "")}

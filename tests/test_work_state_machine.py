@@ -7,9 +7,9 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.models import Base, Message, Task, TaskEvent, TaskStatus
-from evoharness.work import service
-from evoharness.work.state import TRANSITIONS, legacy_status
+from zale.models import Base, Message, Task, TaskEvent, TaskStatus
+from zale.work import service
+from zale.work.state import TRANSITIONS, legacy_status
 
 
 @pytest.fixture()
@@ -109,7 +109,7 @@ def test_append_note_keeps_goal_and_revision_and_dedupes(session):
 
 
 def test_contract_revision_invalidates_old_runs_and_requires_reason(session):
-    from evoharness.work import execution
+    from zale.work import execution
     task = _task(session)
 
     def allow(s, c, a):
@@ -182,5 +182,5 @@ def test_legacy_projection_keeps_four_states_for_old_consumers(session):
     assert legacy_status(done) == "done"
     assert legacy_status(confirmed) == "needs_confirmation"
     # 新状态在语义查询集合内，旧 SQL 只查 open 也能看到
-    from evoharness.work.state import ACTIVE
+    from zale.work.state import ACTIVE
     assert "queued" in ACTIVE and "waiting_budget" in ACTIVE

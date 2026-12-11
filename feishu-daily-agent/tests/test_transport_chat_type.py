@@ -65,16 +65,16 @@ def test_extract_mentions_supports_history_string_ids():
     from app.feishu.messages import _extract_mentions
 
     # 历史 API：m.id 是字符串 open_id
-    history_style = [SimpleNamespace(key="@_user_1", id="ou_bot123", name="EvoHarness")]
+    history_style = [SimpleNamespace(key="@_user_1", id="ou_bot123", name="Zale")]
     ids, names = _extract_mentions(history_style)
     assert ids == ["ou_bot123"]
-    assert names == ["EvoHarness"]
+    assert names == ["Zale"]
 
     # 事件 API：m.id 是带 open_id 的对象
-    event_style = [SimpleNamespace(key="@_user_1", id=SimpleNamespace(open_id="ou_bot123"), name="EvoHarness")]
+    event_style = [SimpleNamespace(key="@_user_1", id=SimpleNamespace(open_id="ou_bot123"), name="Zale")]
     ids2, names2 = _extract_mentions(event_style)
     assert ids2 == ["ou_bot123"]
-    assert names2 == ["EvoHarness"]
+    assert names2 == ["Zale"]
 
 
 def test_history_item_mentions_bot():
@@ -90,7 +90,7 @@ def test_history_item_mentions_bot():
             content='{"text":"@_user_1 你好"}'),
         msg_type="text", sender=SimpleNamespace(id="ou_u1", sender_type="user", name="N"),
         create_time=1794027000000, thread_id="",
-        mentions=[SimpleNamespace(key="@_user_1", id=bot_id, name="EvoHarness")],
+        mentions=[SimpleNamespace(key="@_user_1", id=bot_id, name="Zale")],
     )
     msg = from_history_item(item)
     assert msg.mentions_bot is True

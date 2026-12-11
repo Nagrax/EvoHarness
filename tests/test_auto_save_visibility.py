@@ -48,7 +48,7 @@ def test_save_failure_sets_visible_diagnostic(tmp_path, monkeypatch):
     assert agent.last_save_error, "保存失败必须留下诊断，不能静默"
     assert "disk full" in agent.last_save_error
     # 必须记一次可追溯事件
-    diag = Path(tmp_path) / ".evoharness" / "memory" / "encoding-events.jsonl"
+    diag = Path(tmp_path) / ".zale" / "memory" / "encoding-events.jsonl"
     candidates = list(Path(tmp_path).rglob("*encoding*events*.jsonl"))
     assert candidates or diag  # 事件路径随实现可能落在 memory 子目录
 
@@ -83,7 +83,7 @@ def test_auto_save_never_raises_into_main_loop(tmp_path, monkeypatch):
 
 def test_holdout_readonly_skips_save(tmp_path, monkeypatch):
     agent = _make_agent(tmp_path, monkeypatch)
-    monkeypatch.setenv("EVOHARNESS_HOLDOUT_READONLY", "1")
+    monkeypatch.setenv("ZALE_HOLDOUT_READONLY", "1")
     called = {"n": 0}
 
     def spy(*_args, **_kwargs):

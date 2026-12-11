@@ -51,7 +51,7 @@ DATA_FILES = {
     "hle": ROOT / "data" / "HLE" / "all_500.json",
 }
 RUNS_DIR = ROOT / "eval" / "runs"
-SCRATCH_DIR = Path(os.environ.get("EVOHARNESS_BENCHMARK_SCRATCH") or RUNS_DIR / "scratch")
+SCRATCH_DIR = Path(os.environ.get("ZALE_BENCHMARK_SCRATCH") or RUNS_DIR / "scratch")
 
 FINAL_ANSWER_RE = re.compile(r"[Ff]inal\s*[Aa]nswer\s*[:：]\s*(.+)")
 # gold 含近似/约等标记时才允许数值容差；否则要求精确相等。
@@ -156,7 +156,7 @@ async def run_task(item: dict, dataset: str, *, no_fold: bool, max_turns: int, t
 
     def _work() -> None:
         agent = None
-        from evoharness.governance import eval_budget
+        from zale.governance import eval_budget
         sdk_client = None
         if eval_budget.enabled():
             sdk_client = eval_budget.build_async_client(
@@ -176,7 +176,7 @@ async def run_task(item: dict, dataset: str, *, no_fold: bool, max_turns: int, t
                 strip_fold_tool(agent)
             prompt = build_gaia_prompt(item) if dataset == "gaia" else build_hle_prompt(item)
             result = asyncio.run(agent.run_once(prompt))
-            from evoharness.governance.usage_sidecar import write_usage
+            from zale.governance.usage_sidecar import write_usage
             write_usage(getattr(agent, "total_input_tokens", 0)
                         + getattr(agent, "total_output_tokens", 0))
             holder["text"] = str(result.get("text") or "")
@@ -459,7 +459,7 @@ JUDGE_VERSION = "matcher:gaia_match+hle_match@2026-09-18"
 # 冻结失败类别。not_attempted 只在「源 manifest 题单」口径下由 summarize_records 补齐
 # （planned 中从未出现记录的题），保证分类加总恒等于 planned。
 KINDS = ("correct", "incorrect", "timeout", "error", "no_answer", "not_attempted", "platform_unavailable")
-RUN_MANIFEST_SCHEMA = "evoharness-run-manifest/v1"
+RUN_MANIFEST_SCHEMA = "zale-run-manifest/v1"
 RUN_STORE_DIR = "run_store"  # run_id 专属产物目录：<tag>/run_store/<run_id>/{manifest.json,predictions.jsonl}
 # 主尝试选取规则事先冻结：同一题多次记录取首次记录；重复尝试保留但不重复计分，禁止事后挑最好。
 PRIMARY_ATTEMPT_POLICY = "first_recorded"
@@ -656,7 +656,7 @@ def _protocol_fingerprint(*, dataset: str, planned_ids: list[str], data_sha256: 
     import hashlib
 
     payload = {
-        "schema": "evoharness-run-protocol/v1",
+        "schema": "zale-run-protocol/v1",
         "dataset": dataset,
         "task_ids": sorted(planned_ids),
         "data_sha256": data_sha256,

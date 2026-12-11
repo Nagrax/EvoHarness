@@ -29,7 +29,7 @@ sys.path.insert(0, str(REPO))
 import agents.memory as memory  # noqa: E402
 from agents.reflection import FailureEvent, derive_lessons, lesson_to_memory  # noqa: E402
 
-MODEL = os.environ.get("EVOHARNESS_EVAL_MODEL", "raccoon/sn-deepseek-v4-1-flash-1017")
+MODEL = os.environ.get("ZALE_EVAL_MODEL", "raccoon/sn-deepseek-v4-1-flash-1017")
 
 
 def _api_key() -> str:
@@ -48,7 +48,7 @@ def make_side_query():
     ledger = {"calls": 0, "tokens": 0, "errors": []}
 
     async def side_query(system: str, user: str) -> str:
-        from evoharness.governance import eval_budget
+        from zale.governance import eval_budget
         if eval_budget.enabled():
             client = eval_budget.build_async_client(
                 api_base="http://127.0.0.1:8326/v1", api_key=key,
@@ -67,7 +67,7 @@ def make_side_query():
             if usage:
                 tokens = getattr(usage, "total_tokens", 0) or 0
                 ledger["tokens"] += tokens
-                from evoharness.governance.usage_sidecar import write_usage
+                from zale.governance.usage_sidecar import write_usage
                 write_usage(tokens)
             return resp.choices[0].message.content or ""
         except Exception as error:  # noqa: BLE001

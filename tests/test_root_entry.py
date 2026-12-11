@@ -1,17 +1,17 @@
-"""DE-43 回归：EvoHarness 统一组织工作台与产品入口（根入口）。
+"""DE-43 回归：Zale 统一组织工作台与产品入口（根入口）。
 
 覆盖 tasks.json DE-43 的 3 条验收场景 + 合成种子完整性（全部离线，
 内存外均为临时 SQLite，无网络、无外部服务、无飞书配置）：
 
 1. S1 无飞书也能在根入口初始化合成组织、派工、验收与接管；原个人会话仍可用；
-2. S2 根 Web / CLI（evoharness.cli 与 python -m evoharness）/ api 对同一 Task
+2. S2 根 Web / CLI（zale.cli 与 python -m zale）/ api 对同一 Task
    一致权限、状态与真实回执（逐字段断言一致，不生成两份状态）；
 3. S3 目标/责任人/等待原因/产物可定位，开发者和 Agent 可按 ID 查证据；
 4. 合成种子完整性：2 单元 / 3 岗位 / 人+AI 任职 / 目标 / 岗位权限 /
    共享+私有知识 / 工作依赖与验收；无凭据类内容。
 
-接线说明：根入口 evoharness/__main__.py 只做参数翻译，全部判定走
-evoharness.api.WorkApi → 各领域服务；组织视图是只读投影，任务展示态
+接线说明：根入口 zale/__main__.py 只做参数翻译，全部判定走
+zale.api.WorkApi → 各领域服务；组织视图是只读投影，任务展示态
 复用 WorkApi._view_row（唯一展示态映射），server /api/work/org 与根 CLI
 共用同一 org_view 实现。
 """
@@ -28,13 +28,13 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from evoharness.__main__ import main as root_main  # noqa: E402
-from evoharness.api import ENVELOPE_KEYS, WorkApi  # noqa: E402
-from evoharness.application import Application  # noqa: E402
-from evoharness.models import Outbox, OutboxStatus  # noqa: E402
-from evoharness.work import acceptance, execution, objectives  # noqa: E402
-from evoharness.work.models import TaskSupplement  # noqa: E402
-from evoharness.work.service import transition_to  # noqa: E402
+from zale.__main__ import main as root_main  # noqa: E402
+from zale.api import ENVELOPE_KEYS, WorkApi  # noqa: E402
+from zale.application import Application  # noqa: E402
+from zale.models import Outbox, OutboxStatus  # noqa: E402
+from zale.work import acceptance, execution, objectives  # noqa: E402
+from zale.work.models import TaskSupplement  # noqa: E402
+from zale.work.service import transition_to  # noqa: E402
 
 
 @pytest.fixture()
@@ -42,7 +42,7 @@ def env(tmp_path, monkeypatch):
     # S1 前提：无飞书配置（相关环境变量一律不存在），业务库为临时 SQLite
     for name in ("FEISHU_APP_ID", "FEISHU_APP_SECRET", "FEISHU_VERIFICATION_TOKEN"):
         monkeypatch.delenv(name, raising=False)
-    monkeypatch.delenv("EVOHARNESS_DATABASE_URL", raising=False)
+    monkeypatch.delenv("ZALE_DATABASE_URL", raising=False)
     db_url = "sqlite:///" + (tmp_path / "root.db").as_posix()
     application = Application.open(db_url)
     api = WorkApi(application, artifacts_dir=tmp_path / "artifacts")
@@ -75,10 +75,10 @@ def _session(env):
 # ── 合成种子完整性 ───────────────────────────────────────────────────────────
 
 def test_seed_completeness_units_positions_memberships_objective_knowledge_plan(env):
-    from evoharness.knowledge.models import KnowledgeClaim
-    from evoharness.organization.models import (Assignment, EmployeeProfile,
+    from zale.knowledge.models import KnowledgeClaim
+    from zale.organization.models import (Assignment, EmployeeProfile,
                                                 Membership, Position)
-    from evoharness.work.plans import plan_overview
+    from zale.work.plans import plan_overview
 
     summary = _seed(env)
     assert summary["created"] is True
@@ -122,7 +122,7 @@ def test_seed_completeness_units_positions_memberships_objective_knowledge_plan(
 
 
 def summary_task_rows(session):
-    from evoharness.models import Task
+    from zale.models import Task
 
     return list(session.query(Task).filter(Task.org_id == "org-demo").all())
 
@@ -135,8 +135,8 @@ def test_seed_has_no_credential_like_content_and_is_idempotent(env):
         texts: list[str] = []
         for task in summary_task_rows(session):
             texts += [task.title, task.goal, task.acceptance_json]
-        from evoharness.knowledge.models import KnowledgeClaim
-        from evoharness.organization.models import Position
+        from zale.knowledge.models import KnowledgeClaim
+        from zale.organization.models import Position
         texts += [p.mission for p in session.query(Position).all()]
         texts += [c.value for c in session.query(KnowledgeClaim).all()]
         for text in texts:
@@ -186,7 +186,7 @@ def test_s1_root_entry_end_to_end_without_feishu(env):
             execution.transition(session, run_a, worker="w1",
                                  generation=stale_generation, state="failed",
                                  validate_context=_allow)
-        from evoharness.organization.models import TenureReceipt
+        from zale.organization.models import TenureReceipt
         receipt = session.get(TenureReceipt, takeover["data"]["receipt_id"])
         assert receipt is not None and receipt.status == "open"
         assert session.query(TaskSupplement).filter(
@@ -238,7 +238,7 @@ def test_s1_root_entry_end_to_end_without_feishu(env):
     assert progress["percent_complete"] is None
 
     # ── 原个人会话路径仍可用：统一 CLI 的 legacy 待办与无组织工作项照常工作 ──
-    from evoharness.cli import main as cli_main
+    from zale.cli import main as cli_main
     out = io.StringIO()
     code = cli_main(["--db", env.db_url, "--json", "item", "create",
                      "--tenant", "t", "--owner", "alice", "--title", "个人待办",
@@ -260,7 +260,7 @@ def _open_session(env):
 
 def test_s2_same_task_consistent_across_root_web_cli_and_api(env, monkeypatch):
     import server.app as server_app
-    from evoharness.cli import main as cli_main
+    from zale.cli import main as cli_main
 
     summary = _seed(env)
     task_id = summary["task_ids"][0]
@@ -449,7 +449,7 @@ def test_doctor_reports_itemized_checks_without_feishu(env, monkeypatch):
     # 根入口流程不依赖飞书：doctor 不因缺飞书配置而失败
     assert result["data"]["channel_feishu_required_for_root_flow"] is False
     # 未配置业务库：可读错误而非 traceback
-    monkeypatch.delenv("EVOHARNESS_DATABASE_URL", raising=False)
+    monkeypatch.delenv("ZALE_DATABASE_URL", raising=False)
     out = io.StringIO()
     code = root_main(["--json", "doctor"], stdout=out)
     assert code == 2
@@ -474,7 +474,7 @@ def test_serve_wires_database_and_starts_web_app(env, monkeypatch):
 
 
 def test_serve_without_database_is_readable(env, monkeypatch):
-    monkeypatch.delenv("EVOHARNESS_DATABASE_URL", raising=False)
+    monkeypatch.delenv("ZALE_DATABASE_URL", raising=False)
     out = io.StringIO()
     code = root_main(["serve"], stdout=out)
     assert code == 2
@@ -486,12 +486,12 @@ def test_serve_without_database_is_readable(env, monkeypatch):
 def test_agents_cli_forwards_root_commands_and_keeps_prompt_mode(monkeypatch, capsys):
     from agents import main as agents_main
 
-    monkeypatch.setattr(sys, "argv", ["evoharness", "fix the bug"])
+    monkeypatch.setattr(sys, "argv", ["zale", "fix the bug"])
     args = agents_main.parse_args()
     assert args.root is None
     assert args.prompt == ["fix the bug"]
 
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL", "sqlite:///:memory:")
+    monkeypatch.setenv("ZALE_DATABASE_URL", "sqlite:///:memory:")
     code = agents_main._forward_to_root(["doctor", "--json"])
     captured = capsys.readouterr().out
     assert code == 0
@@ -504,7 +504,7 @@ def test_agents_cli_forward_uses_root_entry_for_org_view(env, monkeypatch, capsy
     from agents import main as agents_main
 
     _seed(env)
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL", env.db_url)
+    monkeypatch.setenv("ZALE_DATABASE_URL", env.db_url)
     code = agents_main._forward_to_root(["org", "view", "--org", "org-demo",
                                          "--json"])
     captured = capsys.readouterr().out
@@ -539,7 +539,7 @@ def test_server_org_route_degrades_without_database(monkeypatch):
     import server.app as server_app
 
     monkeypatch.setattr(server_app, "_WORK_API", None)
-    monkeypatch.delenv("EVOHARNESS_DATABASE_URL", raising=False)
+    monkeypatch.delenv("ZALE_DATABASE_URL", raising=False)
     result = asyncio.run(server_app.work_org_view(None, org="org-demo"))
     assert result["ok"] is False
     assert result["reason_code"] == "database_not_configured"
@@ -556,7 +556,7 @@ def test_serve_uses_explicit_database_for_http_requests(tmp_path, monkeypatch):
     out = io.StringIO()
     assert root_main(["--db", database_url, "init"], stdout=out) == 0
     previous = web._WORK_API
-    monkeypatch.delenv("EVOHARNESS_DATABASE_URL", raising=False)
+    monkeypatch.delenv("ZALE_DATABASE_URL", raising=False)
 
     def run(app, host, port):
         assert Path(web._get_work_api()._app.engine.url.database).resolve() == target.resolve()

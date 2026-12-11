@@ -4,8 +4,8 @@ from sqlalchemy.orm import sessionmaker
 import pytest
 
 from test_send_identity_freeze import POLICY, Transport
-from evoharness import outbox
-from evoharness.models import Base, Outbox, SystemState
+from zale import outbox
+from zale.models import Base, Outbox, SystemState
 
 
 @pytest.mark.parametrize('revoke', [False, True])

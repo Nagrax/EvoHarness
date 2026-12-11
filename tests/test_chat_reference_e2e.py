@@ -9,7 +9,7 @@ turn, and never leaks bodies into the receipt.
 This module drives the real FastAPI app with ``TestClient``:
 
 * isolated sqlite database + isolated attachments directory (same pattern as
-  ``tests/test_library_authorization.py``; ``EVOHARNESS_DATABASE_URL`` is pointed
+  ``tests/test_library_authorization.py``; ``ZALE_DATABASE_URL`` is pointed
   at a temp file so no repository ``.env`` data is touched);
 * hosted mode with a fake ``HOSTED_PRINCIPALS`` registry and fake admin tokens;
 * the Agent is replaced by a recording double, so no model call happens and no
@@ -65,21 +65,21 @@ class _RecordingAgent:
 
 @pytest.fixture
 def web_client(monkeypatch, tmp_path):
-    from evoharness.api import open_api
+    from zale.api import open_api
     instance = open_api('sqlite:///' + (tmp_path / 'chat-ref.db').as_posix(),
                         artifacts_dir=tmp_path / 'artifacts')
-    monkeypatch.setenv('EVOHARNESS_HOST', '0.0.0.0')
-    monkeypatch.setenv('EVOHARNESS_HOSTED_TOKEN', ADMIN_TOKEN)
-    monkeypatch.setenv('EVOHARNESS_WORKSPACE_MANAGED', '0')
-    monkeypatch.setenv('EVOHARNESS_PUBLIC_DEMO', '0')
+    monkeypatch.setenv('ZALE_HOST', '0.0.0.0')
+    monkeypatch.setenv('ZALE_HOSTED_TOKEN', ADMIN_TOKEN)
+    monkeypatch.setenv('ZALE_WORKSPACE_MANAGED', '0')
+    monkeypatch.setenv('ZALE_PUBLIC_DEMO', '0')
     # 连接器接口会探测部署主库；测试必须指向隔离库，不能读仓库 .env 的真实数据。
-    monkeypatch.setenv('EVOHARNESS_DATABASE_URL',
+    monkeypatch.setenv('ZALE_DATABASE_URL',
                        'sqlite:///' + (tmp_path / 'deploy.db').as_posix())
     import server.app as web
     web = importlib.reload(web)
     web._WORK_API = instance
     web._ATTACHMENTS_DIR = tmp_path / 'attachments'
-    # 活动轨迹默认写 ~/.evoharness/activity：测试必须隔离，不能污染本机状态。
+    # 活动轨迹默认写 ~/.zale/activity：测试必须隔离，不能污染本机状态。
     monkeypatch.setattr(web, 'ACTIVITY_DIR', tmp_path / 'activity')
     web.HOSTED_PRINCIPALS = {
         'alice': {'subject': 'alice', 'org_ids': ['a'], 'admin': False},
@@ -93,8 +93,8 @@ def web_client(monkeypatch, tmp_path):
         yield web, client, agent
     instance._app.engine.dispose()
     web._WORK_API = None
-    monkeypatch.setenv('EVOHARNESS_HOST', '127.0.0.1')
-    monkeypatch.delenv('EVOHARNESS_HOSTED_TOKEN', raising=False)
+    monkeypatch.setenv('ZALE_HOST', '127.0.0.1')
+    monkeypatch.delenv('ZALE_HOSTED_TOKEN', raising=False)
     importlib.reload(web)
 
 
@@ -136,7 +136,7 @@ def chat(client, refs: dict, *, who: str = ADMIN_TOKEN, session_id: str = 's-ref
 def save_doc(web, *, content: str, title: str = 'fact', org: str = 'a',
              subject: str = 'hosted-admin') -> dict:
     """建一篇属于 ``subject`` 的文档；默认属于会发 chat 请求的管理员主体。"""
-    from evoharness.work import user_docs as docs
+    from zale.work import user_docs as docs
     principal = (ADMIN_PRINCIPAL if subject == ADMIN_PRINCIPAL["subject"]
                  else {"subject": subject, "org_ids": [org], "admin": False})
     with web._WORK_API._session() as session:
@@ -146,7 +146,7 @@ def save_doc(web, *, content: str, title: str = 'fact', org: str = 'a',
 
 
 def delete_doc(web, doc_id: str) -> None:
-    from evoharness.work import user_docs as docs
+    from zale.work import user_docs as docs
     with web._WORK_API._session() as session:
         docs.delete_document(session, doc_id=doc_id, actor='hosted-admin',
                              principal=ADMIN_PRINCIPAL)
@@ -250,7 +250,7 @@ def test_resolver_exception_is_reported_and_does_not_break_the_turn(web_client, 
     """_resolve_chat_references 的 catch-all 分支（reason_code=resolve_error:*）。"""
     web, client, agent = web_client
     doc = save_doc(web, content='WHATEVER')
-    import evoharness.work.reference_context as reference_context
+    import zale.work.reference_context as reference_context
 
     def boom(*args, **kwargs):
         raise RuntimeError('synthetic resolver failure')
@@ -363,7 +363,7 @@ def test_over_char_limit_document_body_is_bounded(web_client):
 
     锁定：超过 MAX_DOC_CHARS 的尾部内容绝不进入模型请求。
     """
-    from evoharness.work.reference_context import MAX_DOC_CHARS
+    from zale.work.reference_context import MAX_DOC_CHARS
     web, client, agent = web_client
     doc = save_doc(web, content='HEAD-IN-LIMIT ' + 'x' * (MAX_DOC_CHARS + 200)
                    + ' TAIL-OVER-CHAR-LIMIT')
@@ -377,7 +377,7 @@ def test_over_char_limit_document_body_is_bounded(web_client):
 
 
 def test_over_char_limit_attachment_body_is_bounded(web_client):
-    from evoharness.work.reference_context import MAX_ATTACHMENT_CHARS
+    from zale.work.reference_context import MAX_ATTACHMENT_CHARS
     web, client, agent = web_client
     body = b'HEAD-IN-LIMIT\n' + b'y' * (MAX_ATTACHMENT_CHARS + 200) + b'\nTAIL-OVER-CHAR-LIMIT'
     uploaded = upload(web, client, name='long.txt', data=body).json()

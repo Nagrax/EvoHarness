@@ -34,10 +34,10 @@ from sqlalchemy.pool import StaticPool
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evoharness.clock import utcnow
-from evoharness.models import Base, Task, TaskEvent, TaskStatus
-from evoharness.work import acceptance, execution, executor, service
-from evoharness.work.models import Artifact, ExecutionRun
+from zale.clock import utcnow
+from zale.models import Base, Task, TaskEvent, TaskStatus
+from zale.work import acceptance, execution, executor, service
+from zale.work.models import Artifact, ExecutionRun
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -426,8 +426,8 @@ _WORKER_A = '''
 import json, sys
 from pathlib import Path
 sys.path.insert(0, {repo!r})
-from evoharness.models import Task
-from evoharness.work import execution, executor, service
+from zale.models import Task
+from zale.work import execution, executor, service
 
 def allow(*a, **k):
     return True
@@ -453,8 +453,8 @@ _WORKER_B = '''
 import json, sys
 from pathlib import Path
 sys.path.insert(0, {repo!r})
-from evoharness.work import execution, executor
-from evoharness.work.executor import AdapterResult
+from zale.work import execution, executor
+from zale.work.executor import AdapterResult
 
 def allow(*a, **k):
     return True

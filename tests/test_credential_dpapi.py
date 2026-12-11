@@ -15,7 +15,7 @@ pytestmark = pytest.mark.skipif(os.name != "nt", reason="DPAPI is Windows-only")
 
 
 def test_dpapi_is_preferred_and_functional_on_windows(tmp_path):
-    from evoharness.credentials.store import SecretStore
+    from zale.credentials.store import SecretStore
 
     store = SecretStore(tmp_path / "vault")
     # On a normal Windows profile with pywin32 present, DPAPI must win.
@@ -38,7 +38,7 @@ def test_dpapi_is_preferred_and_functional_on_windows(tmp_path):
 
 def test_dpapi_blob_is_not_portable_across_records(tmp_path):
     """Ciphertext is bound to its record identity via entropy."""
-    from evoharness.credentials.store import SecretError, SecretStore
+    from zale.credentials.store import SecretError, SecretStore
 
     store = SecretStore(tmp_path / "vault")
     if store.backend_name != "dpapi":
@@ -55,7 +55,7 @@ def test_dpapi_blob_is_not_portable_across_records(tmp_path):
         json.dumps(body), encoding="utf-8")
     with pytest.raises(SecretError):
         store.describe("sec_other") and store.use(
-            __import__("evoharness.credentials.store", fromlist=["SecretRef"]).SecretRef(
+            __import__("zale.credentials.store", fromlist=["SecretRef"]).SecretRef(
                 secret_id="sec_other", org_id="org-a", subject="alice", revision=1),
             action="a", subject="alice", org_id="org-a",
             adapter=lambda value, target: value)

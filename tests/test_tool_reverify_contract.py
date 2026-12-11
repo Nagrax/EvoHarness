@@ -32,8 +32,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evoharness.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
-from evoharness.governance.budget_gateway import BudgetGateway
+from zale.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
+from zale.governance.budget_gateway import BudgetGateway
 
 
 GRANTEE = "ai-support"
@@ -62,10 +62,10 @@ def _build_chain(tmp_path: Path, hook=None) -> dict:
     hook(probe) 在第 2 幕模型调用返回后、工具执行前触发（N02 并发短事务通道），
     probe 携带 api/app/task_id/revision0，供各场景在执行中注入治理变更。
     """
-    from evoharness.__main__ import main as root_main
-    from evoharness.api import WorkApi
-    from evoharness.application import Application
-    from evoharness.governance import budget
+    from zale.__main__ import main as root_main
+    from zale.api import WorkApi
+    from zale.application import Application
+    from zale.governance import budget
 
     tmp = tmp_path
     app = Application.open("sqlite:///" + (tmp / "reverify.db").as_posix())
@@ -116,8 +116,8 @@ def _build_chain(tmp_path: Path, hook=None) -> dict:
 
 
 def _worker_for(chain: dict) -> "tuple[RestrictedAgentAdapter, object]":
-    from evoharness.work.worker import WorkWorker, WorkerConfig
-    from evoharness.workflows.code_fix import ScriptTestRunner
+    from zale.work.worker import WorkWorker, WorkerConfig
+    from zale.workflows.code_fix import ScriptTestRunner
 
     adapter = RestrictedAgentAdapter(
         provider=FakeProvider(chain["script"]),
@@ -133,7 +133,7 @@ def _worker_for(chain: dict) -> "tuple[RestrictedAgentAdapter, object]":
 
 
 def _decision_rows(chain: dict) -> "list[object]":
-    from evoharness.governance.models import Decision
+    from zale.governance.models import Decision
     with chain["app"].transaction() as session:
         rows = list(session.query(Decision).filter(
             Decision.target_type == "work_item",
@@ -174,9 +174,9 @@ def test_valid_decision_and_matching_grantee_let_tools_run(tmp_path):
 def test_task_revision_advance_midrun_rejects_next_tool_call_with_trace(tmp_path):
     """②：执行中 revise_contract（revision 前进，批准仍绑旧版本）→
     下一工具调用被拒并留痕，Run 不允许以旧版本批准"假完成"。"""
-    from evoharness.models import Task
-    from evoharness.work import service as work_service
-    from evoharness.work.models import ExecutionRun
+    from zale.models import Task
+    from zale.work import service as work_service
+    from zale.work.models import ExecutionRun
 
     def revise_midrun(probe):
         with probe["app"].transaction() as session:
@@ -219,7 +219,7 @@ def test_task_revision_advance_midrun_rejects_next_tool_call_with_trace(tmp_path
 def test_decision_revocation_midrun_rejects_next_tool_call_with_trace(tmp_path):
     """③：执行中撤回批准（api.revoke_approval → Decision.revoked_at 落库）→
     下一工具调用被拒（no_active_decision）并留痕，Run 受控终止。"""
-    from evoharness.work.models import ExecutionRun
+    from zale.work.models import ExecutionRun
 
     def revoke_midrun(probe):
         revoked = probe["api"].revoke_approval(
@@ -287,7 +287,7 @@ def _gate_contexts(chain: dict) -> "list[tuple[str, dict, str]]":
 def test_tampered_payload_claims_rejected_at_worker_tool_gate(tmp_path):
     """④：伪造批准声明在 Worker 工具执行门被拒——错误码精确、
     不产生任何模型调用/工具执行（authorize 相位 fail-closed）。"""
-    from evoharness.workflows.code_fix import ScriptTestRunner
+    from zale.workflows.code_fix import ScriptTestRunner
 
     chain = _build_chain(tmp_path)
     app = chain["app"]
@@ -324,7 +324,7 @@ def test_payload_superseded_midrun_rejects_next_tool_call_with_trace(tmp_path):
     """④工具时刻：执行中按同版本但不同载荷重批准 → 旧批准被替代（superseded_by
     落库），Run 携带的冻结载荷与活跃决定不再匹配 → 下一工具调用被拒
     （decision_payload_changed）并留痕。"""
-    from evoharness.work.models import ExecutionRun
+    from zale.work.models import ExecutionRun
 
     def reapprove_midrun(probe):
         payload = probe["payload"]

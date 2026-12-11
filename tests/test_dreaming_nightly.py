@@ -1,7 +1,7 @@
 """EVO-05 夜间调度部署路径回归：manifest/revision 确定性、recheck 裁决、报告字节级确定、部署配置。
 
 部署口径：Dreaming 单轮编排（reconcile.run_dreaming_cycle）经 ops/dreaming_nightly
-被 systemd timer（ops/evoharness-dreaming.timer）定时 oneshot 触发；候选不自动采用。
+被 systemd timer（ops/zale-dreaming.timer）定时 oneshot 触发；候选不自动采用。
 """
 from pathlib import Path
 import sys
@@ -16,10 +16,10 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.knowledge import reconcile
-from evoharness.knowledge import service as knowledge_service
-from evoharness.knowledge.models import KnowledgeClaim
-from evoharness.models import Base
+from zale.knowledge import reconcile
+from zale.knowledge import service as knowledge_service
+from zale.knowledge.models import KnowledgeClaim
+from zale.models import Base
 from ops import dreaming_nightly
 
 REPO = Path(__file__).resolve().parents[1]
@@ -274,19 +274,19 @@ def test_cli_entry_runs_and_writes_reports(tmp_path, monkeypatch):
 # ── 部署配置：systemd timer/service 结构断言（确定性） ───────────────────────
 
 def test_systemd_units_are_deployable_and_consistent():
-    service = (REPO / "ops" / "evoharness-dreaming.service").read_text(encoding="utf-8")
-    timer = (REPO / "ops" / "evoharness-dreaming.timer").read_text(encoding="utf-8")
+    service = (REPO / "ops" / "zale-dreaming.service").read_text(encoding="utf-8")
+    timer = (REPO / "ops" / "zale-dreaming.timer").read_text(encoding="utf-8")
     doc = (REPO / "ops" / "NIGHTLY-DREAMING.md").read_text(encoding="utf-8")
     assert "Type=oneshot" in service
     exec_line = next(ln for ln in service.splitlines() if ln.startswith("ExecStart="))
     assert "-m ops.dreaming_nightly" in exec_line
     assert "--space" in exec_line and "--report-dir" in exec_line
-    assert "User=evoharness" in service and "EnvironmentFile=" in service
-    assert "Unit=evoharness-dreaming.service" in timer
+    assert "User=zale" in service and "EnvironmentFile=" in service
+    assert "Unit=zale-dreaming.service" in timer
     assert "OnCalendar=" in timer and "Persistent=true" in timer
     assert "RandomizedDelaySec=" in timer
     assert "WantedBy=timers.target" in timer
     # 部署文档：一键步骤、显式采用路径、与既有机制（supervisor/wakeups）的组合口径
-    assert "systemctl enable --now evoharness-dreaming.timer" in doc
+    assert "systemctl enable --now zale-dreaming.timer" in doc
     assert "adopt_candidate" in doc and "ops.dreaming_nightly" in doc
     assert "supervisor" in doc.lower() and "wakeups" in doc.lower()

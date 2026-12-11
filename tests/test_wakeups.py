@@ -27,13 +27,13 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 sys.path.insert(0, str(REPO / "integration"))
 
-from evoharness.clock import utcnow
-from evoharness.models import Base, Outbox, Task, TaskEvent
-from evoharness.work import wakeups
-from evoharness.work.models import ExecutionRun
-from evoharness.work.service import transition_to
+from zale.clock import utcnow
+from zale.models import Base, Outbox, Task, TaskEvent
+from zale.work import wakeups
+from zale.work.models import ExecutionRun
+from zale.work.service import transition_to
 
-import evoharness.organization.models  # noqa: F401 — 注册组织表（membership guard 用）
+import zale.organization.models  # noqa: F401 — 注册组织表（membership guard 用）
 
 
 @pytest.fixture()
@@ -333,7 +333,7 @@ def test_missing_authorization_port_never_starts_run(session):
 
 def test_membership_active_guard(session):
     """组织成员资格 guard：active 且在有效期内才算在组织内。"""
-    from evoharness.organization.models import Membership
+    from zale.organization.models import Membership
 
     session.add(Membership(membership_id="m1", org_id="org1", principal_id="alice",
                            status="active", valid_from=datetime(2026, 1, 1),
@@ -473,7 +473,7 @@ def test_next_steps_from_inflight_changes_execute_run(session):
     """依赖完成 + 在途取消 → 结构化提案经核验执行（不只输出提醒）。"""
     _delegated(session, task_key="k0", status="done", dependencies_json="[]")
     task = _delegated(session, status="waiting_dependency")
-    from evoharness.work import supplements
+    from zale.work import supplements
 
     supplements.enqueue(session, task.id, event_id="evt-1", event_kind="cancellation")
     results = wakeups.propose_next_steps(session, actor="coordinator",

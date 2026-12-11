@@ -1836,7 +1836,7 @@
       "detail": {
         "variant": "tight",
         "env": {
-          "EVOHARNESS_MAX_RESULT_CHARS": "20000"
+          "ZALE_MAX_RESULT_CHARS": "20000"
         },
         "passAt1": 0,
         "tokensM": 0.41,
@@ -1852,7 +1852,7 @@
         {
           "variant": "tight",
           "env": {
-            "EVOHARNESS_MAX_RESULT_CHARS": "20000"
+            "ZALE_MAX_RESULT_CHARS": "20000"
           },
           "passAt1": 0,
           "tokensM": 0.41,
@@ -2808,12 +2808,12 @@
       "severity": "medium",
       "title": "飞书黄金回放产物缺失，自动回复质量不可宣称",
       "detail": {
-        "artifact": "D:\\EvoHarness\\feishu-daily-agent\\eval\\runs\\feishu-eval.json",
+        "artifact": "D:\\Zale\\feishu-daily-agent\\eval\\runs\\feishu-eval.json",
         "repro": "cd feishu-daily-agent && .venv/Scripts/python.exe eval/replay.py --run"
       },
       "occurrences": [
         {
-          "artifact": "D:\\EvoHarness\\feishu-daily-agent\\eval\\runs\\feishu-eval.json",
+          "artifact": "D:\\Zale\\feishu-daily-agent\\eval\\runs\\feishu-eval.json",
           "repro": "cd feishu-daily-agent && .venv/Scripts/python.exe eval/replay.py --run"
         }
       ],
@@ -3031,7 +3031,7 @@
       "key": "insight-de:agent-ask-route",
       "source": "insight-digital-employee",
       "severity": "high",
-      "title": "「问：」路由到 EvoHarness Agent：协同层显式求助执行层大脑，答案权威走标准草稿审批链",
+      "title": "「问：」路由到 Zale Agent：协同层显式求助执行层大脑，答案权威走标准草稿审批链",
       "detail": {
         "gap": "DE-R5",
         "ref": "文章：协同层与执行层入口不必相同，但共享同一上下文空间",
@@ -3130,7 +3130,7 @@
       "key": "de:DE-37-product-core",
       "source": "digital-employee-plan",
       "severity": "high",
-      "title": "DE-37 产品核心迁移：通用域归入 evoharness/，单事实源跨入口共用",
+      "title": "DE-37 产品核心迁移：通用域归入 zale/，单事实源跨入口共用",
       "informational": false,
       "status": "done",
       "detail": {},
@@ -3482,7 +3482,7 @@
       "key": "de:DE-43-unified-workbench-entry",
       "source": "digital-employee-plan",
       "severity": "high",
-      "title": "DE-43 EvoHarness统一组织工作台与产品入口",
+      "title": "DE-43 Zale统一组织工作台与产品入口",
       "informational": false,
       "status": "done",
       "detail": {},

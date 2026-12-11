@@ -222,7 +222,7 @@ def test_cross_process_write_is_utf8(tmp_path):
     assert proc.returncode == 0, proc.stderr
 
     # 子进程落盘的记忆必须可被父进程按 UTF-8 读回。
-    mem_dirs = list(home.glob(".evoharness/projects/*/memory"))
+    mem_dirs = list(home.glob(".zale/projects/*/memory"))
     assert mem_dirs, "子进程未创建 memory 目录"
     files = [f for f in mem_dirs[0].glob("*.md") if f.name != "MEMORY.md"]
     assert files, "子进程未写入记忆文件"

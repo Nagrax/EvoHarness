@@ -3,9 +3,9 @@ from sqlalchemy import select
 
 from app.core.database import engine, session_scope
 from app.memory import experience as exp
-from evoharness.models import Base, Experience, ExperienceStatus
-from evoharness.knowledge.models import KnowledgeClaim
-import evoharness.knowledge.models  # noqa: F401 — 注册 knowledge_claims 表
+from zale.models import Base, Experience, ExperienceStatus
+from zale.knowledge.models import KnowledgeClaim
+import zale.knowledge.models  # noqa: F401 — 注册 knowledge_claims 表
 
 
 def test_publish_and_pause_sync_knowledge_claim():

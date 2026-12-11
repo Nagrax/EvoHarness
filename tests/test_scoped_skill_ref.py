@@ -26,7 +26,7 @@ def _write_skill(root: Path, name: str, *, scope: dict | None, body: str = "step
 def skills_root(tmp_path, monkeypatch):
     root = tmp_path / "skills"
     root.mkdir()
-    monkeypatch.setenv("EVOHARNESS_SKILLS_ROOT", str(root))
+    monkeypatch.setenv("ZALE_SKILLS_ROOT", str(root))
     return root
 
 
@@ -61,7 +61,7 @@ def test_malformed_scope_json_is_rejected(tmp_path, monkeypatch):
     (directory / "SKILL.md").write_text(
         "---\nname: broken\ndescription: d\nscope-json: '{bad json}'\n---\nsteps\n",
         encoding="utf-8")
-    monkeypatch.setenv("EVOHARNESS_SKILLS_ROOT", str(root))
+    monkeypatch.setenv("ZALE_SKILLS_ROOT", str(root))
     with pytest.raises(SkillScopeError, match="scope_json_invalid"):
         skill_scope(directory / "SKILL.md")
 

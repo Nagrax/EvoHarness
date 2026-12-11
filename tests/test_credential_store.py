@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from evoharness.credentials import SecretError, SecretRef, SecretStore
+from zale.credentials import SecretError, SecretRef, SecretStore
 
 CANARY = "sk-live-CANARY-9f3a2b"
 
@@ -24,8 +24,8 @@ CANARY = "sk-live-CANARY-9f3a2b"
 def store(tmp_path, monkeypatch):
     # Force the file-key backend so the test exercises AES-GCM deterministically
     # (DPAPI is also covered, but only opportunistically on Windows).
-    monkeypatch.setenv("EVOHARNESS_SECRET_ROOT", str(tmp_path / "vault"))
-    import evoharness.credentials.store as mod
+    monkeypatch.setenv("ZALE_SECRET_ROOT", str(tmp_path / "vault"))
+    import zale.credentials.store as mod
     saved = mod._pick_backend
     monkeypatch.setattr(mod, "_pick_backend",
                         lambda root: mod._FileKeyBackend(Path(root) / "vault.key"))

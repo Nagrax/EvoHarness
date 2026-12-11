@@ -3,7 +3,7 @@
 职责边界
 --------
 - 主管只做"看护 + 恢复 + 收尾"，不实现业务；业务语义全部复用
-  `evoharness/work/execution.py`（Run 租约/恢复）与 `evoharness/outbox.py`
+  `zale/work/execution.py`（Run 租约/恢复）与 `zale/outbox.py`
   （回执未知/租约恢复）。
 - 单活约束见 `ops/single_active.py`：第二写实例启动被明确拒绝并给原因。
 - 停机口径（与指南 §10.1 一致）：子进程终止后统一对账——
@@ -20,6 +20,8 @@
 """
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import argparse
 import json
 import os
@@ -33,9 +35,9 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from evoharness.clock import utcnow
-from evoharness.migrations import MigrationContext, migrate
-from evoharness.models import Base
+from zale.clock import utcnow
+from zale.migrations import MigrationContext, migrate
+from zale.models import Base
 
 from ops.single_active import SingleActiveGuard, SingleActiveRefused
 
@@ -105,7 +107,7 @@ def preflight(
         checks.append(CheckResult("database_migrate", False, f"{type(exc).__name__}: {exc}"))
 
     # 2) token 密钥来源：环境变量或已存在的本地密钥文件
-    secret = (os.environ.get("FEISHU_TOKEN_SECRET") or "").strip()
+    secret = (env_get("FEISHU_TOKEN_SECRET") or "").strip()
     key_path = Path(token_key_path) if token_key_path else (
         REPO / "feishu-daily-agent" / "data" / ".token_key"
     )
@@ -150,8 +152,8 @@ def recover_interrupted(session_factory, *, policy=None, now: datetime | None = 
     - Run `claimed/running` 且租约过期 → `waiting_recovery`，generation+1，
       必须先 reconcile 副作用再 resume（DE-11 语义，不盲重放）。
     """
-    from evoharness import outbox as outbox_module
-    from evoharness.work import execution
+    from zale import outbox as outbox_module
+    from zale.work import execution
 
     if policy is None:
         settings, error = _feishu_settings()
@@ -422,9 +424,9 @@ def _session_factory_for(database_url: str):
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="EvoHarness 数字员工单活服务主管")
+    parser = argparse.ArgumentParser(description="Zale 数字员工单活服务主管")
     parser.add_argument("action", choices=["check", "recover", "start", "stop"])
-    parser.add_argument("--db", default=os.environ.get("DATABASE_URL", "sqlite:///data/agent.db"))
+    parser.add_argument("--db", default=env_get("DATABASE_URL", "sqlite:///data/agent.db"))
     parser.add_argument("--cwd", default=str(REPO / "feishu-daily-agent"))
     parser.add_argument("--command", default="python main.py run")
     parser.add_argument("--lock-dir", default=None, help="单活锁目录（默认 <cwd>/run）")

@@ -10,8 +10,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from agents.skill_search import scope_guard
-from evoharness.knowledge import skill_scope_events as scope
-from evoharness.models import Base
+from zale.knowledge import skill_scope_events as scope
+from zale.models import Base
 
 
 @pytest.fixture()
@@ -57,7 +57,7 @@ def test_build_without_product_db_returns_none(monkeypatch):
     def boom():
         raise RuntimeError("database_not_configured")
 
-    import evoharness.config as config
+    import zale.config as config
     monkeypatch.setattr(config, "resolve_config", boom)
     assert scope_guard.build_scope_guard() is None
 
@@ -65,6 +65,6 @@ def test_build_without_product_db_returns_none(monkeypatch):
 def test_search_eval_wires_opt_in_guard():
     source = (Path(__file__).resolve().parents[1] / "eval" /
               "skill_search_eval.py").read_text(encoding="utf-8")
-    assert "EVOHARNESS_SCOPE_GUARD" in source
+    assert "ZALE_SCOPE_GUARD" in source
     assert "build_scope_guard()" in source
     assert "scope_guard=scope_guard" in source

@@ -212,8 +212,8 @@ def test_missing_goal_returns_clarification_reason_without_projection(setup):
 def product_factory(tmp_path):
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
-    from evoharness.models import Base
-    import evoharness.work.intake_journal  # noqa: F401 — 注册 intake 表
+    from zale.models import Base
+    import zale.work.intake_journal  # noqa: F401 — 注册 intake 表
     engine = create_engine("sqlite:///" + (tmp_path / "product.db").as_posix(),
                            future=True)
     Base.metadata.create_all(engine)
@@ -224,7 +224,7 @@ def product_factory(tmp_path):
 
 
 def _product_journal_factory(factory):
-    from evoharness.work.intake_journal import ProductIntakeJournal
+    from zale.work.intake_journal import ProductIntakeJournal
 
     def make(scope_key):
         return ProductIntakeJournal(factory, allow_write=True)
@@ -234,7 +234,7 @@ def _product_journal_factory(factory):
 
 def test_product_journal_pipeline_projects_and_replays(setup, product_factory):
     from sqlalchemy import select
-    from evoharness.work import intake_journal
+    from zale.work import intake_journal
     path, backlog, scope = setup
     add(path, 1); add(path, 2)
     factory = _product_journal_factory(product_factory)
@@ -257,7 +257,7 @@ def test_product_journal_pipeline_projects_and_replays(setup, product_factory):
 
 def test_product_journal_post_check_marks_source_changed(setup, product_factory, monkeypatch):
     from sqlalchemy import select
-    from evoharness.work import intake_journal
+    from zale.work import intake_journal
     from integration import intake_context
     path, _, scope = setup
     add(path, 1)
@@ -281,7 +281,7 @@ def test_product_journal_post_check_marks_source_changed(setup, product_factory,
 
 
 def test_product_journal_scope_lease_blocks_second_executor(setup, product_factory):
-    from evoharness.work.intake_journal import ProductIntakeJournal
+    from zale.work.intake_journal import ProductIntakeJournal
     path, _, scope = setup
     add(path, 1)
     holder = ProductIntakeJournal(product_factory, allow_write=True)
@@ -298,8 +298,8 @@ def test_product_journal_scope_lease_blocks_second_executor(setup, product_facto
 
 def test_product_journal_lease_expires_and_can_be_taken_over(setup, product_factory):
     from datetime import timedelta
-    from evoharness.clock import utcnow
-    from evoharness.work import intake_journal
+    from zale.clock import utcnow
+    from zale.work import intake_journal
     _, _, scope = setup
     holder = intake_journal.ProductIntakeJournal(product_factory, allow_write=True)
     assert holder.acquire_lease(scope.key, "holder-a") is True

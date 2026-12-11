@@ -1,4 +1,4 @@
-from evoharness.organization.access import main
+from zale.organization.access import main
 
 
 if __name__ == "__main__":

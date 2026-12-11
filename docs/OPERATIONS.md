@@ -1,26 +1,44 @@
 # 运行与维护
 
+## 从 EvoHarness 迁移到 Zale
+
+升级前停止 Worker 并等待在途 Run 排空，再停止 Web；按本文备份数据库、产物与凭据密钥。改名不改变数据库表、任务 ID、密文格式、浏览器存储键或账号 cookie，不能重新执行初始化来代替迁移。
+
+新入口是 `python -m zale`，旧 `python -m evoharness` 和旧模块导入继续转发到同一实现。环境变量采用 `ZALE_*`，读取时回退到对应的 `EVOHARNESS_*`。新变量存在时优先，包括空字符串；切换时逐项替换，特别是 hosted 认证、数据库和 Worker 配置，不把两份配置混用。飞书的 `FEISHU_ZALE_ASK_ENABLED` 同样兼容旧名称。
+
+新安装的运行目录为 `.zale`。在同一父目录已有 `.evoharness`、尚无 `.zale` 时沿用旧目录；若两个目录都存在，明确使用 `.zale`，不会自动合并或覆盖资料。需要迁移时，在全部进程停止后整体移动原目录，保留 vault 密钥与密文的相对位置、原权限和会话目录。保留原 checkout 路径可避免按项目路径散列的记忆被识别为另一个项目。
+
+历史 `.zcode` 工作流 ID 与冻结实验协议的来源路径保持原值，它们用于续接旧台账和验证历史证据。品牌改名不会重写冻结协议、既有回执或实验身份。
+
+新 systemd 模板位于 `ops/zale-*.service`，面向新安装使用 `/opt/zale*`、`/etc/zale` 和 `/var/lib/zale*`。已有部署应先复制旧 unit 及 drop-in 到新服务名，保留其 `User`、`Group`、数据库绝对路径、HOME、监听端口和 Docker 附加组，仅更新产品描述、工作目录和 `ExecStart` 的模块名。不要直接套用新模板而把服务指向空库。`daemon-reload` 后先启动新的 Web 核验健康和登录，再启动新的 Worker，确认旧 Worker 已停，避免双消费者。保留旧 unit 为回滚配置，成功后再禁用旧服务；不要同时启用两套。
+
+Compose 的持久化绑定仍为 `./data:/data`。升级 checkout 路径时应继续绑定原有数据目录或先完成一致备份与移动，不能因为新项目目录下的 `data` 为空而误建新库。检查器镜像改为 `zale-checker:latest`，升级时重新构建，或通过 `ZALE_CHECKER_IMAGE` 指定已升级镜像。
+
+仍有旧运维脚本调用服务名时，可将旧 unit 名配置为新 unit 的别名，让两种名称管理同一组进程。别名的 drop-in 也须使用新配置，避免旧覆盖文件把执行入口改回旧命令；原文件保留在独立回滚备份中。
+
+验证包括：数据库 `integrity_check`、旧任务和知识可读、旧会话恢复、旧 SecretRef 可解密且撤销状态有效、匿名根路径进入登录页、登录后的真实应用显示 Zale、Worker 健康与待执行队列正常。回滚时停止新服务、恢复旧代码与服务配置；除非发生了真实的数据迁移，不用旧数据库备份覆盖升级期间的新业务记录。
+
 本版本按单组织、单活服务部署。Web、Worker 使用同一个数据库 URL 与产物目录；飞书按需配置。组织库不能使用启动目录不同而指向另一份 SQLite 文件的相对路径，常驻部署宜传绝对路径。
 
 ## 本地
 
 使用根 README 的初始化命令，启动 Web，再运行 `worker --daemon --profile live`。模型配置来自自己的环境或 `.env`。Web 的浏览器模型设置仅作用于对应请求，后台 Worker 需独立可读的模型配置。
 
-组织与执行空间分别通过 `python -m evoharness budget set --org <组织> --space <空间> --actor <管理员> --tokens <限额>` 设置累计 token 限额；省略 `--space` 设置组织限额。`budget view` 查看预留和结算，调整限额不会清空历史用量。
+组织与执行空间分别通过 `python -m zale budget set --org <组织> --space <空间> --actor <管理员> --tokens <限额>` 设置累计 token 限额；省略 `--space` 设置组织限额。`budget view` 查看预留和结算，调整限额不会清空历史用量。
 
 代码任务的 Worker 在宿主启动，通过 Docker 执行工具与检查器：
 
 ```sh
-docker build -f ops/Dockerfile.checker -t evoharness-checker:latest .
+docker build -f ops/Dockerfile.checker -t zale-checker:latest .
 ```
 
-默认工具镜像为 `python:3.13-slim`，默认检查镜像为 `evoharness-checker:latest`。可分别通过 `EVOHARNESS_TOOL_IMAGE`、`EVOHARNESS_CHECKER_IMAGE` 指定有项目依赖的镜像。检查控制器从工作区外只读挂载，记录完整 pytest 收集与 JUnit；shell 容器关闭网络、限制资源，只能写当前任务工作区，不接收宿主凭据或 Docker socket。
+默认工具镜像为 `python:3.13-slim`，默认检查镜像为 `zale-checker:latest`。可分别通过 `ZALE_TOOL_IMAGE`、`ZALE_CHECKER_IMAGE` 指定有项目依赖的镜像。检查控制器从工作区外只读挂载，记录完整 pytest 收集与 JUnit；shell 容器关闭网络、限制资源，只能写当前任务工作区，不接收宿主凭据或 Docker socket。
 
 ## Docker
 
 ```sh
-docker build -t evoharness .
-docker run --rm -p 8800:7860 --env-file .env -v /your/evo-data:/data -e EVOHARNESS_DATABASE_URL=sqlite:////data/org.db -e EVOHARNESS_HOSTED_TOKEN=your-own-token evoharness
+docker build -t zale .
+docker run --rm -p 8800:7860 --env-file .env -v /your/evo-data:/data -e ZALE_DATABASE_URL=sqlite:////data/org.db -e ZALE_HOSTED_TOKEN=your-own-token zale
 ```
 
 镜像入口启动 Web；初始化与 Worker 使用相同镜像，通过 `--entrypoint python` 执行根命令。持久化目录需包含数据库与任务产物；代码任务还需配置受限执行环境、所用测试工具与工作目录。根 Compose 的 Worker 可运行无需 shell 的任务；执行环境未接入时，代码任务保留等待状态。宿主 CLI Worker 可使用已配置 Docker 的同一套运行器。
@@ -59,14 +77,14 @@ docker compose --profile feishu up -d
 
 ## Linux 常驻服务
 
-`ops/evoharness-{web,worker,feishu}.service` 是使用同一产品代码的 systemd 模板。模板约定专用用户 `evoharness`、代码链接 `/opt/evoharness/current`、Python 环境 `/opt/evoharness-tools/venv`、配置 `/etc/evoharness/runtime.env` 和数据 `/var/lib/evoharness`。按目标机路径调整后安装所需服务。
+`ops/zale-{web,worker,feishu}.service` 是使用同一产品代码的 systemd 模板。模板约定专用用户 `zale`、代码链接 `/opt/zale/current`、Python 环境 `/opt/zale-tools/venv`、配置 `/etc/zale/runtime.env` 和数据 `/var/lib/zale`。按目标机路径调整后安装所需服务。
 
 配置文件至少包括以下字段；飞书启用时再加入渠道模板里的应用配置与独立保管的 token 加密密钥：
 
 ```dotenv
-EVOHARNESS_DATABASE_URL=sqlite:////var/lib/evoharness/org.db
-DATABASE_URL=sqlite:////var/lib/evoharness/org.db
-EVOHARNESS_ACCEPTANCE_RECEIPTS=strict
+ZALE_DATABASE_URL=sqlite:////var/lib/zale/org.db
+DATABASE_URL=sqlite:////var/lib/zale/org.db
+ZALE_ACCEPTANCE_RECEIPTS=strict
 API=https://your-provider.example/v1
 APIKEY=your-api-key
 MODEL=your-model-id
@@ -75,25 +93,25 @@ MODEL=your-model-id
 配置由 systemd 读取，权限设为 `0600`；代码目录不保存 `.env`。宿主 Worker 的服务用户需要能连接 Docker，容器内任务不挂载 socket。Web 模板只监听回环地址，可通过 SSH 转发访问；对外开放前配置主体令牌与反向代理。
 
 ```sh
-sudo cp ops/evoharness-web.service ops/evoharness-worker.service /etc/systemd/system/
+sudo cp ops/zale-web.service ops/zale-worker.service /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now evoharness-web evoharness-worker
-systemctl status evoharness-web evoharness-worker
+sudo systemctl enable --now zale-web zale-worker
+systemctl status zale-web zale-worker
 ```
 
-飞书另装 `ops/evoharness-feishu.service`，其 supervisor 使用进程锁和数据库租约拒绝第二个渠道实例。升级时先停止这些服务，完成一致备份与迁移，再切换 `current` 链接。
+飞书另装 `ops/zale-feishu.service`，其 supervisor 使用进程锁和数据库租约拒绝第二个渠道实例。升级时先停止这些服务，完成一致备份与迁移，再切换 `current` 链接。
 
 ## 公网登录工作台
 
-公网首页直接进入邀请制登录，登录或注册成功后进入 Linger 布局的消息界面。没有组织的账号也进入主界面；建立组织、邀请成员和配置岗位是显式管理操作。`EVOHARNESS_PUBLIC_DEMO=1` 仅用于独立、本机合成数据预览，正式公网入口不连接该服务。
+公网首页直接进入邀请制登录，登录或注册成功后进入 Linger 布局的消息界面。没有组织的账号也进入主界面；建立组织、邀请成员和配置岗位是显式管理操作。`ZALE_PUBLIC_DEMO=1` 仅用于独立、本机合成数据预览，正式公网入口不连接该服务。
 
 反向代理剥离 `/workspace` 前缀并转给独立 Web 服务，其余路径跳转到对应 `/workspace` 路径。可从 [`ops/workspace.Caddyfile`](../ops/workspace.Caddyfile) 调整域名和回环端口。Caddy 的兜底重定向须保留显式 `*` 匹配器，避免将目标解释为路径匹配器。HTTPS 由反向代理提供，应用逐请求认证；不在登录入口叠加共享 Basic Auth。
 
 ### 邀请制组织工作区
 
-邀请制工作区使用独立 Web、Worker、数据库和 Skill 目录，不覆盖旧工作区、飞书影子实例或已有数据。为新服务设置 `EVOHARNESS_WORKSPACE_ORIGIN`（完整 HTTPS Origin，不含路径）、`EVOHARNESS_DATABASE_URL` 和共享的 `EVOHARNESS_SKILLS_ROOT`。两服务使用相同数据库、模型配置和运行用户。先初始化独立数据库并生成一致快照，再启动 Web 与 live Worker。验证启动和登录后，再调整反向代理。
+邀请制工作区使用独立 Web、Worker、数据库和 Skill 目录，不覆盖旧工作区、飞书影子实例或已有数据。为新服务设置 `ZALE_WORKSPACE_ORIGIN`（完整 HTTPS Origin，不含路径）、`ZALE_DATABASE_URL` 和共享的 `ZALE_SKILLS_ROOT`。两服务使用相同数据库、模型配置和运行用户。先初始化独立数据库并生成一致快照，再启动 Web 与 live Worker。验证启动和登录后，再调整反向代理。
 
-`ops/evoharness-workspace-web.service` 与 `ops/evoharness-workspace-worker.service` 提供单独的 Linux 服务模板。使用专用用户 `evoharness-workspace`；SQLite 库与 Skill 目录应在 `/var/lib/evoharness-workspace/`，配置保存在仅 root 可读的 `/etc/evoharness/workspace.env`。部署前验证 `current` 指向已测试发布目录，并保存反向代理原配置用于回滚。
+`ops/zale-workspace-web.service` 与 `ops/zale-workspace-worker.service` 提供单独的 Linux 服务模板。使用专用用户 `zale-workspace`；SQLite 库与 Skill 目录应在 `/var/lib/zale-workspace/`，配置保存在仅 root 可读的 `/etc/zale/workspace.env`。部署前验证 `current` 指向已测试发布目录，并保存反向代理原配置用于回滚。
 
 `/workspace` 应重定向到 `/workspace/`；反向代理剥离 `/workspace` 前缀，将整个路径交给新 Web 服务，并限制请求体大小，例如 128 KiB。此路由不再使用 Basic Auth；应用对每个 API 请求验证独立会话，拒绝直接访问共享运行时。不要将新 Web 服务直接绑定公网。旧工作区继续使用独立入口和原认证，不共享 Cookie。
 
@@ -104,9 +122,9 @@ systemctl status evoharness-web evoharness-worker
 邀请制工作区可显式启用以下配置；沿用服务端 `API / APIKEY / MODEL` 的 OpenAI 兼容配置，不使用客户端模型或密钥：
 
 ```dotenv
-EVOHARNESS_PERSONAL_CHAT_ENABLED=1
-EVOHARNESS_PERSONAL_CHAT_TOKEN_LIMIT=100000
-EVOHARNESS_PERSONAL_CHAT_TIMEOUT=600
+ZALE_PERSONAL_CHAT_ENABLED=1
+ZALE_PERSONAL_CHAT_TOKEN_LIMIT=100000
+ZALE_PERSONAL_CHAT_TIMEOUT=600
 ```
 
 额度为每个邀请账号的累计 token 上限，不是每日补发。默认 `0` 不自动开通额度；正值只在该账号首次消息时初始化缺失的预算，不覆盖已有额度（含显式零）。策略来源与预算记录保存在数据库中。超时是运维可调整的请求保护，不是评测能力或发布合格标准。未知用量、取消或异常按预留额度保守结算，并保留未知用量标记，不报告为真实计量。
@@ -130,7 +148,7 @@ python ops/supervisor.py --help
 
 升级前在副本上验证迁移和二次幂等，核对组织、任务、知识、outbox 与产物引用。恢复同样先在隔离目录演练；保留原库和原产物，确认通过后再切换服务。
 
-`/api/health` 和 `python -m evoharness --db <URL> worker --health` 用于检查组件、队列与租约。失败由任务事件、运行检查点及测试回执定位。未经授权的动作等待决定；预算耗尽停止新模型调用。
+`/api/health` 和 `python -m zale --db <URL> worker --health` 用于检查组件、队列与租约。失败由任务事件、运行检查点及测试回执定位。未经授权的动作等待决定；预算耗尽停止新模型调用。
 
 
 ## 任务事件、跟进与通知节奏
@@ -145,13 +163,13 @@ python ops/supervisor.py --help
 
 Run 的 `trigger` 区分 `human / event / timer`。缺字段的旧 Run 保持人工触发语义，未知值拒绝。自动触发 Run 只能读取，不运行命令、不修改业务文件、不写长期记忆，不把观察报告当成原任务验收完成；每次执行仍重验原批准、任务版本和当前任职。模型回复中的 `<timer in="30m">跟进说明</timer>`、`at`、`daily`、`every`、`cancel` 标记由受限适配器解析，任务和负责人由可信 Run 注入。自动轮只允许至少 10 分钟后的一次性跟进。缺少交互终端和确认回调时，危险操作直接拒绝并返回可辨原因。
 
-发件节奏默认作用于无人触发通知；人工明确批准的即时回复和更正保持即时投递。默认时区 `Asia/Shanghai`，23:00–08:00 免打扰、同目标最短间隔 600 秒、同目标每日最多 20 次。部署可通过 `EVOHARNESS_OUTBOX_TIMEZONE / QUIET_START / QUIET_END / MIN_GAP_SECONDS / DAILY_CAP` 配置；`EVOHARNESS_OUTBOX_SCOPE=all` 可显式扩大到全部首次投递，租户策略也可通过 `outbox_pacing_for(tenant)` 注入。等待不增加 attempts、不判失败；重试和未知结果对账不受节奏限制。合并只针对同租户、同目标、同消息类型、同投递模式与发送身份的待发意图，保留各自回执，不改变原意图键或授权边界。
+发件节奏默认作用于无人触发通知；人工明确批准的即时回复和更正保持即时投递。默认时区 `Asia/Shanghai`，23:00–08:00 免打扰、同目标最短间隔 600 秒、同目标每日最多 20 次。部署可通过 `ZALE_OUTBOX_TIMEZONE / QUIET_START / QUIET_END / MIN_GAP_SECONDS / DAILY_CAP` 配置；`ZALE_OUTBOX_SCOPE=all` 可显式扩大到全部首次投递，租户策略也可通过 `outbox_pacing_for(tenant)` 注入。等待不增加 attempts、不判失败；重试和未知结果对账不受节奏限制。合并只针对同租户、同目标、同消息类型、同投递模式与发送身份的待发意图，保留各自回执，不改变原意图键或授权边界。
 
 ### 常驻事件与通知的运行边界
 
 常驻 Worker 的每轮事件相扫描临近截止的委派任务，将截止、已准入的飞书消息和工作通知的未知回执写入同一个工作收件箱。飞书消息必须同时满足有效渠道读绑定、来源所有者及唯一任务来源引用；同群不能推定同任务。入队后与每个后续动作边界都会重查来源撤权、消息版本、撤回和渠道绑定。工作事件与渠道原始重放事件共用表，但两个消费者分别按任务绑定筛选，不能互相认领。
 
-未知回执只产生待对账观察，保留原 `delivery_unknown`，不会据此重发或宣称送达。任务通知保存任务、范围、版本、接收人、成员和任职快照，投递前重查当前事实；失效意图先取消，再判断免打扰等节奏。飞书用户入站直接回复使用已批准的渠道自动回复时间窗，仍受目标间隔和日限额约束；显式 `EVOHARNESS_OUTBOX_SCOPE=all` 时统一免打扰窗继续适用。
+未知回执只产生待对账观察，保留原 `delivery_unknown`，不会据此重发或宣称送达。任务通知保存任务、范围、版本、接收人、成员和任职快照，投递前重查当前事实；失效意图先取消，再判断免打扰等节奏。飞书用户入站直接回复使用已批准的渠道自动回复时间窗，仍受目标间隔和日限额约束；显式 `ZALE_OUTBOX_SCOPE=all` 时统一免打扰窗继续适用。
 
 根 Worker 不凭空装配外发渠道。未注入通知投递端口时，`worker --health` 的 `notifications` 返回积压、最老等待时间与未知回执数；有待发通知时状态为 `waiting_channel`，由已配置的共享数据库渠道服务投递。嵌入式装配可以向 `build_worker(..., notification_dispatch=...)` 提供沿用原 outbox 的受限适配器；回调在模型执行事务之外运行。没有渠道不影响任务执行，但通知排队不代表送达。`worker --once` 同样先处理事件和定时器，再至多执行一个 Run；`queue_empty` 仅描述 Run 队列，事件结果另在 `inbox` 返回。
 
@@ -163,7 +181,7 @@ Run 的 `trigger` 区分 `human / event / timer`。缺字段的旧 Run 保持人
 
 ## 模型评测的进程与结果边界
 
-`eval/failure_stability.py` 从原始 GAIA 数据恢复题目和附件，预测记录仅用于选题。缺少原题或附件时拒绝重测。每次重复使用独立 HOME、工作目录和临时文件目录；`EVOHARNESS_BENCHMARK_SCRATCH` 指定该次工具提示中的临时目录。有效结果必须匹配题目 ID 与 worker 输出结构；基础设施错误、watchdog 超时和缺失结果不进入能力失败率分母。
+`eval/failure_stability.py` 从原始 GAIA 数据恢复题目和附件，预测记录仅用于选题。缺少原题或附件时拒绝重测。每次重复使用独立 HOME、工作目录和临时文件目录；`ZALE_BENCHMARK_SCRATCH` 指定该次工具提示中的临时目录。有效结果必须匹配题目 ID 与 worker 输出结构；基础设施错误、watchdog 超时和缺失结果不进入能力失败率分母。
 
 Windows worker 先在启动握手处等待，加入专属 [Job Object](https://learn.microsoft.com/en-us/windows/win32/procthread/job-objects) 后才运行原评测模块。结果完整落盘后允许自然退出；线程或工具仍在运行时，生产者回收该 Job，等待进程句柄退出并核对 Job 内活动进程归零。外层超时也沿同一路径清理。Job 归属或清理失败属于基础设施故障，不能据此宣布实验成功。POSIX 使用原进程组边界，发送终止信号后等待组内非僵尸成员退出；独立会话不具有 Windows Job 的后代归属保证。
 

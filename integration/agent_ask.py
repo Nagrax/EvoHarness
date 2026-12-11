@@ -1,4 +1,4 @@
-"""EvoHarness Agent 一次性问答：经本机 Web 服务 /api/chat（SSE）。
+"""Zale Agent 一次性问答：经本机 Web 服务 /api/chat（SSE）。
 
 需要：server 已启动（python -m server.app）且 .env 配好 APIKEY/API/MODEL。
 未配置时返回明确错误，不假装成功。
@@ -16,7 +16,7 @@ from integration.config import server_url
 
 
 def ask(question: str, *, timeout: float = 180.0, permission_mode: str = "default") -> dict:
-    """向 EvoHarness Agent 提一个问题，收集完整回答。
+    """向 Zale Agent 提一个问题，收集完整回答。
 
     permission_mode 用 'default'：涉及代码修改等工具调用需要确认时会暂停，
     一次性问答场景拿不到交互确认，因此纯问答（不派工具活）最合适；

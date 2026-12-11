@@ -5,9 +5,9 @@
 条件定义在未开启时根本没有测试函数，语义更准确：没开启 = 没这项测试。
 
 开启方式：
-    $env:EVOHARNESS_UI_E2E = "1"
+    $env:ZALE_UI_E2E = "1"
     python -m pytest tests/test_ui_buttons_live.py -q
-可选：EVOHARNESS_UI_CHROME 指定浏览器；EVOHARNESS_UI_PORT 指定端口。
+可选：ZALE_UI_CHROME 指定浏览器；ZALE_UI_PORT 指定端口。
 
 产物：eval/runs/ui/<tag>.json（逐控件结果 + live/conditional/dead 汇总）
 实测基线（2026-10-29）：21 个控件 20 live / 1 conditional / 0 dead。
@@ -30,7 +30,7 @@ REPO = Path(__file__).resolve().parents[1]
 SCRIPT = REPO / "eval" / "ui" / "buttons.mjs"
 OUT_DIR = REPO / "eval" / "runs" / "ui"
 
-_E2E_ON = os.environ.get("EVOHARNESS_UI_E2E", "") == "1"
+_E2E_ON = os.environ.get("ZALE_UI_E2E", "") == "1"
 
 
 def _free_port() -> int:
@@ -40,7 +40,7 @@ def _free_port() -> int:
 
 
 def _chrome_path() -> str:
-    env = os.environ.get("EVOHARNESS_UI_CHROME")
+    env = os.environ.get("ZALE_UI_CHROME")
     if env and Path(env).is_file():
         return env
     for candidate in (
@@ -59,7 +59,7 @@ def live_server(tmp_path_factory):
     port = _free_port()
     env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home),
            "PYTHONUTF8": "1", "PORT": str(port),
-           "EVOHARNESS_HOST": "127.0.0.1", "EVO_RELOAD": "0"}
+           "ZALE_HOST": "127.0.0.1", "EVO_RELOAD": "0"}
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     handle = (OUT_DIR / "live-server.log").open("w", encoding="utf-8")
     proc = subprocess.Popen(
@@ -128,7 +128,7 @@ if _E2E_ON:
 # ── 修复入口 7 步 e2e（条件定义，同上层）─────────────────────
 
 REPAIR_SCRIPT = REPO / "eval" / "ui" / "repair_entry.mjs"
-EVOLUTION_LOG = REPO / ".evoharness" / "skill-evolution" / "skill_load_errors.jsonl"
+EVOLUTION_LOG = REPO / ".zale" / "skill-evolution" / "skill_load_errors.jsonl"
 CLEANUP_SOURCE = "ui-repair-pytest"
 
 
@@ -157,7 +157,7 @@ def _cleanup_repo_evolution_records() -> int:
 @pytest.fixture()
 def repairable_server(tmp_path):
     """起一个含"可修复加载错误"的隔离服务（HOME 隔离，EVOLUTION_DIR 需事后清理）。"""
-    skill_md = tmp_path / ".evoharness" / "skills" / "broken-skill" / "SKILL.md"
+    skill_md = tmp_path / ".zale" / "skills" / "broken-skill" / "SKILL.md"
     skill_md.parent.mkdir(parents=True, exist_ok=True)
     # GBK 编码：UTF-8 读取抛 UnicodeDecodeError → kind=encoding → repairable
     skill_md.write_bytes(("---\nname: broken-skill\ndescription: 编码错误技能\n\n正文\n")
@@ -177,7 +177,7 @@ def repairable_server(tmp_path):
     port = _free_port()
     env = {**os.environ, "HOME": str(tmp_path), "USERPROFILE": str(tmp_path),
            "PYTHONUTF8": "1", "PORT": str(port),
-           "EVOHARNESS_HOST": "127.0.0.1", "EVO_RELOAD": "0"}
+           "ZALE_HOST": "127.0.0.1", "EVO_RELOAD": "0"}
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     handle = (OUT_DIR / "repair-server.log").open("w", encoding="utf-8")
     proc = subprocess.Popen(

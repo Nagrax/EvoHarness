@@ -14,16 +14,16 @@ import pytest
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.api import WorkApi
-from evoharness.application import Application
-from evoharness.governance import budget
-from evoharness.governance.budget_gateway import BudgetGateway
-from evoharness.models import Base, Task, TaskEvent, TaskStatus
-from evoharness.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
-from evoharness.work.models import ExecutionRun
-from evoharness.work.proposals import CoordinationProposalSink, extract_proposal
-from evoharness.work.worker import WorkWorker
-from evoharness.workflows.code_fix import ScriptTestRunner
+from zale.api import WorkApi
+from zale.application import Application
+from zale.governance import budget
+from zale.governance.budget_gateway import BudgetGateway
+from zale.models import Base, Task, TaskEvent, TaskStatus
+from zale.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
+from zale.work.models import ExecutionRun
+from zale.work.proposals import CoordinationProposalSink, extract_proposal
+from zale.work.worker import WorkWorker
+from zale.workflows.code_fix import ScriptTestRunner
 
 PROPOSAL = {
     "kind": "clarify",

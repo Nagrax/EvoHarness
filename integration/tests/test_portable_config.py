@@ -10,8 +10,8 @@ from integration import config
 
 
 def test_default_paths_belong_to_checkout(monkeypatch):
-    monkeypatch.delenv("EVOHARNESS_INTEGRATION_DATA", raising=False)
-    monkeypatch.delenv("EVOHARNESS_UPSTREAM_LEDGER", raising=False)
+    monkeypatch.delenv("ZALE_INTEGRATION_DATA", raising=False)
+    monkeypatch.delenv("ZALE_UPSTREAM_LEDGER", raising=False)
     code = (
         "from integration import config as c; "
         "assert c.DATA.is_relative_to(c.REPO); "
@@ -23,19 +23,19 @@ def test_default_paths_belong_to_checkout(monkeypatch):
 
 def test_server_url_tracks_root_port_and_explicit_url():
     assert config.server_url({"PORT": "9011", "HOST": "0.0.0.0"}) == "http://127.0.0.1:9011"
-    assert config.server_url({"EVOHARNESS_HOST": "::1", "PORT": "9011"}) == "http://[::1]:9011"
-    assert config.server_url({"EVOHARNESS_SERVER_URL": "https://agent.example/prefix/", "PORT": "9011"}) == "https://agent.example/prefix"
+    assert config.server_url({"ZALE_HOST": "::1", "PORT": "9011"}) == "http://[::1]:9011"
+    assert config.server_url({"ZALE_SERVER_URL": "https://agent.example/prefix/", "PORT": "9011"}) == "https://agent.example/prefix"
 
 
 def test_relative_paths_resolve_from_checkout(monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_INTEGRATION_DATA", "var/integration")
-    assert config._configured_path("EVOHARNESS_INTEGRATION_DATA", Path("unused")) == (config.REPO / "var/integration").resolve()
+    monkeypatch.setenv("ZALE_INTEGRATION_DATA", "var/integration")
+    assert config._configured_path("ZALE_INTEGRATION_DATA", Path("unused")) == (config.REPO / "var/integration").resolve()
 
 
 @pytest.mark.parametrize("value", ["file:///tmp/socket", "https://user:private@agent.example", "http://agent.example:wrong", "https://agent.example/?token=private"])
 def test_server_url_rejects_invalid_or_secret_bearing_values(value):
     with pytest.raises(ValueError) as failure:
-        config.server_url({"EVOHARNESS_SERVER_URL": value})
+        config.server_url({"ZALE_SERVER_URL": value})
     assert value not in str(failure.value)
     assert "private" not in str(failure.value)
 

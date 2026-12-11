@@ -148,21 +148,21 @@ def test_split_manifest_rejects_new_non_train_family(tmp_path):
 def test_holdout_snapshot_and_hash_guard(tmp_path, monkeypatch):
     arm = tmp_path / "ws" / "gated_evolution"
     cwd = arm / "cwd"
-    (cwd / ".evoharness" / "skills" / "s1").mkdir(parents=True)
-    (cwd / ".evoharness" / "skills" / "s1" / "SKILL.md").write_text("# s1\n", encoding="utf-8")
-    (cwd / ".evoharness" / "skill-evolution").mkdir(parents=True)
-    (cwd / ".evoharness" / "skill-evolution" / "usage.jsonl").write_text("{}\n", encoding="utf-8")
+    (cwd / ".zale" / "skills" / "s1").mkdir(parents=True)
+    (cwd / ".zale" / "skills" / "s1" / "SKILL.md").write_text("# s1\n", encoding="utf-8")
+    (cwd / ".zale" / "skill-evolution").mkdir(parents=True)
+    (cwd / ".zale" / "skill-evolution" / "usage.jsonl").write_text("{}\n", encoding="utf-8")
     home = arm / "home"
-    (home / ".evoharness" / "sessions").mkdir(parents=True)
-    (home / ".evoharness" / "sessions" / "s.json").write_text("{}", encoding="utf-8")
+    (home / ".zale" / "sessions").mkdir(parents=True)
+    (home / ".zale" / "sessions" / "s.json").write_text("{}", encoding="utf-8")
 
     original_before = ee._state_digest(cwd)
     snap = ee._prepare_holdout_workspace("gated_evolution", tmp_path / "ws", 1)
-    assert (snap / "cwd" / ".evoharness" / "skills" / "s1" / "SKILL.md").is_file()
-    assert (snap / "home" / ".evoharness" / "sessions" / "s.json").is_file()
+    assert (snap / "cwd" / ".zale" / "skills" / "s1" / "SKILL.md").is_file()
+    assert (snap / "home" / ".zale" / "sessions" / "s.json").is_file()
     assert ee._state_digest(cwd) == original_before
 
-    monkeypatch.setenv("EVOHARNESS_HOLDOUT_READONLY", "1")
+    monkeypatch.setenv("ZALE_HOLDOUT_READONLY", "1")
     monkeypatch.chdir(snap / "cwd")
     snap_before = ee._state_digest(snap / "cwd")
     result = se.create_skill_file(name="new-skill", description="d", instructions="i")
@@ -177,10 +177,10 @@ def test_holdout_snapshot_and_hash_guard(tmp_path, monkeypatch):
 
 def test_state_digest_detects_unguarded_write(tmp_path):
     cwd = tmp_path / "cwd"
-    (cwd / ".evoharness" / "skills" / "s1").mkdir(parents=True)
-    (cwd / ".evoharness" / "skills" / "s1" / "SKILL.md").write_text("# s1\n", encoding="utf-8")
+    (cwd / ".zale" / "skills" / "s1").mkdir(parents=True)
+    (cwd / ".zale" / "skills" / "s1" / "SKILL.md").write_text("# s1\n", encoding="utf-8")
     before = ee._state_digest(cwd)
-    (cwd / ".evoharness" / "skills" / "s1" / "SKILL.md").write_text("# s1 changed\n", encoding="utf-8")
+    (cwd / ".zale" / "skills" / "s1" / "SKILL.md").write_text("# s1 changed\n", encoding="utf-8")
     assert ee._state_digest(cwd) != before
 
 
@@ -321,7 +321,7 @@ def test_cmd_run_wires_frozen_split_holdout_readonly_and_arms(tmp_path, monkeypa
     monkeypatch.setattr(ee, "RESULTS_DIR", tmp_path)
     monkeypatch.setattr(ee, "_load_items", lambda dataset: items)
     monkeypatch.setattr(main_mod, "_resolve_api_config", lambda _v: ("http://fake", "key", True))
-    monkeypatch.setattr(ee, "_seed_workspace", lambda arm, ws: (ws / arm / "cwd" / ".evoharness" / "skills").mkdir(parents=True, exist_ok=True))
+    monkeypatch.setattr(ee, "_seed_workspace", lambda arm, ws: (ws / arm / "cwd" / ".zale" / "skills").mkdir(parents=True, exist_ok=True))
     monkeypatch.setattr(ee, "_apply_gated_promotion", lambda arm, ws: {"ok": True, "arm": arm})
 
     calls = []

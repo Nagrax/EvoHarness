@@ -10,7 +10,7 @@ from agents.skill_evolution import write_managed_projection
 
 @pytest.mark.skipif(os.name != 'nt', reason='Windows native filesystem path limit')
 def test_long_projection_tempfile_and_history_keep_scope_and_audit(tmp_path, monkeypatch):
-    monkeypatch.delenv('EVOHARNESS_HOLDOUT_READONLY', raising=False)
+    monkeypatch.delenv('ZALE_HOLDOUT_READONLY', raising=False)
     padding = 231 - len(str(tmp_path.resolve())) - 1
     assert padding > 0
     root = tmp_path / ('p' * padding)

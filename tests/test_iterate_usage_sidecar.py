@@ -14,11 +14,11 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.governance import budget
-from evoharness.governance.models import BudgetReservation
-from evoharness.governance.usage_sidecar import (USAGE_SIDECAR_ENV, read_usage,
+from zale.governance import budget
+from zale.governance.models import BudgetReservation
+from zale.governance.usage_sidecar import (USAGE_SIDECAR_ENV, read_usage,
                                                  write_usage)
-from evoharness.models import Base
+from zale.models import Base
 
 
 def test_sidecar_accumulates(tmp_path, monkeypatch):
@@ -37,7 +37,7 @@ def test_write_without_env_is_noop(monkeypatch):
 
 def test_iterate_run_captures_child_usage():
     from integration import iterate
-    code = ("from evoharness.governance.usage_sidecar import write_usage; "
+    code = ("from zale.governance.usage_sidecar import write_usage; "
             "write_usage(42, 2)")
     result = iterate._run(["-c", code], timeout=60)
     assert result["exitCode"] == 0
@@ -55,16 +55,16 @@ def test_iterate_run_without_report_has_none_usage():
 def round_db(tmp_path, monkeypatch):
     db = tmp_path / "round.db"
     engine = create_engine("sqlite:///" + db.as_posix(), future=True)
-    import evoharness.governance.models  # noqa: F401
-    import evoharness.work.models  # noqa: F401
+    import zale.governance.models  # noqa: F401
+    import zale.work.models  # noqa: F401
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     with factory.begin() as session:
         budget.set_limit(session, scope_kind="org", scope_id="org",
                          limit_tokens=10000)
-    monkeypatch.setenv("EVOHARNESS_LOOP_BUDGET", "1")
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL", "sqlite:///" + db.as_posix())
-    monkeypatch.setenv("EVOHARNESS_LOOP_BUDGET_ORG", "org")
+    monkeypatch.setenv("ZALE_LOOP_BUDGET", "1")
+    monkeypatch.setenv("ZALE_DATABASE_URL", "sqlite:///" + db.as_posix())
+    monkeypatch.setenv("ZALE_LOOP_BUDGET_ORG", "org")
     try:
         yield factory
     finally:

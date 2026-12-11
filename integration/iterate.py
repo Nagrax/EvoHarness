@@ -5,12 +5,14 @@
   python integration/iterate.py --daemon        # 常驻：每 4h 一轮 + 每天 08:35 报告
   python integration/iterate.py --status        # 只看当前闭环状态（不执行）
   python integration/iterate.py --intake-only   # 只做飞书任务入账
-  python integration/iterate.py --ask "问题"    # 经 EvoHarness Agent 一次性问答
+  python integration/iterate.py --ask "问题"    # 经 Zale Agent 一次性问答
 
 一轮闭环 = 飞书任务入账 → 黄金回放评测 → loop_autorun(collect+triage)
          → 摘要报告 → 投递飞书（无凭证时本地落盘）。
 """
 from __future__ import annotations
+
+from zale.compat import env_get, state_root
 
 import argparse
 import json
@@ -47,7 +49,7 @@ def _run(args: list[str], *, timeout: int = 900) -> dict:
     _guard_lease()
     started = time.monotonic()
     import tempfile
-    from evoharness.governance.usage_sidecar import (USAGE_SIDECAR_ENV,
+    from zale.governance.usage_sidecar import (USAGE_SIDECAR_ENV,
                                                     read_usage)
     descriptor, sidecar_name = tempfile.mkstemp(prefix="evo-usage-", suffix=".json")
     os.close(descriptor)
@@ -178,30 +180,30 @@ def _release_gate_step() -> dict:
 def _round_budget_reserve() -> "dict | None":
     """入口层预算网关（R03）：显式开启时给整轮闭环的付费步骤做原子预留。
 
-    EVOHARNESS_LOOP_BUDGET=1 且 EVOHARNESS_DATABASE_URL 可达时生效；预留
+    ZALE_LOOP_BUDGET=1 且 ZALE_DATABASE_URL 可达时生效；预留
     耗尽/未配置即整轮跳过（fail-closed，不产生未记账的付费副作用）。
     其余情况如实返回 disabled——遗留付费路径（飞书 LLM/embedding/judge/
     反思/抽取的逐次调用接线）在 AUDIT-FIXES/R03-20261114.md 剩余接线清单
     单列，不假装全接。
     """
-    if os.environ.get("EVOHARNESS_LOOP_BUDGET", "").strip().lower() \
+    if env_get("ZALE_LOOP_BUDGET", "").strip().lower() \
             not in {"1", "true", "on", "yes"}:
         return None
-    db_url = os.environ.get("EVOHARNESS_DATABASE_URL", "").strip()
+    db_url = env_get("ZALE_DATABASE_URL", "").strip()
     if not db_url:
         return {"disabled": True, "error": "database_not_configured"}
     try:
-        from evoharness.application import Application
-        from evoharness.governance import budget, budget_gateway
+        from zale.application import Application
+        from zale.governance import budget, budget_gateway
         app = Application.open(db_url)
     except Exception as exc:  # noqa: BLE001 — 入口层如实降级，不阻塞既有闭环
         return {"disabled": True, "error": f"{type(exc).__name__}: {exc}"[:120]}
     gateway = budget_gateway.BudgetGateway(
         app.session_factory, default_category="integration.loop",
-        default_tokens=int(os.environ.get("EVOHARNESS_LOOP_BUDGET_TOKENS", "2000")))
+        default_tokens=int(env_get("ZALE_LOOP_BUDGET_TOKENS", "2000")))
     try:
         record = gateway.reserve(
-            org_id=os.environ.get("EVOHARNESS_LOOP_BUDGET_ORG", "").strip())
+            org_id=env_get("ZALE_LOOP_BUDGET_ORG", "").strip())
         return {"gateway": gateway, "record": record, "app": app}
     except budget.BudgetError as exc:
         app.close()
@@ -215,7 +217,7 @@ def _round_budget_settle(handle: "dict | None", *, ok: bool = True,
                          used_tokens: int | None = None) -> None:
     """整轮结算：有子进程真实用量则按实际结算，否则按预留全额保守归集。
 
-    子进程经 ``EVOHARNESS_USAGE_SIDECAR`` 上报 usage（DE-15 路径 7）；
+    子进程经 ``ZALE_USAGE_SIDECAR`` 上报 usage（DE-15 路径 7）；
     ``None`` = 没有任何上报（旧步骤/未接线），不是 0，usage_status=unknown。
     """
     if not handle or handle.get("disabled") or handle.get("blocked"):
@@ -240,14 +242,14 @@ def _round_budget_settle(handle: "dict | None", *, ok: bool = True,
 
 def _intake_journal_factory():
     """DE-05：显式开启时任务入账切产品库事务日志；默认 None（旧来源 journal）。"""
-    if os.environ.get("EVOHARNESS_INTAKE_PRODUCT_JOURNAL", "").strip().lower()             not in {"1", "true", "on", "yes"}:
+    if env_get("ZALE_INTAKE_PRODUCT_JOURNAL", "").strip().lower()             not in {"1", "true", "on", "yes"}:
         return None
-    db_url = os.environ.get("EVOHARNESS_DATABASE_URL", "").strip()
+    db_url = env_get("ZALE_DATABASE_URL", "").strip()
     if not db_url:
         return None
     try:
-        from evoharness.application import Application
-        from evoharness.work.intake_journal import ProductIntakeJournal
+        from zale.application import Application
+        from zale.work.intake_journal import ProductIntakeJournal
         app = Application.open(db_url)
     except Exception as exc:  # noqa: BLE001 — 入口层如实降级，不阻塞既有闭环
         log(f"product intake journal disabled: {type(exc).__name__}: {exc}")
@@ -442,7 +444,7 @@ def daemon(interval_hours: float, daily_hour: int, daily_minute: int, *, skip_no
 
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description="EvoHarness 飞书闭环自迭代")
+    parser = argparse.ArgumentParser(description="Zale 飞书闭环自迭代")
     parser.add_argument("--once", action="store_true")
     parser.add_argument("--daemon", action="store_true")
     parser.add_argument("--interval", type=float, default=4.0)

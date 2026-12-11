@@ -9,11 +9,11 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.clock import utcnow
-from evoharness.models import Base
-from evoharness.organization import service as org
-from evoharness.organization.models import Assignment, Membership, OrganizationEvent
-from evoharness.organization.service import AuthenticatedPrincipal, OrganizationError
+from zale.clock import utcnow
+from zale.models import Base
+from zale.organization import service as org
+from zale.organization.models import Assignment, Membership, OrganizationEvent
+from zale.organization.service import AuthenticatedPrincipal, OrganizationError
 
 
 OWNER = AuthenticatedPrincipal(principal_id="founder", tenant_id="tn", app_id="app",
@@ -39,7 +39,7 @@ def _principal(pid, grants=()):
 
 @pytest.fixture()
 def org_setup(session):
-    org.bootstrap_organization(session, OWNER, org_id="org", title="EvoHarness",
+    org.bootstrap_organization(session, OWNER, org_id="org", title="Zale",
                                 membership_id="m0", budget_limit=100)
     org.create_unit(session, OWNER, org_id="org", unit_id="dev", title="研发")
     org.create_space(session, OWNER, org_id="org", space_id="support", title="支持")
@@ -144,13 +144,13 @@ def test_unit_pause_blocks_context_and_lifecycle_events_pending(session, org_set
 
 def test_stale_revision_cas_and_unit_cycle(session, org_setup):
     org.create_unit(session, OWNER, org_id="org", unit_id="qa", title="测试", parent_id="dev")
-    unit = session.scalar(select(__import__("evoharness.organization.models", fromlist=["OrganizationUnit"]).OrganizationUnit).where(
-        __import__("evoharness.organization.models", fromlist=["OrganizationUnit"]).OrganizationUnit.unit_id == "qa"))
+    unit = session.scalar(select(__import__("zale.organization.models", fromlist=["OrganizationUnit"]).OrganizationUnit).where(
+        __import__("zale.organization.models", fromlist=["OrganizationUnit"]).OrganizationUnit.unit_id == "qa"))
     with pytest.raises(OrganizationError, match="stale_revision"):
         org.move_unit(session, OWNER, org_id="org", unit_id="qa", parent_id=None, expected_revision=99)
     # 单元成环被拒绝：dev -> qa 会形成环
-    dev_unit = session.scalar(select(__import__("evoharness.organization.models", fromlist=["OrganizationUnit"]).OrganizationUnit).where(
-        __import__("evoharness.organization.models", fromlist=["OrganizationUnit"]).OrganizationUnit.unit_id == "dev"))
+    dev_unit = session.scalar(select(__import__("zale.organization.models", fromlist=["OrganizationUnit"]).OrganizationUnit).where(
+        __import__("zale.organization.models", fromlist=["OrganizationUnit"]).OrganizationUnit.unit_id == "dev"))
     with pytest.raises(OrganizationError, match="organization_unit_cycle"):
         org.move_unit(session, OWNER, org_id="org", unit_id="dev", parent_id="qa",
                       expected_revision=dev_unit.revision)
@@ -219,8 +219,8 @@ def test_channel_resolution_never_guesses_space(session, org_setup):
 def test_resolve_space_detects_ambiguity_when_unique_guard_absent():
     """无唯一约束的旧表部署：解析层仍必须检测歧义，不猜测空间。"""
     import sqlalchemy as sa
-    from evoharness.organization import service as org_service
-    from evoharness.organization.models import Organization, BusinessSpace
+    from zale.organization import service as org_service
+    from zale.organization.models import Organization, BusinessSpace
     engine = create_engine("sqlite:///:memory:", future=True)
     Base.metadata.create_all(bind=engine, tables=[Organization.__table__, BusinessSpace.__table__])
     # 早期人工建表缺唯一约束；create_all 不重建已存在表，保留现状

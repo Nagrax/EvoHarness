@@ -10,7 +10,7 @@ B2 —— 新的对象级授权层把 ``principal["admin"]`` 当成「可读所�
 同一条 ``created_by`` 绑定：写、读、列表、引用解析四处一致。
 
 B1 —— ``.gitignore`` 的 ``credentials*`` 前缀把源码目录
-``evoharness/credentials/`` 一起忽略了（``git ls-files`` 为空），而
+``zale/credentials/`` 一起忽略了（``git ls-files`` 为空），而
 ``server/app.py`` 有 6 处 import；干净检出会直接 ModuleNotFoundError。
 本文件同时核验忽略规则和 Git 源文件清单；已提交的干净检出与未跟踪的新源码
 都必须可见，不能把「没有未提交改动」误判为「被忽略」。
@@ -36,13 +36,13 @@ PRIVATE_FACT = "ADMIN1-DOC-PRIVATE-6b7c"
 
 @pytest.fixture()
 def hosted(monkeypatch, tmp_path):
-    monkeypatch.setenv("EVOHARNESS_HOST", "0.0.0.0")
-    monkeypatch.setenv("EVOHARNESS_HOSTED_TOKEN", "shared-ops-token")
-    monkeypatch.setenv("EVOHARNESS_WORKSPACE_MANAGED", "0")
-    monkeypatch.setenv("EVOHARNESS_PUBLIC_DEMO", "0")
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL",
+    monkeypatch.setenv("ZALE_HOST", "0.0.0.0")
+    monkeypatch.setenv("ZALE_HOSTED_TOKEN", "shared-ops-token")
+    monkeypatch.setenv("ZALE_WORKSPACE_MANAGED", "0")
+    monkeypatch.setenv("ZALE_PUBLIC_DEMO", "0")
+    monkeypatch.setenv("ZALE_DATABASE_URL",
                        "sqlite:///" + (tmp_path / "deploy.db").as_posix())
-    from evoharness.api import open_api
+    from zale.api import open_api
     instance = open_api("sqlite:///" + (tmp_path / "org.db").as_posix(),
                         artifacts_dir=tmp_path / "artifacts")
     import server.app as web
@@ -80,8 +80,8 @@ def hosted(monkeypatch, tmp_path):
     finally:
         instance._app.engine.dispose()
         web._WORK_API = None
-        monkeypatch.setenv("EVOHARNESS_HOST", "127.0.0.1")
-        monkeypatch.delenv("EVOHARNESS_HOSTED_TOKEN", raising=False)
+        monkeypatch.setenv("ZALE_HOST", "127.0.0.1")
+        monkeypatch.delenv("ZALE_HOSTED_TOKEN", raising=False)
         importlib.reload(web)
 
 
@@ -204,24 +204,24 @@ def _git(*args: str) -> subprocess.CompletedProcess:
 
 def test_credentials_module_is_not_ignored():
     """``credentials*`` 前缀曾把整个源码目录吞掉，干净检出会 import 失败。"""
-    for relative in ("evoharness/credentials/__init__.py",
-                     "evoharness/credentials/store.py"):
+    for relative in ("zale/credentials/__init__.py",
+                     "zale/credentials/store.py"):
         assert (REPO / relative).is_file(), f"{relative} 不存在，凭据存储模块缺失"
         ignored = _git("check-ignore", "--no-index", "--quiet", relative)
         assert ignored.returncode == 1, (
             f"{relative} 仍被 .gitignore 忽略："
             f"{_git('check-ignore', '--no-index', '-v', relative).stdout.strip()}")
     visible = _git("ls-files", "--cached", "--others", "--exclude-standard", "--",
-                   "evoharness/credentials").stdout
+                   "zale/credentials").stdout
     listed = {line.strip() for line in visible.splitlines() if line.strip()}
-    assert {"evoharness/credentials/__init__.py",
-            "evoharness/credentials/store.py"} <= listed, (
+    assert {"zale/credentials/__init__.py",
+            "zale/credentials/store.py"} <= listed, (
         f"Git 清单看不到凭据模块（仍被忽略）：{visible!r}")
 
 
 def test_credentials_module_imports_without_extra_state():
     """模块本身必须可导入：server/app.py 有 6 处 import，缺一个就起不来。"""
     sys.path.insert(0, str(REPO))
-    from evoharness.credentials import SecretRef, SecretStore  # noqa: F401
-    from evoharness.credentials.store import default_root  # noqa: F401
+    from zale.credentials import SecretRef, SecretStore  # noqa: F401
+    from zale.credentials.store import default_root  # noqa: F401
     assert callable(default_root) and isinstance(default_root(), Path)

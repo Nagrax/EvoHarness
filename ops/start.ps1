@@ -1,4 +1,4 @@
-# EvoHarness 数字员工单活启动（Windows 包装脚本，DE-23）。
+# Zale 数字员工单活启动（Windows 包装脚本，DE-23）。
 # 真正的检查/单活/看护在 ops/supervisor.py；本脚本只负责定位 Python 并拉起主管。
 # 用法：powershell -ExecutionPolicy Bypass -File ops\start.ps1 [-Once]
 param(

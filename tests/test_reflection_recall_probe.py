@@ -44,7 +44,7 @@ def test_verdict_requires_zero_false_recall():
 
 
 def test_probe_does_not_touch_real_memory_dir():
-    """探针必须在临时目录跑，不得污染真实 ~/.evoharness/memories。"""
+    """探针必须在临时目录跑，不得污染真实 ~/.zale/memories。"""
     source = (REPO / "eval" / "reflection_recall_probe.py").read_text(encoding="utf-8")
     assert "tempfile.TemporaryDirectory" in source
     assert "memory.get_memory_dir = original" in source, "必须恢复原目录（失败也不泄漏）"

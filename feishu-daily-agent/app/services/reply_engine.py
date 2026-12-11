@@ -233,7 +233,7 @@ def process_incoming(
 
     tasks.extract_and_upsert(session, message, source=source)
 
-    # L9049：显式「问：」前缀 → 请求 EvoHarness Agent（执行层大脑）。
+    # L9049：显式「问：」前缀 → 请求 Zale Agent（执行层大脑）。
     # 前缀是用户的显式意图标记，优先于分类器；桥不可用/未开启/超时 →
     # 返回 None 并按原分类流程走（优雅降级，协同层不因执行层停摆）。
     from types import SimpleNamespace
@@ -432,9 +432,9 @@ def process_org_question(
     与 process_incoming（个人分身链路）互不串扰：本入口只绑定 org/space 身份，
     不写 Message/ReplyDecision/ReplyDraft 等个人分身事实表；个人日报、
     审批与自动回复语义全部保持原状。领域实现在
-    ``evoharness.workflows.knowledge_answer``（延迟导入：核心不反向依赖飞书）。
+    ``zale.workflows.knowledge_answer``（延迟导入：核心不反向依赖飞书）。
     """
-    from evoharness.workflows.knowledge_answer import answer_question
+    from zale.workflows.knowledge_answer import answer_question
 
     return answer_question(
         session,

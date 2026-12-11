@@ -55,7 +55,7 @@ def test_unclosed_ambiguous_returns_none():
 
 def test_suggest_and_apply_encoding(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    (tmp_path / ".evoharness" / "skill-evolution").mkdir(parents=True)
+    (tmp_path / ".zale" / "skill-evolution").mkdir(parents=True)
     p = tmp_path / "enc/SKILL.md"
     p.parent.mkdir()
     p.write_bytes("---\nname: test\n---\n正文".encode("gbk"))
@@ -70,7 +70,7 @@ def test_suggest_and_apply_encoding(tmp_path, monkeypatch):
 
 def test_suggest_and_apply_colon_full_chain(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    (tmp_path / ".evoharness" / "skill-evolution").mkdir(parents=True)
+    (tmp_path / ".zale" / "skill-evolution").mkdir(parents=True)
     p = tmp_path / "colon/SKILL.md"
     p.parent.mkdir()
     with open(p, "w", encoding="utf-8", newline="") as f:
@@ -93,7 +93,7 @@ def test_apply_colon_on_non_utf8_file_does_not_leave_backup(tmp_path, monkeypatc
     """回归：GBK 文件按 colon 修复时 utf-8 解码抛 UnicodeDecodeError——不得落半成品
     .bak（修复前 .bak 已写、原文件未改），需明确报错且原文件保持不变。"""
     monkeypatch.chdir(tmp_path)
-    (tmp_path / ".evoharness" / "skill-evolution").mkdir(parents=True)
+    (tmp_path / ".zale" / "skill-evolution").mkdir(parents=True)
     p = tmp_path / "gbk/SKILL.md"
     p.parent.mkdir()
     original = "---\nname：test\n---\n正文".encode("gbk")
@@ -108,7 +108,7 @@ def test_apply_colon_on_non_utf8_file_does_not_leave_backup(tmp_path, monkeypatc
 def test_apply_unclosed_on_non_utf8_file_does_not_leave_backup(tmp_path, monkeypatch):
     # 同上：unclosed 路径对 GBK 文件同样不得落半成品 .bak。
     monkeypatch.chdir(tmp_path)
-    (tmp_path / ".evoharness" / "skill-evolution").mkdir(parents=True)
+    (tmp_path / ".zale" / "skill-evolution").mkdir(parents=True)
     p = tmp_path / "gbk2/SKILL.md"
     p.parent.mkdir()
     original = "---\nname：test\n这里正文".encode("gbk")
@@ -122,7 +122,7 @@ def test_apply_unclosed_on_non_utf8_file_does_not_leave_backup(tmp_path, monkeyp
 
 def test_apply_backup_not_overwritten(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    (tmp_path / ".evoharness" / "skill-evolution").mkdir(parents=True)
+    (tmp_path / ".zale" / "skill-evolution").mkdir(parents=True)
     p = tmp_path / "c/SKILL.md"
     p.parent.mkdir()
     p.write_text("---\nname：a\n---\nx", encoding="utf-8")
@@ -148,7 +148,7 @@ def test_mixed_colon_line_repairable_and_consistent(tmp_path, monkeypatch):
     修复后 frontmatter 内全部中文冒号被消除，两处口径一致（可修 → 修好后 fixed）。
     """
     monkeypatch.chdir(tmp_path)
-    (tmp_path / ".evoharness" / "skill-evolution").mkdir(parents=True)
+    (tmp_path / ".zale" / "skill-evolution").mkdir(parents=True)
     p = tmp_path / "mixed/SKILL.md"
     p.parent.mkdir()
     p.write_text("---\nname: 好技能\ndescription: 说明：这是值\n---\n\n正文。", encoding="utf-8")

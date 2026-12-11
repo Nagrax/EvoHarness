@@ -5,12 +5,12 @@
 **当前实现的真实答案**（读代码得出，不是猜）：
 `agents/memory.py` 用 **cwd 的 sha256 前 16 位** 做隔离：
 ```python
-d = Path.home() / ".evoharness" / "projects" / _project_hash() / "memory"
+d = Path.home() / ".zale" / "projects" / _project_hash() / "memory"
 ```
 → **项目级隔离，不是用户级**。
 
 **为什么这是合理设计**（而不是缺陷）：
-- EvoHarness 是本地单用户 CLI；隔离维度应当是"项目"——同一项目的记忆本就该共享
+- Zale 是本地单用户 CLI；隔离维度应当是"项目"——同一项目的记忆本就该共享
 - 若做成用户级，同一人在不同项目间反而拿不到各自的项目记忆
 
 **但必须如实标注局限**：若部署为多用户服务（一个进程服务多人），

@@ -154,16 +154,16 @@ def test_save_memory_distinct_chinese_names_do_not_collide(monkeypatch, tmp_path
 def test_env_int_falls_back_on_invalid_value(monkeypatch):
     import agents.memory as memory
 
-    monkeypatch.setenv("EVOHARNESS_MAX_MEMORY_RECALL", "abc")
-    assert memory._env_int("EVOHARNESS_MAX_MEMORY_RECALL", 5) == 5
-    monkeypatch.setenv("EVOHARNESS_MAX_MEMORY_RECALL", "15")
-    assert memory._env_int("EVOHARNESS_MAX_MEMORY_RECALL", 5) == 15
-    monkeypatch.delenv("EVOHARNESS_MAX_MEMORY_RECALL")
-    assert memory._env_int("EVOHARNESS_MAX_MEMORY_RECALL", 5) == 5
+    monkeypatch.setenv("ZALE_MAX_MEMORY_RECALL", "abc")
+    assert memory._env_int("ZALE_MAX_MEMORY_RECALL", 5) == 5
+    monkeypatch.setenv("ZALE_MAX_MEMORY_RECALL", "15")
+    assert memory._env_int("ZALE_MAX_MEMORY_RECALL", 5) == 15
+    monkeypatch.delenv("ZALE_MAX_MEMORY_RECALL")
+    assert memory._env_int("ZALE_MAX_MEMORY_RECALL", 5) == 5
 
 
 def test_import_memory_with_invalid_env_does_not_crash():
-    env = dict(os.environ, EVOHARNESS_MAX_MEMORY_RECALL="not-a-number")
+    env = dict(os.environ, ZALE_MAX_MEMORY_RECALL="not-a-number")
     out = subprocess.run(
         [sys.executable, "-c", "import agents.memory as m; print(m.MAX_MEMORY_RECALL)"],
         cwd=str(ROOT), env=env, capture_output=True, text=True,

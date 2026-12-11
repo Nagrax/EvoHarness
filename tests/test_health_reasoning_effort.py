@@ -26,8 +26,8 @@ BASE_KEYS = {"ok", "model", "protocol", "sessions", "public_demo",
 
 
 def _local_web(monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_HOST", "127.0.0.1")
-    monkeypatch.delenv("EVOHARNESS_HOSTED_TOKEN", raising=False)
+    monkeypatch.setenv("ZALE_HOST", "127.0.0.1")
+    monkeypatch.delenv("ZALE_HOSTED_TOKEN", raising=False)
     import server.app as web
 
     web = importlib.reload(web)
@@ -89,12 +89,12 @@ def test_no_configured_level_reports_empty_string(local_client):
 def test_unknown_env_does_not_inject_a_level(local_client, monkeypatch):
     """没有配置项时，同名 env 也不得让 health 报出档位（防止假接线）。"""
     web, client = local_client
-    monkeypatch.setenv("EVOHARNESS_REASONING_EFFORT", "high")
+    monkeypatch.setenv("ZALE_REASONING_EFFORT", "high")
     try:
         assert web._server_reasoning_effort() == ""
         assert client.get("/api/health").json()["reasoning_effort"] == ""
     finally:
-        monkeypatch.delenv("EVOHARNESS_REASONING_EFFORT", raising=False)
+        monkeypatch.delenv("ZALE_REASONING_EFFORT", raising=False)
 
 
 # ── ③ 档位集合与前端映射一致（服务端只负责保守取值） ─────────────────────
@@ -126,7 +126,7 @@ def test_reported_value_is_always_within_levels():
 
 def test_reasoning_effort_does_not_leak_credentials(local_client, monkeypatch):
     web, client = local_client
-    monkeypatch.setenv("EVOHARNESS_REASONING_EFFORT", "sk-canary-0123456789abcdef")
+    monkeypatch.setenv("ZALE_REASONING_EFFORT", "sk-canary-0123456789abcdef")
     monkeypatch.setattr(web, "API_KEY", "sk-canary-0123456789abcdef")
     try:
         body = client.get("/api/health").json()
@@ -134,4 +134,4 @@ def test_reasoning_effort_does_not_leak_credentials(local_client, monkeypatch):
         assert "sk-" not in str(body.get("reasoning_effort"))
         assert "sk-canary" not in str(body)
     finally:
-        monkeypatch.delenv("EVOHARNESS_REASONING_EFFORT", raising=False)
+        monkeypatch.delenv("ZALE_REASONING_EFFORT", raising=False)

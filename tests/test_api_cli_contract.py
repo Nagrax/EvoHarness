@@ -22,16 +22,16 @@ import pytest
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
-from evoharness.api import (  # noqa: E402
+from zale.api import (  # noqa: E402
     ENVELOPE_KEYS,
     NON_FINAL_CODES,
     WorkApi,
 )
-from evoharness.application import Application  # noqa: E402
-from evoharness.ids import sha256_json  # noqa: E402
-from evoharness.models import Outbox, OutboxStatus  # noqa: E402
-from evoharness.work import execution, service as work_service  # noqa: E402
-from evoharness.work.models import TaskSupplement  # noqa: E402
+from zale.application import Application  # noqa: E402
+from zale.ids import sha256_json  # noqa: E402
+from zale.models import Outbox, OutboxStatus  # noqa: E402
+from zale.work import execution, service as work_service  # noqa: E402
+from zale.work.models import TaskSupplement  # noqa: E402
 
 
 def _allow(session, context, action):
@@ -41,7 +41,7 @@ def _allow(session, context, action):
 @pytest.fixture()
 def env(tmp_path, monkeypatch):
     db_url = "sqlite:///" + (tmp_path / "workbench.db").as_posix()
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL", db_url)
+    monkeypatch.setenv("ZALE_DATABASE_URL", db_url)
     application = Application.open(db_url)
     api = WorkApi(application, artifacts_dir=tmp_path / "artifacts")
     api_open = WorkApi(application, artifacts_dir=tmp_path / "artifacts", authorize=_allow)
@@ -90,7 +90,7 @@ def test_envelope_contract_on_all_ops(env):
 
 
 def test_schema_documents_required_operations():
-    import evoharness.api as api_module
+    import zale.api as api_module
     schema = api_module.API_SCHEMA
     ops = schema["operations"]
     required = {"create_work_item", "get_work_item", "work_view", "start_run",
@@ -152,7 +152,7 @@ def test_three_entries_agree_on_authorization_and_state(env, monkeypatch):
     assert no_auth_server["reason_code"] == no_auth_api["reason_code"]
     assert no_auth_server["retryable"] == no_auth_api["retryable"]
 
-    from evoharness.cli import main as cli_main
+    from zale.cli import main as cli_main
 
     out = io.StringIO()
     exit_code = cli_main(
@@ -355,7 +355,7 @@ def test_unknown_objects_return_readable_codes(env):
 def test_long_output_spilled_to_artifact_with_refs(env):
     api = env.api
     with _session(env) as session:
-        from evoharness.knowledge import service as ks
+        from zale.knowledge import service as ks
         ks.record_claim(session, space_id="s", subject="部署口径", owner_scope="public",
                         value="步骤很长：" + "细节" * 5000,
                         source_refs=["doc://runbook@v3"])
@@ -501,7 +501,7 @@ def test_cost_and_health_are_itemized_not_bare_ok(env):
     assert data["at"]
     assert "budget_limits" in data["unknown"]
 
-    from evoharness.governance import budget as budget_mod
+    from zale.governance import budget as budget_mod
     with _session(env) as session:
         budget_mod.set_limit(session, scope_kind="org", scope_id="org1", limit_tokens=10000)
         reservation = budget_mod.reserve(session, org_id="org1", category="chat", tokens=1200)
@@ -539,7 +539,7 @@ def test_health_counts_waiting_and_unknown_receipts(env):
 # ── 10. CLI：JSON 输出与可读错误 ────────────────────────────────────────────
 
 def _cli_main(args):
-    from evoharness.cli import main as cli_main
+    from zale.cli import main as cli_main
     out = io.StringIO()
     code = cli_main(args, stdout=out)
     return code, out.getvalue()
@@ -557,7 +557,7 @@ def test_cli_json_output_and_exit_codes(env):
 
 
 def test_cli_missing_db_is_readable_not_traceback(env, monkeypatch):
-    monkeypatch.delenv("EVOHARNESS_DATABASE_URL", raising=False)
+    monkeypatch.delenv("ZALE_DATABASE_URL", raising=False)
     code, out = _cli_main(["--json", "view", "--tenant", "t", "--owner", "a"])
     assert code == 2
     payload = json.loads(out)
@@ -624,7 +624,7 @@ def test_server_dispatch_degrades_without_database(monkeypatch):
     import server.app as server_app
 
     monkeypatch.setattr(server_app, "_WORK_API", None)
-    monkeypatch.delenv("EVOHARNESS_DATABASE_URL", raising=False)
+    monkeypatch.delenv("ZALE_DATABASE_URL", raising=False)
     result = server_app.work_dispatch("work_view", {"tenant": "t", "owner": "a"})
     assert result["ok"] is False
     assert result["reason_code"] == "database_not_configured"
@@ -637,7 +637,7 @@ def test_server_dispatch_rejects_params_outside_whitelist(env, monkeypatch):
     import server.app as server_app
 
     monkeypatch.setattr(server_app, "_WORK_API", None)
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL", env.db_url)
+    monkeypatch.setenv("ZALE_DATABASE_URL", env.db_url)
     # 白名单外的参数被丢弃：不会透传任意 kwargs
     result = server_app.work_dispatch("get_work_item", {"task_id": 99999,
                                                         "evil_param": "x"})
@@ -666,8 +666,8 @@ def test_frontend_work_view_references_real_routes():
 
 def test_frontend_fields_exist_in_api_contract():
     text = FRONTEND.read_text(encoding="utf-8")
-    import evoharness.api as api_module
-    api_text = (REPO / "evoharness" / "api.py").read_text(encoding="utf-8")
+    import zale.api as api_module
+    api_text = (REPO / "zale" / "api.py").read_text(encoding="utf-8")
     # 前端消费的契约字段必须在 api.py 中真实存在（不是前端单方面想象）
     for field in ("reason_code", "next_action", "retryable", "buckets", "awaiting_me",
                   "in_progress", "delivered", "cancelled", "payload_diff", "identity",
@@ -682,14 +682,14 @@ def test_panel_work_summary_uses_same_contract(env, monkeypatch):
     import panel.panel as panel_module
 
     monkeypatch.setattr(panel_module, "_WORK_API", None)
-    monkeypatch.delenv("EVOHARNESS_DATABASE_URL", raising=False)
+    monkeypatch.delenv("ZALE_DATABASE_URL", raising=False)
     degraded = panel_module.work_summary()
     assert degraded["ok"] is False
     assert degraded["reason_code"] == "database_not_configured"
     # 面板与工作台/CLI 读同一契约层
     monkeypatch.setattr(panel_module, "REPO", REPO)
     monkeypatch.setattr(panel_module, "_WORK_API", None)
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL", env.db_url)
+    monkeypatch.setenv("ZALE_DATABASE_URL", env.db_url)
     summary = panel_module.work_summary()
     assert summary["ok"] is True
     for key in ("runs", "receipts", "waiting", "budget"):

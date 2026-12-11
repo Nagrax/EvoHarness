@@ -26,11 +26,11 @@ CANARY_BYTES = b"admin-1 private attachment bytes synthetic"
 
 def _hosted_web(monkeypatch, tmp_path):
     """以 hosted 模式加载 server.app，并注册 4 类主体。"""
-    monkeypatch.setenv("EVOHARNESS_HOST", "0.0.0.0")
-    monkeypatch.setenv("EVOHARNESS_HOSTED_TOKEN", "shared-ops-token")
-    monkeypatch.setenv("EVOHARNESS_WORKSPACE_MANAGED", "0")
-    monkeypatch.setenv("EVOHARNESS_PUBLIC_DEMO", "0")
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL",
+    monkeypatch.setenv("ZALE_HOST", "0.0.0.0")
+    monkeypatch.setenv("ZALE_HOSTED_TOKEN", "shared-ops-token")
+    monkeypatch.setenv("ZALE_WORKSPACE_MANAGED", "0")
+    monkeypatch.setenv("ZALE_PUBLIC_DEMO", "0")
+    monkeypatch.setenv("ZALE_DATABASE_URL",
                        "sqlite:///" + (tmp_path / "deploy.db").as_posix())
     import server.app as web
 
@@ -54,8 +54,8 @@ def hosted(monkeypatch, tmp_path):
 
     with TestClient(web.app) as client:
         yield web, client
-    monkeypatch.setenv("EVOHARNESS_HOST", "127.0.0.1")
-    monkeypatch.delenv("EVOHARNESS_HOSTED_TOKEN", raising=False)
+    monkeypatch.setenv("ZALE_HOST", "127.0.0.1")
+    monkeypatch.delenv("ZALE_HOSTED_TOKEN", raising=False)
     importlib.reload(web)
 
 
@@ -163,10 +163,10 @@ def test_local_mode_owner_empty_keeps_existing_behavior(monkeypatch, tmp_path):
     """local 单用户没有主体语义：meta.owner 为空，读取不做主体限制。"""
     import json
 
-    monkeypatch.setenv("EVOHARNESS_HOST", "127.0.0.1")
-    monkeypatch.delenv("EVOHARNESS_HOSTED_TOKEN", raising=False)
-    monkeypatch.setenv("EVOHARNESS_WORKSPACE_MANAGED", "0")
-    monkeypatch.setenv("EVOHARNESS_PUBLIC_DEMO", "0")
+    monkeypatch.setenv("ZALE_HOST", "127.0.0.1")
+    monkeypatch.delenv("ZALE_HOSTED_TOKEN", raising=False)
+    monkeypatch.setenv("ZALE_WORKSPACE_MANAGED", "0")
+    monkeypatch.setenv("ZALE_PUBLIC_DEMO", "0")
     import server.app as web
 
     web = importlib.reload(web)

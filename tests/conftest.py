@@ -35,7 +35,7 @@ def pytest_collection_modifyitems(config, items):
     # These scenarios execute real commands in Linux containers. The same nodes
     # are mandatory (not skippable) in Linux CI, verified from their JUnit report.
     from eval.isolation_coverage import REQUIRED_TESTS
-    from evoharness.work.tool_isolation import DockerShellRunner
+    from zale.work.tool_isolation import DockerShellRunner
     required = set(REQUIRED_TESTS)
     if DockerShellRunner().available():
         return

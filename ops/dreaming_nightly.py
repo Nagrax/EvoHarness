@@ -14,14 +14,16 @@
 
 部署（一键，见 ops/NIGHTLY-DREAMING.md）
 ----------------------------------------
-ops/evoharness-dreaming.timer（每日 02:30 + Persistent）
-  → ops/evoharness-dreaming.service（Type=oneshot）
+ops/zale-dreaming.timer（每日 02:30 + Persistent）
+  → ops/zale-dreaming.service（Type=oneshot）
   → ``python -m ops.dreaming_nightly --db $DATABASE_URL --space <空间> ...``
 
 组合口径：supervisor（DE-23）管常驻 worker；wakeups（DE-21）管事件驱动；
 本入口只补"时间触发"这一条腿，互不替代。
 """
 from __future__ import annotations
+
+from zale.compat import env_get, state_root
 
 import argparse
 import json
@@ -32,13 +34,13 @@ from pathlib import Path
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from evoharness.clock import utcnow
-from evoharness.ids import sha256_json
-from evoharness.knowledge import reconcile
-from evoharness.knowledge.models import KnowledgeClaim
-from evoharness.knowledge.provenance import read_experience_source
-from evoharness.models import Base
-from evoharness.migrations import migrate
+from zale.clock import utcnow
+from zale.ids import sha256_json
+from zale.knowledge import reconcile
+from zale.knowledge.models import KnowledgeClaim
+from zale.knowledge.provenance import read_experience_source
+from zale.models import Base
+from zale.migrations import migrate
 
 REPO = Path(__file__).resolve().parents[1]
 DEFAULT_REPORT_DIR = REPO / "eval" / "runs" / "dreaming"
@@ -221,7 +223,7 @@ def run_nightly(session_factory, *, spaces: list[str],
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Dreaming 夜间对账 oneshot 入口（候选不自动采用）")
-    parser.add_argument("--db", default=os.environ.get("EVOHARNESS_DATABASE_URL",
+    parser.add_argument("--db", default=env_get("ZALE_DATABASE_URL",
                                                        "sqlite:///data/agent.db"))
     parser.add_argument("--space", action="append", required=True,
                         help="待对账业务空间（可重复）")

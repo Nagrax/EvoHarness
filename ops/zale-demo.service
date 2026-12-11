@@ -1,0 +1,27 @@
+[Unit]
+Description=Zale public read-only demo
+After=network.target
+
+[Service]
+User=zale-demo
+Group=zale-demo
+WorkingDirectory=/opt/zale/current
+Environment=HOME=/var/lib/zale-demo
+Environment=ZALE_PUBLIC_DEMO=1
+Environment=ZALE_DATABASE_URL=sqlite:////var/lib/zale-demo/org.db
+Environment=DATABASE_URL=sqlite:////var/lib/zale-demo/org.db
+Environment=ZALE_ALLOW_SERVER_KEY=0
+Environment=ZALE_AUTO_CONFIRM=0
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/zale-tools/venv/bin/python -m zale serve --host 127.0.0.1 --port 8820
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/zale-demo
+
+[Install]
+WantedBy=multi-user.target

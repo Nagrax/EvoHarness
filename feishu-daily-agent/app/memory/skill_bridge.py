@@ -9,6 +9,8 @@ DE-09/18；此模块不宣称已完成所有检索/评分注册表的组织隔�
 """
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import hashlib
 import json
 import logging
@@ -190,11 +192,11 @@ def _import_evolution():
     """导入 agents.skill_evolution。
 
     飞书 agent 通常以 feishu-daily-agent 为工作目录运行，而 ``agents`` 包在
-    仓库根目录。与 retrieval.py 同口径：按 EVOHARNESS_ROOT 或相对路径推导后
+    仓库根目录。与 retrieval.py 同口径：按 ZALE_ROOT 或相对路径推导后
     插进 sys.path，找不到就明确报错（不要静默降级成"同步成功"）。
     """
 
-    root = (os.environ.get("EVOHARNESS_ROOT") or "").strip()
+    root = (env_get("ZALE_ROOT") or "").strip()
     if not root:
         candidate = Path(__file__).resolve().parents[3]
         if (candidate / "agents" / "skill_evolution.py").is_file():
@@ -208,7 +210,7 @@ def _import_evolution():
 
 def _import_search_contracts():
     """导入 agents.skill_search.contracts（DE-29 搜索身份门，单一判定口径）。"""
-    root = (os.environ.get("EVOHARNESS_ROOT") or "").strip()
+    root = (env_get("ZALE_ROOT") or "").strip()
     if not root:
         candidate = Path(__file__).resolve().parents[3]
         if (candidate / "agents" / "skill_search" / "contracts.py").is_file():

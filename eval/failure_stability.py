@@ -28,7 +28,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 from eval.worker_process import WorkerCleanupError, run_worker_process, valid_worker_record
-MODEL = os.environ.get("EVOHARNESS_EVAL_MODEL", "raccoon/sn-deepseek-v4-1-flash-1017")
+MODEL = os.environ.get("ZALE_EVAL_MODEL", "raccoon/sn-deepseek-v4-1-flash-1017")
 PRED = REPO / "eval" / "runs" / "gaia-w18subset" / "predictions.jsonl"
 PRED_FULL = REPO / "eval" / "runs" / "gaia" / "predictions.jsonl"
 GAIA_TASKS = REPO / "data" / "GAIA" / "all.json"
@@ -110,8 +110,8 @@ def run_once(item: dict, workdir: Path, tag: str) -> dict:
     out_path = workdir / f"out-{tag}.json"
     item_path.write_text(json.dumps(item, ensure_ascii=False), encoding="utf-8")
     env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "PYTHONUTF8": "1",
-           "MODEL": MODEL, "EVOHARNESS_MODEL": MODEL,
-           "EVOHARNESS_BENCHMARK_SCRATCH": str(scratch.resolve()),
+           "MODEL": MODEL, "ZALE_MODEL": MODEL,
+           "ZALE_BENCHMARK_SCRATCH": str(scratch.resolve()),
            "PYTHONPATH": str(REPO) + os.pathsep + os.environ.get("PYTHONPATH", "")}
     try:
         proc = run_worker_process(

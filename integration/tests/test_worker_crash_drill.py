@@ -9,7 +9,7 @@
 
   1. 受害者是以生产装配（``worker_cli.build_adapter(profile="fake")`` +
      ``WorkWorker.run_forever``）运行的常驻守护进程：单实例 DB 锁 + 独立
-     续租线程 + 轮询消费，与 ``python -m evoharness worker --daemon`` 同一
+     续租线程 + 轮询消费，与 ``python -m zale worker --daemon`` 同一
      装配路径；
   2. 认领（generation/lease_owner）与预算 envelope 预留已持久提交后（锚点
      是轮询 DB 的已提交状态，不是固定 sleep），编排者用 ``Popen.kill()``
@@ -46,13 +46,13 @@ from sqlalchemy import select
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
-from evoharness.__main__ import main as root_main          # noqa: E402
-from evoharness.api import WorkApi                          # noqa: E402
-from evoharness.application import Application              # noqa: E402
-from evoharness.clock import utcnow                         # noqa: E402
-from evoharness.governance import budget                    # noqa: E402
-from evoharness.governance.models import BudgetReservation  # noqa: E402
-from evoharness.work.models import ExecutionRun             # noqa: E402
+from zale.__main__ import main as root_main          # noqa: E402
+from zale.api import WorkApi                          # noqa: E402
+from zale.application import Application              # noqa: E402
+from zale.clock import utcnow                         # noqa: E402
+from zale.governance import budget                    # noqa: E402
+from zale.governance.models import BudgetReservation  # noqa: E402
+from zale.work.models import ExecutionRun             # noqa: E402
 
 # 演练用短租约（生产默认 run lease 120s / 单活锁 90s）：卡住段按真实时钟
 # 等过期，短租约让一键演练在秒级完成，语义与生产完全同构（等过期才可接管）。
@@ -114,10 +114,10 @@ import sys, threading
 from pathlib import Path
 sys.path.insert(0, r"@REPO@")
 
-from evoharness.api import WorkApi
-from evoharness.application import Application
-from evoharness.work import worker_cli
-from evoharness.work.worker import WorkWorker, WorkerConfig
+from zale.api import WorkApi
+from zale.application import Application
+from zale.work import worker_cli
+from zale.work.worker import WorkWorker, WorkerConfig
 
 
 def build(db_url, artifacts_dir):
@@ -163,7 +163,7 @@ _TAKEOVER_MAIN = r'''
 import json, time
 from pathlib import Path
 
-from evoharness.work.models import ExecutionRun
+from zale.work.models import ExecutionRun
 from ops.single_active import SingleActiveRefused
 
 db_url, run_id, worker_id, lease_seconds, out_path, artifacts_dir = sys.argv[1:7]

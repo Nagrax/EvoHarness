@@ -8,7 +8,7 @@
 - evaluate_online_skill_evolution_async：min_replay_samples → min_score_samples 的 NameError 回归修复
 
 沙箱纪律：凡触 discover_skills 的测试一律 monkeypatch.chdir + patch Path.home
-（用户级 ~/.evoharness/skills 是一等加载路径，不 patch 会被真机 home 污染）
+（用户级 ~/.zale/skills 是一等加载路径，不 patch 会被真机 home 污染）
 + reset_skill_cache（try/finally，防进程级缓存跨测试泄漏）。
 """
 
@@ -94,8 +94,8 @@ def test_async_eval_entry_runs_without_nameerror(tmp_path, monkeypatch):
     """修复前 async 入口实参求值期必现 NameError（min_replay_samples 未定义）；修复后返回 dict，
     且 status_map.json 落盘副作用只出现在沙箱内（绝不打真仓）。"""
     monkeypatch.chdir(tmp_path)
-    (tmp_path / ".evoharness" / "skill-evolution").mkdir(parents=True)
-    _patch_home(monkeypatch, tmp_path)  # home 向量隔离：~/.evoharness/skills 不许混入
+    (tmp_path / ".zale" / "skill-evolution").mkdir(parents=True)
+    _patch_home(monkeypatch, tmp_path)  # home 向量隔离：~/.zale/skills 不许混入
     reset_skill_cache()
     try:
         report = asyncio.run(
@@ -105,7 +105,7 @@ def test_async_eval_entry_runs_without_nameerror(tmp_path, monkeypatch):
         reset_skill_cache()
     assert isinstance(report, dict)
     assert report["aggregate"]["skills"] == 0
-    assert (tmp_path / ".evoharness" / "skill-evolution" / "online-eval" / "status_map.json").is_file()
+    assert (tmp_path / ".zale" / "skill-evolution" / "online-eval" / "status_map.json").is_file()
 
 
 def test_parse_decision_rules_section_canonical():
@@ -279,8 +279,8 @@ def test_legacy_real_skills_parity(tmp_path, monkeypatch):
     按 F-5 裁决用「发现集 ∩ 基线键集」比对（CI 只检出 tracked 子集；本地 11 skill 时退化为全量）。
     SKILL.md 被合法改动致本测试失败时须有意识更新基线——回归网设计意图。"""
     repo_root = Path(__file__).resolve().parents[1]
-    if not (repo_root / ".evoharness" / "skills").is_dir():
-        pytest.skip("repo-local .evoharness/skills not present")
+    if not (repo_root / ".zale" / "skills").is_dir():
+        pytest.skip("repo-local .zale/skills not present")
     monkeypatch.chdir(repo_root)
     _patch_home(monkeypatch, tmp_path)  # 隔离用户级 skill，发现面 = 项目级（设计 §0.1 [E] 口径）
     reset_skill_cache()
@@ -309,7 +309,7 @@ def test_never_retrieved_unobserved_skill_reaches_archive_gate(tmp_path, monkeyp
     from agents.skills import create_skill
 
     monkeypatch.chdir(tmp_path)
-    (tmp_path / ".evoharness" / "skill-evolution").mkdir(parents=True)
+    (tmp_path / ".zale" / "skill-evolution").mkdir(parents=True)
     _patch_home(monkeypatch, tmp_path)
     reset_skill_cache()
     assert create_skill(name="zombie-skill", description="d", instructions="i", actor="test")["ok"]
@@ -334,7 +334,7 @@ def test_never_retrieved_unobserved_skill_reaches_archive_gate(tmp_path, monkeyp
 def test_report_aggregate_includes_funnel_summary(tmp_path, monkeypatch):
     """M2 接线：summarize_funnel 摘要写入 report.aggregate 增补字段。"""
     monkeypatch.chdir(tmp_path)
-    (tmp_path / ".evoharness" / "skill-evolution").mkdir(parents=True)
+    (tmp_path / ".zale" / "skill-evolution").mkdir(parents=True)
     _patch_home(monkeypatch, tmp_path)
     reset_skill_cache()
     try:
@@ -356,7 +356,7 @@ def test_report_aggregate_includes_funnel_summary(tmp_path, monkeypatch):
 def test_report_aggregate_release_gate_opt_in(tmp_path, monkeypatch):
     """M4 显式入口：给出 gates 文件才评估并写 aggregate["release_gate"]。"""
     monkeypatch.chdir(tmp_path)
-    (tmp_path / ".evoharness" / "skill-evolution").mkdir(parents=True)
+    (tmp_path / ".zale" / "skill-evolution").mkdir(parents=True)
     _patch_home(monkeypatch, tmp_path)
     gates_pass = tmp_path / "gates_pass.json"
     gates_pass.write_text(
@@ -399,13 +399,13 @@ def test_never_retrieved_gate_archives_never_used_skill(tmp_path, monkeypatch):
     import agents.skill_evolution as se
 
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("EVOHARNESS_SKILL_ZOMBIE_MAX_RETRIEVED", raising=False)
-    monkeypatch.delenv("EVOHARNESS_SKILL_PRUNE_PROJECT", raising=False)
-    (tmp_path / ".evoharness" / "skill-evolution").mkdir(parents=True)
+    monkeypatch.delenv("ZALE_SKILL_ZOMBIE_MAX_RETRIEVED", raising=False)
+    monkeypatch.delenv("ZALE_SKILL_PRUNE_PROJECT", raising=False)
+    (tmp_path / ".zale" / "skill-evolution").mkdir(parents=True)
     old = "2000-01-01T00:00:00Z"
 
     def make(name: str) -> str:
-        d = tmp_path / ".evoharness" / "skills" / name
+        d = tmp_path / ".zale" / "skills" / name
         d.mkdir(parents=True, exist_ok=True)
         (d / "SKILL.md").write_text(f"---\nname: {name}\n---\nbody", encoding="utf-8")
         return str(d)
@@ -443,7 +443,7 @@ def test_never_retrieved_gate_archives_never_used_skill(tmp_path, monkeypatch):
     # retrieved 0 且超期 → 归档 + pruned 写回（状态粘滞）
     stats = {"source": "user", "retrieved": 0, "used": 0, "relevant": 0, "skill_dir": make("cold")}
     assert se.maybe_archive_never_retrieved_skill("cold", stats, first_seen=old) is True
-    usage_path = tmp_path / ".evoharness" / "skill-evolution" / "skill_usage_stats.json"
+    usage_path = tmp_path / ".zale" / "skill-evolution" / "skill_usage_stats.json"
     persisted = json.loads(usage_path.read_text(encoding="utf-8"))
     assert persisted["cold"]["pruned"] is True
     assert persisted["cold"]["prune_reason"] == "never-retrieved"
@@ -462,7 +462,7 @@ def test_zombie_gate_respects_manual_invocations(tmp_path, monkeypatch):
     old = "2000-01-01T00:00:00Z"
 
     def make(name: str) -> str:
-        d = tmp_path / ".evoharness" / "skills" / name
+        d = tmp_path / ".zale" / "skills" / name
         d.mkdir(parents=True, exist_ok=True)
         (d / "SKILL.md").write_text(f"---\nname: {name}\n---\nbody", encoding="utf-8")
         return str(d)
@@ -484,7 +484,7 @@ def test_zombie_gate_protects_handwritten_project_skill(tmp_path, monkeypatch):
     old = "2000-01-01T00:00:00Z"
 
     def make(name: str) -> str:
-        d = tmp_path / ".evoharness" / "skills" / name
+        d = tmp_path / ".zale" / "skills" / name
         d.mkdir(parents=True, exist_ok=True)
         (d / "SKILL.md").write_text(f"---\nname: {name}\n---\nbody", encoding="utf-8")
         return str(d)
@@ -506,10 +506,10 @@ def test_usage_prune_allows_project_source(tmp_path, monkeypatch):
     import agents.skill_evolution as se
 
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("EVOHARNESS_SKILL_PRUNE_PROJECT", raising=False)
+    monkeypatch.delenv("ZALE_SKILL_PRUNE_PROJECT", raising=False)
 
     def make(name: str) -> str:
-        d = tmp_path / ".evoharness" / "skills" / name
+        d = tmp_path / ".zale" / "skills" / name
         d.mkdir(parents=True, exist_ok=True)
         (d / "SKILL.md").write_text(f"---\nname: {name}\n---\nbody", encoding="utf-8")
         return str(d)
@@ -538,10 +538,10 @@ def test_usage_prune_respects_invocations_and_self_evolved(tmp_path, monkeypatch
     import agents.skill_evolution as se
 
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("EVOHARNESS_SKILL_PRUNE_PROJECT", raising=False)
+    monkeypatch.delenv("ZALE_SKILL_PRUNE_PROJECT", raising=False)
 
     def make(name: str) -> str:
-        d = tmp_path / ".evoharness" / "skills" / name
+        d = tmp_path / ".zale" / "skills" / name
         d.mkdir(parents=True, exist_ok=True)
         (d / "SKILL.md").write_text(f"---\nname: {name}\n---\nbody", encoding="utf-8")
         return str(d)
@@ -574,18 +574,18 @@ def test_usage_prune_production_path_carries_invocations_and_self_evolved(tmp_pa
     from agents.skills import create_skill
 
     monkeypatch.chdir(tmp_path)
-    evo_root = tmp_path / ".evoharness" / "skill-evolution"
+    evo_root = tmp_path / ".zale" / "skill-evolution"
     evo_root.mkdir(parents=True)
     # 压低检索门槛：单轮 judgment 即达 usage-prune 判定（不依赖默认 40 次检索）。
-    monkeypatch.setenv("EVOHARNESS_SKILL_USAGE_PRUNE_MIN_RETRIEVED", "1")
-    monkeypatch.delenv("EVOHARNESS_SKILL_PRUNE_OTHER_SOURCES", raising=False)
-    monkeypatch.delenv("EVOHARNESS_SKILL_PRUNE_PROJECT", raising=False)
+    monkeypatch.setenv("ZALE_SKILL_USAGE_PRUNE_MIN_RETRIEVED", "1")
+    monkeypatch.delenv("ZALE_SKILL_PRUNE_OTHER_SOURCES", raising=False)
+    monkeypatch.delenv("ZALE_SKILL_PRUNE_PROJECT", raising=False)
     _patch_home(monkeypatch, tmp_path / "home")
     (tmp_path / "home").mkdir()
     reset_skill_cache()
 
     def make(name: str) -> str:
-        d = tmp_path / ".evoharness" / "skills" / name
+        d = tmp_path / ".zale" / "skills" / name
         d.mkdir(parents=True, exist_ok=True)
         (d / "SKILL.md").write_text(f"---\nname: {name}\n---\nbody", encoding="utf-8")
         return str(d)
@@ -602,17 +602,17 @@ def test_usage_prune_production_path_carries_invocations_and_self_evolved(tmp_pa
     handwritten = make("handwritten")
     result = se.record_skill_usage_judgments([judgment("handwritten", handwritten)])
     assert result["pruned"] == []
-    assert (tmp_path / ".evoharness" / "skills" / "handwritten").is_dir()
+    assert (tmp_path / ".zale" / "skills" / "handwritten").is_dir()
     persisted = json.loads((evo_root / "skill_usage_stats.json").read_text(encoding="utf-8"))
     assert persisted["handwritten"]["self_evolved"] is False
     assert persisted["handwritten"]["invocations"] == 0
 
     # ② 自进化 project skill（create 事件 → self_evolved=True）且未手动调用 → 正常归档
     assert create_skill(name="evolved", description="d", instructions="i", actor="test")["ok"]
-    evolved_dir = str(tmp_path / ".evoharness" / "skills" / "evolved")
+    evolved_dir = str(tmp_path / ".zale" / "skills" / "evolved")
     result = se.record_skill_usage_judgments([judgment("evolved", evolved_dir)])
     assert result["pruned"] == ["evolved"]
-    assert not (tmp_path / ".evoharness" / "skills" / "evolved").is_dir()
+    assert not (tmp_path / ".zale" / "skills" / "evolved").is_dir()
 
     # ③ 手动 /<skill> 调用过（invocations>0）→ 不归档（隔离 invocations 为决定因素）
     assert create_skill(name="manual", description="d", instructions="i", actor="test")["ok"]
@@ -622,10 +622,10 @@ def test_usage_prune_production_path_carries_invocations_and_self_evolved(tmp_pa
                 "event": "invoke", "time": "2000-01-02T00:00:00Z", "skill": "manual",
                 "source": "project", "context": "inline", "args_preview": "",
             }, ensure_ascii=False, sort_keys=True) + "\n")
-    manual_dir = str(tmp_path / ".evoharness" / "skills" / "manual")
+    manual_dir = str(tmp_path / ".zale" / "skills" / "manual")
     result = se.record_skill_usage_judgments([judgment("manual", manual_dir)])
     assert result["pruned"] == []
-    assert (tmp_path / ".evoharness" / "skills" / "manual").is_dir()
+    assert (tmp_path / ".zale" / "skills" / "manual").is_dir()
     persisted = json.loads((evo_root / "skill_usage_stats.json").read_text(encoding="utf-8"))
     assert persisted["manual"]["invocations"] == 6
 
@@ -642,7 +642,7 @@ def test_zombie_gate_protects_handwritten_user_skill(tmp_path, monkeypatch):
     old = "2000-01-01T00:00:00Z"
 
     def make(name: str) -> str:
-        d = tmp_path / ".evoharness" / "skills" / name
+        d = tmp_path / ".zale" / "skills" / name
         d.mkdir(parents=True, exist_ok=True)
         (d / "SKILL.md").write_text(f"---\nname: {name}\n---\nbody", encoding="utf-8")
         return str(d)
@@ -659,17 +659,17 @@ def test_zombie_gate_protects_handwritten_user_skill(tmp_path, monkeypatch):
 def test_prune_other_sources_env_gates_nondefault_sources(tmp_path, monkeypatch):
     """回归（finding 3）：env 名实一致——project/user 已默认纳入，env 只 gate 其他来源。
 
-    新的 EVOHARNESS_SKILL_PRUNE_OTHER_SOURCES 生效；旧名 EVOHARNESS_SKILL_PRUNE_PROJECT
+    新的 ZALE_SKILL_PRUNE_OTHER_SOURCES 生效；旧名 ZALE_SKILL_PRUNE_PROJECT
     作兼容别名仍被识别。
     """
     import agents.skill_evolution as se
 
     monkeypatch.chdir(tmp_path)
-    monkeypatch.delenv("EVOHARNESS_SKILL_PRUNE_OTHER_SOURCES", raising=False)
-    monkeypatch.delenv("EVOHARNESS_SKILL_PRUNE_PROJECT", raising=False)
+    monkeypatch.delenv("ZALE_SKILL_PRUNE_OTHER_SOURCES", raising=False)
+    monkeypatch.delenv("ZALE_SKILL_PRUNE_PROJECT", raising=False)
 
     def make(name: str) -> str:
-        d = tmp_path / ".evoharness" / "skills" / name
+        d = tmp_path / ".zale" / "skills" / name
         d.mkdir(parents=True, exist_ok=True)
         (d / "SKILL.md").write_text(f"---\nname: {name}\n---\nbody", encoding="utf-8")
         return str(d)
@@ -680,13 +680,13 @@ def test_prune_other_sources_env_gates_nondefault_sources(tmp_path, monkeypatch)
         "remote-off", {**remote, "skill_dir": make("remote-off")}
     ) is False
     # 新名开启 → 其他来源纳入
-    monkeypatch.setenv("EVOHARNESS_SKILL_PRUNE_OTHER_SOURCES", "1")
+    monkeypatch.setenv("ZALE_SKILL_PRUNE_OTHER_SOURCES", "1")
     assert se._maybe_prune_stale_skill(
         "remote-on", {**remote, "skill_dir": make("remote-on")}
     ) is True
     # 旧名兼容别名仍生效
-    monkeypatch.delenv("EVOHARNESS_SKILL_PRUNE_OTHER_SOURCES", raising=False)
-    monkeypatch.setenv("EVOHARNESS_SKILL_PRUNE_PROJECT", "1")
+    monkeypatch.delenv("ZALE_SKILL_PRUNE_OTHER_SOURCES", raising=False)
+    monkeypatch.setenv("ZALE_SKILL_PRUNE_PROJECT", "1")
     assert se._maybe_prune_stale_skill(
         "remote-legacy", {**remote, "skill_dir": make("remote-legacy")}
     ) is True
@@ -700,7 +700,7 @@ def test_manual_invocation_prevents_zombie_archive_e2e(tmp_path, monkeypatch):
     from agents.skills import create_skill
 
     monkeypatch.chdir(tmp_path)
-    evo_root = tmp_path / ".evoharness" / "skill-evolution"
+    evo_root = tmp_path / ".zale" / "skill-evolution"
     evo_root.mkdir(parents=True)
     _patch_home(monkeypatch, tmp_path)
     reset_skill_cache()
@@ -731,7 +731,7 @@ def test_manual_invocation_prevents_zombie_archive_e2e(tmp_path, monkeypatch):
     row = {item["skill"]: item for item in report["skills"]}["manual-skill"]
     assert row["invocations"] == 6
     assert row["status"] != "pruned"
-    assert (tmp_path / ".evoharness" / "skills" / "manual-skill").is_dir()
+    assert (tmp_path / ".zale" / "skills" / "manual-skill").is_dir()
 
 
 def test_load_skill_stats_cache_matches_uncached_and_invalidates(tmp_path, monkeypatch):
@@ -744,7 +744,7 @@ def test_load_skill_stats_cache_matches_uncached_and_invalidates(tmp_path, monke
     import agents.skill_evolution as se
 
     monkeypatch.chdir(tmp_path)
-    evo_root = tmp_path / ".evoharness" / "skill-evolution"
+    evo_root = tmp_path / ".zale" / "skill-evolution"
     evo_root.mkdir(parents=True)
     # 清掉可能残留的进程级缓存，保证从冷态起算。
     se._usage_index_cache_key = None
@@ -798,7 +798,7 @@ def test_zombie_gate_stats_include_invocations_and_self_evolved(tmp_path, monkey
     from agents.skills import create_skill
 
     monkeypatch.chdir(tmp_path)
-    (tmp_path / ".evoharness" / "skill-evolution").mkdir(parents=True)
+    (tmp_path / ".zale" / "skill-evolution").mkdir(parents=True)
     _patch_home(monkeypatch, tmp_path)
     reset_skill_cache()
     assert create_skill(name="probe-skill", description="d", instructions="i", actor="test")["ok"]
@@ -878,7 +878,7 @@ def test_module_entrypoint_exit_zero(tmp_path):
     env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
     env["HOME"] = str(home)
     env["USERPROFILE"] = str(home)
-    env.pop("EVOHARNESS_RELEASE_GATES", None)
+    env.pop("ZALE_RELEASE_GATES", None)
     proc = subprocess.run(
         [sys.executable, "-m", "agents.online_skill_eval"],
         cwd=str(tmp_path),
@@ -896,7 +896,7 @@ def test_load_skill_stats_cache_invalidated_by_same_size_same_mtime_rewrite(tmp_
     import agents.skill_evolution as se
 
     monkeypatch.chdir(tmp_path)
-    evo_root = tmp_path / ".evoharness" / "skill-evolution"
+    evo_root = tmp_path / ".zale" / "skill-evolution"
     evo_root.mkdir(parents=True)
     se._usage_index_cache_key = None
     se._usage_index_cache = None

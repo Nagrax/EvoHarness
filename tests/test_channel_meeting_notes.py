@@ -9,14 +9,14 @@ import pytest
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.channels import meeting_notes  # noqa: F401  # 模型随 Base 注册
-from evoharness.channels.meeting_notes import (ImportedMinutes, MinuteProposal, MinutesError,
+from zale.channels import meeting_notes  # noqa: F401  # 模型随 Base 注册
+from zale.channels.meeting_notes import (ImportedMinutes, MinuteProposal, MinutesError,
                                                SpeakerPrefixParser, approve_minutes_import,
                                                confirm_proposal, import_minutes,
                                                list_proposals, revoke_minutes)
-from evoharness.knowledge import service as knowledge_service
-from evoharness.models import Base, Task, TaskEvent, TaskStatus
-from evoharness.work import supplements
+from zale.knowledge import service as knowledge_service
+from zale.models import Base, Task, TaskEvent, TaskStatus
+from zale.work import supplements
 
 ORG = "org1"
 SPACE = "ops"

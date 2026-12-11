@@ -7,7 +7,7 @@ import logging
 import re
 import xml.etree.ElementTree as ET
 
-_trigger: ContextVar[str] = ContextVar('evoharness_run_trigger', default='human')
+_trigger: ContextVar[str] = ContextVar('zale_run_trigger', default='human')
 logger = logging.getLogger(__name__)
 UNATTENDED_RULES = (
     'This run was triggered without a human message. Use read-only tools only; '

@@ -16,12 +16,12 @@ from pathlib import Path
 
 import pytest
 
-from evoharness.credentials.store import SecretError, SecretStore
+from zale.credentials.store import SecretError, SecretStore
 
 
 def test_key_file_round_trips_exactly_on_this_platform(tmp_path, monkeypatch):
     """The sealed material must survive a fresh store instance (same key file)."""
-    import evoharness.credentials.store as mod
+    import zale.credentials.store as mod
     monkeypatch.setattr(mod, "_pick_backend",
                         lambda root: mod._FileKeyBackend(Path(root) / "vault.key"))
     root = tmp_path / "vault"
@@ -41,7 +41,7 @@ def test_key_file_round_trips_exactly_on_this_platform(tmp_path, monkeypatch):
 
 
 def test_corrupted_key_length_is_rejected_not_silently_used(tmp_path, monkeypatch):
-    import evoharness.credentials.store as mod
+    import zale.credentials.store as mod
     monkeypatch.setattr(mod, "_pick_backend",
                         lambda root: mod._FileKeyBackend(Path(root) / "vault.key"))
     root = tmp_path / "vault"
@@ -61,7 +61,7 @@ def test_corrupted_key_length_is_rejected_not_silently_used(tmp_path, monkeypatc
 @pytest.mark.skipif(os.name != "nt", reason="binary mode is a Windows concern")
 def test_random_keys_round_trip_when_they_contain_newline_bytes(tmp_path):
     """Force the exact byte that text mode mangles, through the real writer."""
-    import evoharness.credentials.store as mod
+    import zale.credentials.store as mod
     # A key containing 0x0A is the case that silently corrupted before.
     newline_heavy = b"\x0a" * 32
     backend = mod._FileKeyBackend(tmp_path / "fixed.key")
@@ -82,7 +82,7 @@ def test_random_keys_round_trip_when_they_contain_newline_bytes(tmp_path):
 
 
 def test_key_file_is_created_user_private(tmp_path, monkeypatch):
-    import evoharness.credentials.store as mod
+    import zale.credentials.store as mod
     monkeypatch.setattr(mod, "_pick_backend",
                         lambda root: mod._FileKeyBackend(Path(root) / "vault.key"))
     root = tmp_path / "vault"

@@ -1,10 +1,12 @@
 """受控检索接缝：只传入飞书经验语料，不读取全局 Skill 状态。
 
-优先复用 EvoHarness 的 BM25-lite 纯函数 `agents.skills.rank_corpus_for_query`；
+优先复用 Zale 的 BM25-lite 纯函数 `agents.skills.rank_corpus_for_query`；
 该函数只做词项打分，不依赖 Agent 会话、工具权限或用户 home。若本机没有
-EvoHarness 源码，降级到同口径的本地实现，并在返回值中记录引擎名，便于评测归因。
+Zale 源码，降级到同口径的本地实现，并在返回值中记录引擎名，便于评测归因。
 """
 from __future__ import annotations
+
+from zale.compat import env_get, state_root
 
 import math
 import os
@@ -61,8 +63,8 @@ def _local_rank(query: str, corpus: dict[str, Iterable[str]]) -> list[tuple[str,
     return scored
 
 
-def _evoharness_rank(query: str, corpus: dict[str, Iterable[str]]):
-    root = os.environ.get("EVOHARNESS_ROOT", "").strip()
+def _zale_rank(query: str, corpus: dict[str, Iterable[str]]):
+    root = env_get("ZALE_ROOT", "").strip()
     if not root:
         candidate = Path(__file__).resolve().parents[3]
         if (candidate / "agents" / "skills.py").is_file():
@@ -81,9 +83,9 @@ def _evoharness_rank(query: str, corpus: dict[str, Iterable[str]]):
 
 def rank(query: str, corpus: dict[str, Iterable[str]]) -> tuple[list[tuple[str, float]], str]:
     global LAST_ENGINE
-    result = _evoharness_rank(query, corpus)
+    result = _zale_rank(query, corpus)
     if result is not None:
-        LAST_ENGINE = "evoharness-bm25"
+        LAST_ENGINE = "zale-bm25"
         return result, LAST_ENGINE
     LAST_ENGINE = "local-bm25"
     return _local_rank(query, corpus), LAST_ENGINE

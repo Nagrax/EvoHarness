@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import pytest
 
-from evoharness.api import open_api
-from evoharness.organization.models import (
+from zale.api import open_api
+from zale.organization.models import (
     Assignment, BusinessSpace, EmployeeProfile, Membership, Organization,
     OrganizationUnit, Position,
 )

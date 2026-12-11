@@ -25,19 +25,19 @@ import pytest
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.governance import authorization as gov
-from evoharness.governance.authorization import AuthorizationError
-from evoharness.ids import sha256_json
-from evoharness.models import Base, Message, Task, TaskEvent, TaskStatus
-from evoharness.organization import service as org
-from evoharness.organization.models import Position
-from evoharness.organization.service import AuthenticatedPrincipal
-from evoharness.work import acceptance, execution, objectives, plans
-from evoharness.work.objectives import Milestone, ObjectiveError
-from evoharness.work.objectives import record_task_evidence
-from evoharness.work.plans import PlanError
-from evoharness.work.service import apply_completion_signal, append_note, revise_contract, transition_to
-from evoharness.work.supplements import enqueue as enqueue_supplement, pending as pending_supplements
+from zale.governance import authorization as gov
+from zale.governance.authorization import AuthorizationError
+from zale.ids import sha256_json
+from zale.models import Base, Message, Task, TaskEvent, TaskStatus
+from zale.organization import service as org
+from zale.organization.models import Position
+from zale.organization.service import AuthenticatedPrincipal
+from zale.work import acceptance, execution, objectives, plans
+from zale.work.objectives import Milestone, ObjectiveError
+from zale.work.objectives import record_task_evidence
+from zale.work.plans import PlanError
+from zale.work.service import apply_completion_signal, append_note, revise_contract, transition_to
+from zale.work.supplements import enqueue as enqueue_supplement, pending as pending_supplements
 
 
 OWNER = AuthenticatedPrincipal(principal_id="founder", tenant_id="tn", app_id="app",
@@ -60,7 +60,7 @@ def env(tmp_path):
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)
     with factory.begin() as s:
-        org.bootstrap_organization(s, OWNER, org_id="org", title="EvoHarness",
+        org.bootstrap_organization(s, OWNER, org_id="org", title="Zale",
                                    membership_id="m0", budget_limit=100)
         org.create_unit(s, OWNER, org_id="org", unit_id="dev", title="研发")
         org.create_unit(s, OWNER, org_id="org", unit_id="qa", title="质量")

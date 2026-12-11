@@ -33,12 +33,12 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 import eval.document_ownership as ownership  # noqa: E402
-from evoharness.api import open_api  # noqa: E402
-from evoharness.ids import sha256_text  # noqa: E402
-from evoharness.migrations import SCHEMA_VERSION, migrate  # noqa: E402
-from evoharness.organization.models import BusinessSpace, Organization  # noqa: E402
-from evoharness.work import user_docs as docs  # noqa: E402
-from evoharness.work.user_docs import DocumentError  # noqa: E402
+from zale.api import open_api  # noqa: E402
+from zale.ids import sha256_text  # noqa: E402
+from zale.migrations import SCHEMA_VERSION, migrate  # noqa: E402
+from zale.organization.models import BusinessSpace, Organization  # noqa: E402
+from zale.work import user_docs as docs  # noqa: E402
+from zale.work.user_docs import DocumentError  # noqa: E402
 
 ADMIN = {"subject": "admin-1", "org_ids": ["org-a", "org-b"], "admin": True}
 ALICE = {"subject": "alice", "org_ids": ["org-a"], "admin": False}
@@ -366,7 +366,7 @@ def test_repeated_claim_of_same_target_is_unchanged(api):
 
 def _stock_version_17_database(path: Path) -> None:
     """造一个「修复前」的 v17 库：表在、schema_version=17、含一条无主行。"""
-    from evoharness.models import Base
+    from zale.models import Base
 
     engine = create_engine("sqlite:///" + path.as_posix(), future=True)
     Base.metadata.create_all(engine)
@@ -436,7 +436,7 @@ def test_migration_stays_idempotent_and_keeps_scan_working(tmp_path):
 
 def test_migration_keeps_legacy_id_derivation_usable(tmp_path):
     """迁移不重键：旧 ID 仍可被 save_document 的 legacy 分支接管（引用不断）。"""
-    from evoharness.application import Application
+    from zale.application import Application
 
     db = tmp_path / "legacy-hit.db"
     legacy = _legacy_id("存量标题", "存量正文")
@@ -472,7 +472,7 @@ def _cli(*args: str) -> subprocess.CompletedProcess:
 
 
 def _cli_database(tmp_path: Path) -> tuple[Path, str]:
-    from evoharness.application import Application
+    from zale.application import Application
 
     db = tmp_path / "cli.db"
     app = Application.open("sqlite:///" + db.as_posix())
@@ -531,7 +531,7 @@ def test_cli_claim_is_gated_and_dry_run_writes_nothing(tmp_path):
 
 def test_cli_claim_refuses_owned_row_with_exit_code(tmp_path):
     """已归属行换个目标认领 → already_owned 且退出码 2（调用方可判定失败）。"""
-    from evoharness.application import Application
+    from zale.application import Application
 
     db = tmp_path / "cli2.db"
     app = Application.open("sqlite:///" + db.as_posix())

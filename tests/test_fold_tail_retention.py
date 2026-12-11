@@ -122,7 +122,7 @@ def test_mixed_tool_result_user_is_never_a_turn_start():
 
 def test_anthropic_compaction_mixed_message_yields_legal_sequence(monkeypatch):
     _patch_fold(monkeypatch)
-    monkeypatch.setenv("EVOHARNESS_FOLD_KEEP_RECENT_TURNS", "1")
+    monkeypatch.setenv("ZALE_FOLD_KEEP_RECENT_TURNS", "1")
     agent = Agent(custom_system_prompt="sys", is_sub_agent=True)
     agent.use_openai = False
     agent._anthropic_messages = [
@@ -156,7 +156,7 @@ def _patch_fold(monkeypatch):
 
 def test_openai_compaction_keeps_recent_turns(monkeypatch):
     _patch_fold(monkeypatch)
-    monkeypatch.setenv("EVOHARNESS_FOLD_KEEP_RECENT_TURNS", "1")
+    monkeypatch.setenv("ZALE_FOLD_KEEP_RECENT_TURNS", "1")
     agent = Agent(custom_system_prompt="sys", is_sub_agent=True)
     agent.use_openai = True
     agent._openai_messages = [
@@ -176,7 +176,7 @@ def test_openai_compaction_keeps_recent_turns(monkeypatch):
 
 def test_anthropic_compaction_keeps_recent_turns(monkeypatch):
     _patch_fold(monkeypatch)
-    monkeypatch.setenv("EVOHARNESS_FOLD_KEEP_RECENT_TURNS", "1")
+    monkeypatch.setenv("ZALE_FOLD_KEEP_RECENT_TURNS", "1")
     agent = Agent(custom_system_prompt="sys", is_sub_agent=True)
     agent.use_openai = False
     agent._anthropic_messages = [
@@ -193,7 +193,7 @@ def test_anthropic_compaction_keeps_recent_turns(monkeypatch):
 
 def test_keep_zero_compaction_replaces_whole_history(monkeypatch):
     _patch_fold(monkeypatch)
-    monkeypatch.delenv("EVOHARNESS_FOLD_KEEP_RECENT_TURNS", raising=False)  # 默认 0 → 旧行为
+    monkeypatch.delenv("ZALE_FOLD_KEEP_RECENT_TURNS", raising=False)  # 默认 0 → 旧行为
     agent = Agent(custom_system_prompt="sys", is_sub_agent=True)
     agent.use_openai = True
     agent._openai_messages = [

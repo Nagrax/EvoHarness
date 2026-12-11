@@ -4,6 +4,8 @@ Normal mutation hooks publish only after the source transaction commits. Failed
 projections retain a content-free rebuild request; sync_all is the repair path.
 """
 from __future__ import annotations
+
+from zale.compat import env_get, state_root
 import json
 import logging
 from pathlib import Path
@@ -120,7 +122,7 @@ def _known_scopes(tenant: str) -> dict[str, set[ProjectionScope]]:
     known = {}
     root = root_for(default_scope())
     roots = [root]
-    explicit = os.environ.get("EVOHARNESS_SKILLS_ROOT", "").strip()
+    explicit = env_get("ZALE_SKILLS_ROOT", "").strip()
     container = root.parent / "knowledge-projections" if explicit else root.parents[1]
     if container.is_dir():
         roots.extend(container.glob("*/skills"))

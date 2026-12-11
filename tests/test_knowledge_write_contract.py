@@ -7,9 +7,9 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from evoharness.models import Base
-from evoharness.knowledge.models import KnowledgeClaim
-from evoharness.knowledge.service import KnowledgeError, record_claim
+from zale.models import Base
+from zale.knowledge.models import KnowledgeClaim
+from zale.knowledge.service import KnowledgeError, record_claim
 
 
 @pytest.fixture

@@ -5,10 +5,10 @@ from pathlib import Path
 
 from test_execution_knowledge import env
 from agents.frontmatter import format_frontmatter
-from evoharness.governance.budget_gateway import BudgetGateway
-from evoharness.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
-from evoharness.work.worker import WorkWorker
-from evoharness.work.models import ExecutionRun
+from zale.governance.budget_gateway import BudgetGateway
+from zale.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
+from zale.work.worker import WorkWorker
+from zale.work.models import ExecutionRun
 
 
 def skill(tmp_path, monkeypatch, *, owner='ai-support'):
@@ -20,8 +20,8 @@ def skill(tmp_path, monkeypatch, *, owner='ai-support'):
     path.write_text(format_frontmatter({'name':'refund', 'description':'退款规则核对',
         'version':'1.0.0','scope-json':json.dumps(scope)},
         '先读取退款规则；核对来源，再给答复。'),encoding='utf-8')
-    monkeypatch.setenv('EVOHARNESS_SKILLS_ROOT',str(root))
-    monkeypatch.setenv('EVOHARNESS_EVOLUTION_DIR',str(tmp_path/'evolution'))
+    monkeypatch.setenv('ZALE_SKILLS_ROOT',str(root))
+    monkeypatch.setenv('ZALE_EVOLUTION_DIR',str(tmp_path/'evolution'))
     return path
 
 

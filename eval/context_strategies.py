@@ -1,8 +1,8 @@
 """W15 上下文四策略定义：把 E-05 四策略映射到真实 env/机制。
 
-S1 无折叠        → EVOHARNESS_DISABLE_AUTO_FOLD=1（自动压缩禁用；手动工具保留）
+S1 无折叠        → ZALE_DISABLE_AUTO_FOLD=1（自动压缩禁用；手动工具保留）
 S2 当前折叠      → 默认整段折叠（keep=0）
-S3 尾部保留 N 轮  → EVOHARNESS_FOLD_KEEP_RECENT_TURNS=4（先单因素校准 N）
+S3 尾部保留 N 轮  → ZALE_FOLD_KEEP_RECENT_TURNS=4（先单因素校准 N）
 S4 阶段交接      → 阶段机激活（plan 文件；runner 以 staged 会话启动）
 
 约束（FROZEN_PROTOCOL.json qualityConstraints）：同题/同模型/同预算配对；
@@ -18,7 +18,7 @@ REPO = Path(__file__).resolve().parents[1]
 STRATEGIES: dict[str, dict] = {
     "s1_no_fold": {
         "title": "无折叠（对照下界：上下文自然增长）",
-        "env": {"EVOHARNESS_DISABLE_AUTO_FOLD": "1"},
+        "env": {"ZALE_DISABLE_AUTO_FOLD": "1"},
         "mechanism": "只挡自动压缩；compact_context 工具仍可用",
     },
     "s2_current_fold": {
@@ -28,7 +28,7 @@ STRATEGIES: dict[str, dict] = {
     },
     "s3_tail_keep": {
         "title": "尾部保留最近 4 轮",
-        "env": {"EVOHARNESS_FOLD_KEEP_RECENT_TURNS": "4"},
+        "env": {"ZALE_FOLD_KEEP_RECENT_TURNS": "4"},
         "mechanism": "折叠旧段，保留最近 4 个完整轮原文（消融后的第一修复方向）",
     },
     "s4_stage_handover": {

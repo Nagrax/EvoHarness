@@ -35,17 +35,17 @@ from sqlalchemy import select
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evoharness.__main__ import main as root_main
-from evoharness.api import WorkApi
-from evoharness.application import Application
-from evoharness.governance import budget
-from evoharness.governance.budget_gateway import BudgetGateway
-from evoharness.governance.models import BudgetReservation
-from evoharness.work import execution
-from evoharness.work.agent_adapter import FakeProvider, ProviderTurn, RestrictedAgentAdapter
-from evoharness.work.models import ArtifactReceipt, ExecutionRun
-from evoharness.work.worker import WorkWorker, WorkerConfig
-from evoharness.workflows.code_fix import ScriptTestRunner
+from zale.__main__ import main as root_main
+from zale.api import WorkApi
+from zale.application import Application
+from zale.governance import budget
+from zale.governance.budget_gateway import BudgetGateway
+from zale.governance.models import BudgetReservation
+from zale.work import execution
+from zale.work.agent_adapter import FakeProvider, ProviderTurn, RestrictedAgentAdapter
+from zale.work.models import ArtifactReceipt, ExecutionRun
+from zale.work.worker import WorkWorker, WorkerConfig
+from zale.workflows.code_fix import ScriptTestRunner
 
 REPO_ROOT = str(Path(__file__).resolve().parents[1])
 
@@ -121,12 +121,12 @@ import json, os, sys
 from pathlib import Path
 sys.path.insert(0, r"@REPO@")
 
-from evoharness.api import WorkApi
-from evoharness.application import Application
-from evoharness.governance.budget_gateway import BudgetGateway
-from evoharness.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
-from evoharness.work.worker import WorkWorker, WorkerConfig
-from evoharness.workflows.code_fix import ScriptTestRunner
+from zale.api import WorkApi
+from zale.application import Application
+from zale.governance.budget_gateway import BudgetGateway
+from zale.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
+from zale.work.worker import WorkWorker, WorkerConfig
+from zale.workflows.code_fix import ScriptTestRunner
 
 CHECKER = [sys.executable, "-c",
            "import pathlib,sys;sys.exit(0 if pathlib.Path('src/gateway_timeout.py').is_file() else 1)"]
@@ -204,7 +204,7 @@ print("CRASH-CHILD-SURVIVED")   # 不应到达；到达说明崩溃点未触发
 _TAKEOVER_MAIN = r'''
 from datetime import timedelta
 
-from evoharness.work import execution
+from zale.work import execution
 
 db, run_id, recover_flag = sys.argv[1], sys.argv[2], sys.argv[3]
 app, api, gateway = build(db)

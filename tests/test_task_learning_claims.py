@@ -7,9 +7,9 @@ import pytest
 
 from test_execution_knowledge import env
 from test_task_learning_loop import extractor, feedback
-from evoharness.clock import utcnow
-from evoharness.knowledge import task_learning
-from evoharness.work.models import SkillLearningEvidence
+from zale.clock import utcnow
+from zale.knowledge import task_learning
+from zale.work.models import SkillLearningEvidence
 
 
 @pytest.mark.parametrize("takeover", ["reclaimed", "completed", "expired"])

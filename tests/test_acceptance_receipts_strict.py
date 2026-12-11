@@ -20,8 +20,8 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.models import Base, Task, TaskEvent, TaskStatus
-from evoharness.work import acceptance, execution, integrity, service
+from zale.models import Base, Task, TaskEvent, TaskStatus
+from zale.work import acceptance, execution, integrity, service
 
 CODE_ACCEPTANCE = '[{"kind": "code", "criteria": "回归通过"}]'
 

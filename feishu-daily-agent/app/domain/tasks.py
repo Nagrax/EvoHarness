@@ -1,9 +1,9 @@
 """Channel extraction adapter; all Task writes use the product core service."""
-from evoharness.work.service import apply_completion_signal, set_status, open_tasks
-from evoharness.work.service import extract_and_upsert as _upsert
-from evoharness.work.objectives import milestones_for_task, objective_progress
-from evoharness.work.objectives import record_task_evidence as _record_task_evidence
-from evoharness.work.plans import plan_overview, plan_staleness
+from zale.work.service import apply_completion_signal, set_status, open_tasks
+from zale.work.service import extract_and_upsert as _upsert
+from zale.work.objectives import milestones_for_task, objective_progress
+from zale.work.objectives import record_task_evidence as _record_task_evidence
+from zale.work.plans import plan_overview, plan_staleness
 from app.core.config import get_settings
 from app.llm.service import extract_tasks
 

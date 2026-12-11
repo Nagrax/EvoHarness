@@ -102,7 +102,7 @@ def collect() -> dict:
         drafts_read["error"] = "agent.db-missing"
 
     try:
-        from evoharness.work.wakeups import source_health
+        from zale.work.wakeups import source_health
         health = source_health(reads=[backlog_read, drafts_read])
     except Exception:  # noqa: BLE001 — 健康汇总不可用时保留原字段，不阻断催办
         health = {"sources": [], "healthy": True, "tailAgeSeconds": None, "alerts": []}

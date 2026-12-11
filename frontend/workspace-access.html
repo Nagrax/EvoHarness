@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EvoHarness 工作区</title>
+<title>Zale 工作区</title>
 <link rel="icon" href="./logo.png">
 <style>
 *{box-sizing:border-box}
@@ -68,13 +68,13 @@ a{color:inherit}#account section{border:1px solid #e6e6e1;border-radius:12px;pad
   h1{font-size:2.65rem}.footer{left:0;right:0;width:auto;padding:0;bottom:20px}
 }
 </style>
-<div class="brand"><img src="./logo.png" width="52" height="52" alt=""><span>EvoHarness</span></div>
+<div class="brand"><img src="./logo.png" width="52" height="52" alt=""><span>Zale</span></div>
 <main>
   <aside class="illustration" aria-labelledby="heroTitle">
     <div class="illustration-content">
       <div class="hero-copy">
         <h2 id="heroTitle"><strong>你的数字员工，</strong><br>总是先你一步。</h2>
-        <p class="hero-summary">EvoHarness 运行在你自己的电脑上，记着你手头的工作，在事情被落下之前主动提醒你。</p>
+        <p class="hero-summary">Zale 运行在你自己的电脑上，记着你手头的工作，在事情被落下之前主动提醒你。</p>
       </div>
       <ol class="preview-events" aria-label="数字员工提醒示例">
         <li><time datetime="09:00">上午 9:00</time><p>明天要演示，我把简报草拟好了。</p></li>
@@ -87,7 +87,7 @@ a{color:inherit}#account section{border:1px solid #e6e6e1;border-radius:12px;pad
   <section id="auth" hidden>
     <div class="auth-copy">
       <h1 id="authTitle">登录</h1>
-      <p class="auth-intro" id="authIntro">欢迎回到 EvoHarness。</p>
+      <p class="auth-intro" id="authIntro">欢迎回到 Zale。</p>
     </div>
     <form id="credentials">
       <div class="credential-fields">
@@ -123,7 +123,7 @@ a{color:inherit}#account section{border:1px solid #e6e6e1;border-radius:12px;pad
   </div>
   </div>
 </main>
-<footer class="footer">© EvoHarness</footer>
+<footer class="footer">© Zale</footer>
 <script>
 const el=id=>document.getElementById(id);
 const feedback=()=>el(el('auth').hidden?'accountStatus':'status');
@@ -178,7 +178,7 @@ async function refresh(selected){
 el('toggleAuth').onclick=()=>{
   signup=!signup;
   el('authTitle').textContent=signup?'注册':'登录';
-  el('authIntro').textContent=signup?'使用一次性邀请码创建账号。以后用用户名和密码登录。':'欢迎回到 EvoHarness。';
+  el('authIntro').textContent=signup?'使用一次性邀请码创建账号。以后用用户名和密码登录。':'欢迎回到 Zale。';
   el('submitAuthText').textContent=signup?'注册':'登录';
   el('toggleAuth').textContent=signup?'返回登录':'邀请码注册';
   el('inviteLabel').hidden=!signup;

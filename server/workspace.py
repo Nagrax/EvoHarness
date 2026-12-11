@@ -1,3 +1,5 @@
+
+from zale.compat import env_get, state_root
 import hashlib
 import json
 import os
@@ -12,11 +14,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from starlette.concurrency import run_in_threadpool
 
-from evoharness.organization import access
+from zale.organization import access
 
 
 PREFIX = "/workspace"
-ORIGIN = os.environ.get("EVOHARNESS_WORKSPACE_ORIGIN", "").rstrip("/")
+ORIGIN = env_get("ZALE_WORKSPACE_ORIGIN", "").rstrip("/")
 PUBLIC_ASSETS = {"/logo.png"}
 PUBLIC_API = {"/api/access/login", "/api/access/register"}
 # 飞书授权回调是跨站顶层跳转（SameSite=Strict 的会话 cookie 不会随行），
@@ -69,7 +71,7 @@ def personal_chat_config(principal):
     from server import app as web
     from server.personal_chat import PersonalChatConfig
 
-    if os.environ.get("EVOHARNESS_PERSONAL_CHAT_ENABLED") != "1":
+    if env_get("ZALE_PERSONAL_CHAT_ENABLED") != "1":
         return None
     # 账号在 Runtime 设置里选过的模型 / 思考强度优先；没选就沿用宿主 .env。
     preference = web.read_runtime_preference(principal)
@@ -93,8 +95,8 @@ def personal_chat_config(principal):
         return None
     return PersonalChatConfig(
         api_base=api_base, api_key=api_key, model=model,
-        timeout_seconds=float(os.environ.get("EVOHARNESS_PERSONAL_CHAT_TIMEOUT", "600")),
-        default_token_limit=int(os.environ.get("EVOHARNESS_PERSONAL_CHAT_TOKEN_LIMIT", "0")),
+        timeout_seconds=float(env_get("ZALE_PERSONAL_CHAT_TIMEOUT", "600")),
+        default_token_limit=int(env_get("ZALE_PERSONAL_CHAT_TOKEN_LIMIT", "0")),
         reasoning_effort=effort,
     )
 
@@ -167,7 +169,7 @@ def error(code, status):
 def install(app, get_api, frontend: Path):
     url = urlsplit(ORIGIN)
     if url.scheme != "https" or not url.hostname or url.path or url.query or url.fragment or url.username:
-        raise ValueError("EVOHARNESS_WORKSPACE_ORIGIN must be an HTTPS origin")
+        raise ValueError("ZALE_WORKSPACE_ORIGIN must be an HTTPS origin")
 
     def identity(token):
         if not token:
@@ -317,7 +319,7 @@ def install(app, get_api, frontend: Path):
         只有本人范围内的任务读得到，别人导入的同名 Skill 互不可见。
         """
         from agents.skill_evolution import _skill_io_path
-        from evoharness.organization.models import BusinessSpace
+        from zale.organization.models import BusinessSpace
 
         principal = request.state.workspace_principal
         subject = str((principal or {}).get("subject") or "")
@@ -341,8 +343,8 @@ def install(app, get_api, frontend: Path):
             return error("skill_content_required", 400)
         # 描述进 YAML 文件头：压成一行并去掉会破坏解析的符号
         description = re.sub(r"\s+", " ", re.sub(r"[:#\"'{}[\]&*!|>%@`]", " ", body.description)).strip()[:500]
-        configured = os.getenv("EVOHARNESS_SKILLS_ROOT", "").strip()
-        root = Path(configured) if configured else Path.home() / ".evoharness" / "skills"
+        configured = env_get("ZALE_SKILLS_ROOT", "").strip()
+        root = Path(configured) if configured else state_root(Path.home()) / "skills"
         owner_tag = hashlib.sha256(subject.encode()).hexdigest()[:10]
         directory = _skill_io_path(root / f"{name}-{owner_tag}")
         target = directory / "SKILL.md"
@@ -393,8 +395,8 @@ def install(app, get_api, frontend: Path):
 
     @app.get("/api/access/artifact", include_in_schema=False)
     def artifact(request: Request, artifact_id: str):
-        from evoharness.models import Task
-        from evoharness.work.models import Artifact, ExecutionRun
+        from zale.models import Task
+        from zale.work.models import Artifact, ExecutionRun
 
         api = get_api()
         with api._session() as db:
@@ -412,10 +414,10 @@ def install(app, get_api, frontend: Path):
     @app.post("/api/access/memory", include_in_schema=False)
     def memory(request: Request, body: Memory):
         from sqlalchemy import select
-        from evoharness.knowledge.models import KnowledgeClaim
-        from evoharness.knowledge.service import record_claim
-        from evoharness.models import Task, TaskEvent
-        from evoharness.work.models import Artifact, ExecutionRun
+        from zale.knowledge.models import KnowledgeClaim
+        from zale.knowledge.service import record_claim
+        from zale.models import Task, TaskEvent
+        from zale.work.models import Artifact, ExecutionRun
 
         api = get_api()
         subject, value = body.subject.strip(), body.value.strip()

@@ -12,13 +12,13 @@ from __future__ import annotations
 
 import pytest
 
-from evoharness.api import open_api
-from evoharness.models import Task
-from evoharness.organization.models import (
+from zale.api import open_api
+from zale.models import Task
+from zale.organization.models import (
     Assignment, BusinessSpace, EmployeeProfile, Membership, Organization,
     OrganizationUnit, Position,
 )
-from evoharness.work.models import Artifact, ExecutionRun
+from zale.work.models import Artifact, ExecutionRun
 
 
 @pytest.fixture

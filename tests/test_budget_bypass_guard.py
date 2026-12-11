@@ -1,6 +1,6 @@
 """DE-15 组织模式阻断 SDK 直连旁路（必须注入网关感知端口）。
 
-- EVOHARNESS_ORG_BUDGET_ENFORCE=1 时，Agent 不得自行构造真实付费 SDK 客户端；
+- ZALE_ORG_BUDGET_ENFORCE=1 时，Agent 不得自行构造真实付费 SDK 客户端；
 - 注入 sdk_client（BudgetGateway 端口/离线假 SDK）仍可构造；
 - 默认模式行为不变（不直连阻断只在本开关下生效）。
 """

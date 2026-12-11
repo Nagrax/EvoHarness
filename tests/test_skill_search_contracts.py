@@ -37,9 +37,9 @@ from agents import skill_tiers as st
 from agents.skill_search import contracts as sc
 from agents.skill_search import modules as sm
 from agents.skills import discover_skills, reset_skill_cache
-from evoharness.knowledge.release import _canonical_bundle_hash, publish_skill_bundle
+from zale.knowledge.release import _canonical_bundle_hash, publish_skill_bundle
 
-EVOLUTION_DIR_ENVS = ("EVOHARNESS_EVOLUTION_DIR", "EVOHARNESS_SKILLS_ROOT")
+EVOLUTION_DIR_ENVS = ("ZALE_EVOLUTION_DIR", "ZALE_SKILLS_ROOT")
 
 
 @pytest.fixture()
@@ -48,7 +48,7 @@ def sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
     for env in EVOLUTION_DIR_ENVS:
         monkeypatch.delenv(env, raising=False)
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "off")
+    monkeypatch.setenv("ZALE_IR_MODE", "off")
     reset_skill_cache()
     st.reset_tier_cache()
     yield tmp_path
@@ -71,7 +71,7 @@ def _make_sop_skill(
     aux_script: str | None = "helper.py",
     script_body: str = "print('verify rollout')\n",
 ) -> Path:
-    skill_dir = root / ".evoharness" / "skills" / slug
+    skill_dir = root / ".zale" / "skills" / slug
     skill_dir.mkdir(parents=True, exist_ok=True)
     meta_lines = [
         "---",
@@ -338,7 +338,7 @@ def test_manifest_default_namespace_follows_evolution_dir(sandbox):
     skill_dir = _make_sop_skill(sandbox, "deploy-rollout")
     manifest = sc.build_search_manifest(**_manifest_kwargs(skill_dir))["manifest"]
     out = sc.save_manifest(manifest)  # 默认跟随 get_evolution_dir()/search
-    expected = sandbox / ".evoharness" / "skill-evolution" / "search" / "acme" / "sre" / "deploy-rollout" / manifest.search_id / "manifest.json"
+    expected = sandbox / ".zale" / "skill-evolution" / "search" / "acme" / "sre" / "deploy-rollout" / manifest.search_id / "manifest.json"
     assert Path(out["path"]) == expected
     assert expected.is_file()
 
@@ -431,6 +431,6 @@ def test_same_name_across_spaces_separate_ledgers_and_cli_compat(sandbox):
     names = {s.name for s in discover_skills()}
     assert "deploy-rollout" in names
     # 搜索期间 champion/status/tier 台账零写入（S1 不碰生产状态）
-    evolution_dir = sandbox / ".evoharness" / "skill-evolution"
+    evolution_dir = sandbox / ".zale" / "skill-evolution"
     assert not (evolution_dir / "tier_audit.jsonl").exists()
     assert not (evolution_dir / "online-eval" / "champions.json").exists()

@@ -7,7 +7,7 @@ sys.path.insert(0, str(REPO))
 
 from sqlalchemy import create_engine, inspect, text
 
-from evoharness.migrations import SCHEMA_VERSION, migrate
+from zale.migrations import SCHEMA_VERSION, migrate
 
 
 def _legacy_db(path: Path) -> None:

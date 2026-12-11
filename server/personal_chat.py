@@ -14,9 +14,9 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import IntegrityError
 
-from evoharness.personal_chat import ChatError, PersonalChatStore, identity
-from evoharness.governance.budget import BudgetError
-from evoharness.governance.budget_gateway import record_context, require_record
+from zale.personal_chat import ChatError, PersonalChatStore, identity
+from zale.governance.budget import BudgetError
+from zale.governance.budget_gateway import record_context, require_record
 
 
 @dataclass(frozen=True)

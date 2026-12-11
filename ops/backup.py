@@ -16,6 +16,8 @@
 """
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import hashlib
 import json
 import os
@@ -27,7 +29,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from evoharness.clock import utcnow
+from zale.clock import utcnow
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -51,13 +53,13 @@ def _feishu_app_dir() -> Path:
 def count_snapshot(db_path: Path) -> dict:
     """备份时刻的业务计数快照：恢复核验逐项对照，不接受"打开就算恢复成功"。"""
     from sqlalchemy import create_engine, func, select
-    from evoharness import migrations  # noqa: F401 — 注册组织/Run/治理/知识表
-    from evoharness.knowledge.models import KnowledgeClaim
-    from evoharness.models import Base, DailyReport, Outbox, Task, TwinIdentity
-    from evoharness.organization.models import (
+    from zale import migrations  # noqa: F401 — 注册组织/Run/治理/知识表
+    from zale.knowledge.models import KnowledgeClaim
+    from zale.models import Base, DailyReport, Outbox, Task, TwinIdentity
+    from zale.organization.models import (
         Membership, Organization, OrganizationUnit, Position,
     )
-    from evoharness.work.models import ExecutionRun
+    from zale.work.models import ExecutionRun
 
     engine = create_engine(f"sqlite:///{Path(db_path).as_posix()}", future=True)
     Base.metadata.create_all(bind=engine)
@@ -96,7 +98,7 @@ def count_snapshot(db_path: Path) -> dict:
 
 def _decrypt_with_secret(ciphertext: str, secret: str) -> str:
     """用指定密钥解密；复用 app.services.oauth 的口径（不另造加密）。"""
-    old = os.environ.get("FEISHU_TOKEN_SECRET")
+    old = env_get("FEISHU_TOKEN_SECRET")
     os.environ["FEISHU_TOKEN_SECRET"] = secret
     try:
         feishu_root = _feishu_app_dir()
@@ -115,13 +117,13 @@ def _decrypt_with_secret(ciphertext: str, secret: str) -> str:
 def verify_restored(db_path: Path, *, token_secret: str, expected: dict | None = None) -> dict:
     """恢复核验：token 可解密、撤权仍有效、组织图/任务/知识版本/回执可核对。"""
     from sqlalchemy import create_engine, func, select
-    from evoharness import migrations  # noqa: F401
-    from evoharness.knowledge.models import KnowledgeClaim
-    from evoharness.models import Base, DailyReport, Outbox, Task, TwinIdentity
-    from evoharness.organization.models import (
+    from zale import migrations  # noqa: F401
+    from zale.knowledge.models import KnowledgeClaim
+    from zale.models import Base, DailyReport, Outbox, Task, TwinIdentity
+    from zale.organization.models import (
         Membership, Organization, OrganizationUnit, Position,
     )
-    from evoharness.work.models import ExecutionRun
+    from zale.work.models import ExecutionRun
 
     db_path = Path(db_path)
     if not db_path.is_file():
@@ -302,19 +304,19 @@ def _seed_deploy_db(db_path: Path, *, token_secret: str) -> dict:
     """种子一套可核对的业务库（离线）：组织图/任务/Run/知识/回执/分身凭据。"""
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
-    from evoharness import migrations  # noqa: F401
-    from evoharness.knowledge.models import KnowledgeClaim
-    from evoharness.models import Base, Outbox, OutboxStatus, Task, TaskStatus, TwinIdentity
-    from evoharness.organization.models import (
+    from zale import migrations  # noqa: F401
+    from zale.knowledge.models import KnowledgeClaim
+    from zale.models import Base, Outbox, OutboxStatus, Task, TaskStatus, TwinIdentity
+    from zale.organization.models import (
         Membership, Organization, OrganizationUnit, Position,
     )
-    from evoharness.work.models import ExecutionRun
+    from zale.work.models import ExecutionRun
 
     feishu_root = _feishu_app_dir()
     if str(feishu_root) not in sys.path:
         sys.path.insert(0, str(feishu_root))
     # 加密必须走演练密钥：显式设置环境变量，避免 oauth 退回生成真实 data/.token_key
-    old_secret = os.environ.get("FEISHU_TOKEN_SECRET")
+    old_secret = env_get("FEISHU_TOKEN_SECRET")
     os.environ["FEISHU_TOKEN_SECRET"] = token_secret
     try:
         from app.services.oauth import encrypt_token
@@ -450,7 +452,7 @@ def main(argv: list[str] | None = None) -> int:
         result = restore(Path(args.out), Path(args.target))
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
-    secret = os.environ.get("FEISHU_TOKEN_SECRET", "")
+    secret = env_get("FEISHU_TOKEN_SECRET", "")
     if not secret:
         print("演练需要 FEISHU_TOKEN_SECRET（离线测试密钥）", file=sys.stderr)
         return 2

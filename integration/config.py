@@ -1,6 +1,8 @@
 """路径与配置加载：所有集成模块共用。"""
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import os
 import sys
 from pathlib import Path
@@ -12,18 +14,18 @@ INTEGRATION = REPO / "integration"
 
 
 def _configured_path(name: str, default: Path) -> Path:
-    value = Path(os.environ.get(name) or default).expanduser()
+    value = Path(env_get(name) or default).expanduser()
     return (value if value.is_absolute() else REPO / value).resolve()
 
 
-DATA = _configured_path("EVOHARNESS_INTEGRATION_DATA", INTEGRATION / "data")
+DATA = _configured_path("ZALE_INTEGRATION_DATA", INTEGRATION / "data")
 OUTBOX = DATA / "outbox"
 INTAKE_LEDGER = DATA / "intake_ledger.json"
 LOOP_LOCK = DATA / "iterate.lock"
 REPORTS = DATA / "reports"
 
 # 与上游脚本兼容（eval/loop_source_health 等历史产物路径约定）
-UPSTREAM_LEDGER = _configured_path("EVOHARNESS_UPSTREAM_LEDGER",
+UPSTREAM_LEDGER = _configured_path("ZALE_UPSTREAM_LEDGER",
     REPO / ".zcode/workflows/evoharness-feishu-delivery/runs/SELF-ITERATE")
 
 
@@ -56,12 +58,12 @@ def venv_python() -> str:
 def server_url(env: dict | None = None) -> str:
     """Use the root server's PORT/HOST configuration; an explicit URL wins."""
     values = os.environ if env is None else env
-    host = values.get("EVOHARNESS_HOST") or values.get("HOST") or "127.0.0.1"
+    host = env_get("ZALE_HOST", env=values) or values.get("HOST") or "127.0.0.1"
     if host in {"0.0.0.0", "::"}:
         host = "127.0.0.1"
     if ":" in host and not host.startswith("["):
         host = f"[{host}]"
-    value = values.get("EVOHARNESS_SERVER_URL") or f"http://{host}:{values.get('PORT') or '8800'}"
+    value = env_get("ZALE_SERVER_URL", env=values) or f"http://{host}:{values.get('PORT') or '8800'}"
     parsed = urlsplit(value)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("invalid_server_url: expected an HTTP URL without credentials/query/fragment")
@@ -76,7 +78,7 @@ def feishu_database_path(env: dict | None = None) -> Path:
     """Resolve the same DATABASE_URL used by the Feishu service."""
     values = load_feishu_env() if env is None else env
     value = values.get("DATABASE_URL") or "sqlite:///data/agent.db"
-    from evoharness.storage import sqlite_database_path
+    from zale.storage import sqlite_database_path
     return sqlite_database_path(value, base_dir=FEISHU_AGENT)
 
 

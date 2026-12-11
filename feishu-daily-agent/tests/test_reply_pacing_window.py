@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import json
 
 from app.domain import outbox
-from evoharness.outbox_pacing import admission
+from zale.outbox_pacing import admission
 
 
 def test_incoming_reply_preserves_channel_window_without_disabling_limits(auto_mode):
@@ -35,7 +35,7 @@ def test_incoming_reply_respects_restricted_channel_hours(auto_mode, monkeypatch
 
 
 def test_explicit_all_scope_retains_common_quiet_window(auto_mode, monkeypatch):
-    monkeypatch.setenv('EVOHARNESS_OUTBOX_SCOPE', 'all')
+    monkeypatch.setenv('ZALE_OUTBOX_SCOPE', 'all')
     row = SimpleNamespace(tenant='default', kind='reply', target_type='message',
         payload_json=json.dumps({'auto': True, 'delivery_cause': 'incoming_reply'}))
     assert admission(now=datetime(2026, 12, 2, 16), policy=outbox._reply_pacing(row)) == 'quiet'

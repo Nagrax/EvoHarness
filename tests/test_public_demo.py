@@ -2,8 +2,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 import server.app as web
-from evoharness.__main__ import seed_organization
-from evoharness.api import open_api
+from zale.__main__ import seed_organization
+from zale.api import open_api
 
 
 def test_anonymous_demo_serves_the_seeded_organization(tmp_path, monkeypatch):

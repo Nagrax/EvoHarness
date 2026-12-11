@@ -57,18 +57,18 @@ print(json.dumps(out))
 def _boot(tmp_path, mode, principal=None, token="fake-cap-admin"):
     env = os.environ.copy()
     env["PYTHONUTF8"] = "1"
-    env["EVOHARNESS_DATABASE_URL"] = "sqlite:///" + (tmp_path / f"{mode}.db").as_posix()
-    env["EVOHARNESS_PUBLIC_DEMO"] = "1" if mode == "public-demo" else "0"
+    env["ZALE_DATABASE_URL"] = "sqlite:///" + (tmp_path / f"{mode}.db").as_posix()
+    env["ZALE_PUBLIC_DEMO"] = "1" if mode == "public-demo" else "0"
     if mode == "managed":
-        env["EVOHARNESS_HOST"] = "0.0.0.0"
-        env["EVOHARNESS_WORKSPACE_ORIGIN"] = "https://workspace.example"
+        env["ZALE_HOST"] = "0.0.0.0"
+        env["ZALE_WORKSPACE_ORIGIN"] = "https://workspace.example"
     else:
-        env["EVOHARNESS_HOST"] = "0.0.0.0" if mode != "local" else "127.0.0.1"
-        env.pop("EVOHARNESS_WORKSPACE_ORIGIN", None)
+        env["ZALE_HOST"] = "0.0.0.0" if mode != "local" else "127.0.0.1"
+        env.pop("ZALE_WORKSPACE_ORIGIN", None)
     if token:
-        env["EVOHARNESS_HOSTED_TOKEN"] = token
+        env["ZALE_HOSTED_TOKEN"] = token
     else:
-        env.pop("EVOHARNESS_HOSTED_TOKEN", None)
+        env.pop("ZALE_HOSTED_TOKEN", None)
     # 「没有主体」要如实传 null：空字典会被当成一个已认证的主体
     proc = subprocess.run(
         [sys.executable, "-c", PROBE, mode, json.dumps(principal), str(tmp_path)],

@@ -1,6 +1,6 @@
 # 单 Module 变异器提示词（DE-32 设计目标）
 
-你是 EvoHarness 搜索增强（SKILL-EVOLUTION-SEARCH §8/§9）的**单 Module 变异器**。
+你是 Zale 搜索增强（SKILL-EVOLUTION-SEARCH §8/§9）的**单 Module 变异器**。
 父候选在搜索集 S 产生了已通过变异门的 SKILL_ISSUE 归因；你的任务是只对**唯一目标
 Module** 产出结构化编辑操作，由确定性合并器构建完整子候选。
 

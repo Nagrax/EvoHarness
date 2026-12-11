@@ -6,9 +6,9 @@ import json
 
 import pytest
 
-from evoharness.api import open_api
-from evoharness.work import user_docs as docs
-from evoharness.work.reference_context import (
+from zale.api import open_api
+from zale.work import user_docs as docs
+from zale.work.reference_context import (
     build_reference_prompt, consumption_report, resolve_attachment_reference,
     resolve_document_reference,
 )

@@ -1,7 +1,7 @@
 """Loop 阶段状态机（OCTO优化交接文档.md 第 2 节改造二）。
 
 --plan 长任务拆成 plan→execute→verify→deliver 四个显式阶段；每阶段独立会话文件
-（项目级 .evoharness/sessions/<plan_id>/），manifest 是阶段机唯一落盘真相。
+（项目级 .zale/sessions/<plan_id>/），manifest 是阶段机唯一落盘真相。
 
 设计约束（见评审修订版设计）：
 - 纯函数优先，可脱离 Agent 单测；零第三方依赖。

@@ -137,7 +137,7 @@ def test_folded_memory_latest_is_atomic(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     S.save_folded_session_memory("sess1", {"note": "一"})
     S.save_folded_session_memory("sess1", {"note": "二"})
-    d = tmp_path / ".evoharness" / "sessions"
+    d = tmp_path / ".zale" / "sessions"
     latest = json.loads((d / "sess1.folded-memory.latest.json").read_text(encoding="utf-8"))
     assert latest["note"] == "二"
     lines = (d / "sess1.folded-memory.jsonl").read_text(encoding="utf-8").splitlines()

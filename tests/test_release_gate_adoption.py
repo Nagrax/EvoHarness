@@ -42,7 +42,7 @@ def test_adopt_passing_gate_moves_to_next_requirement():
 
 
 def test_strict_mode_requires_release_gate(monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_REQUIRE_RELEASE_GATE", "1")
+    monkeypatch.setenv("ZALE_REQUIRE_RELEASE_GATE", "1")
     certificate = _certificate(release_gate={})
     result = cert.adopt_certified_candidate(certificate=certificate)
     assert result["ok"] is False and result["error"] == "release_gate_required"

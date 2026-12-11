@@ -1,4 +1,4 @@
-"""EvoHarness Web Server — FastAPI + SSE bridge for the Agent runtime.
+"""Zale Web Server — FastAPI + SSE bridge for the Agent runtime.
 
 不改动 agents/ 核心代码：Agent 的所有终端输出都经过 agents.ui 的打印函数，
 而 agent.py 以 `from agents.ui import ...` 方式导入了这些函数。这里在
@@ -7,6 +7,8 @@ agents.agent 命名空间里原地替换它们，把助手文本流 / 工具调�
 """
 
 from __future__ import annotations
+
+from zale.compat import env_get, state_root
 
 import asyncio
 import contextvars
@@ -26,7 +28,7 @@ from uuid import uuid4
 
 from dotenv import find_dotenv, load_dotenv
 
-from evoharness.redaction import redact, redact_data
+from zale.redaction import redact, redact_data
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
@@ -46,7 +48,7 @@ from agents.session import is_safe_session_id, load_session  # noqa: E402
 # ---------------------------------------------------------------------------
 
 _current_queue: contextvars.ContextVar[asyncio.Queue | None] = contextvars.ContextVar(
-    "evoharness_event_queue", default=None
+    "zale_event_queue", default=None
 )
 
 
@@ -129,13 +131,13 @@ def _jsonable(value):
 # ---------------------------------------------------------------------------
 # Linger 的 task-sidebar 里，agentActivity 读 Runtime 的实时事件流，
 # taskActivity 读「某条消息触发的任务执行链」（/messages/{id}/activities）。
-# EvoHarness 以前只有 SSE 里的瞬时事件，面板只能显示静态身份信息 —— 这就是
+# Zale 以前只有 SSE 里的瞬时事件，面板只能显示静态身份信息 —— 这就是
 # 用户说的「鸡肋」。现在把每轮的执行链按 turn 落盘：一个 turn 属于一条用户
 # 消息，链上是这次回答产生的工具调用、子代理、错误与耗时。
 
 from datetime import datetime, timezone  # noqa: E402
 
-ACTIVITY_DIR = Path.home() / ".evoharness" / "activity"
+ACTIVITY_DIR = state_root(Path.home()) / "activity"
 ACTIVITY_MAX_TURNS = 40          # 每个会话保留最近 40 轮
 ACTIVITY_MAX_RECORDS = 400       # 每轮最多 400 条记录
 _ACTIVITY_LOCKS: dict[str, asyncio.Lock] = {}
@@ -314,13 +316,13 @@ def _clean(value: str | None) -> str | None:
 
 
 def _resolve_api_config() -> tuple[str | None, str | None, bool]:
-    generic_key = _clean(os.environ.get("APIKEY")) or _clean(os.environ.get("EVOHARNESS_API_KEY"))
-    anthropic_key = _clean(os.environ.get("ANTHROPIC_API_KEY"))
-    openai_key = _clean(os.environ.get("OPENAI_API_KEY"))
+    generic_key = _clean(env_get("APIKEY")) or _clean(env_get("ZALE_API_KEY"))
+    anthropic_key = _clean(env_get("ANTHROPIC_API_KEY"))
+    openai_key = _clean(env_get("OPENAI_API_KEY"))
 
-    generic_base = _clean(os.environ.get("API")) or _clean(os.environ.get("EVOHARNESS_API_BASE"))
-    anthropic_base = _clean(os.environ.get("ANTHROPIC_BASE_URL"))
-    openai_base = _clean(os.environ.get("OPENAI_BASE_URL"))
+    generic_base = _clean(env_get("API")) or _clean(env_get("ZALE_API_BASE"))
+    anthropic_base = _clean(env_get("ANTHROPIC_BASE_URL"))
+    openai_base = _clean(env_get("OPENAI_BASE_URL"))
 
     base = generic_base or openai_base or anthropic_base
     key = generic_key or openai_key or anthropic_key
@@ -333,7 +335,7 @@ def _resolve_api_config() -> tuple[str | None, str | None, bool]:
 
 
 API_BASE, API_KEY, USE_OPENAI = _resolve_api_config()
-MODEL = _clean(os.environ.get("MODEL")) or "deepseek-chat"
+MODEL = _clean(env_get("MODEL")) or "deepseek-chat"
 
 # 服务端推理强度档位（FE-R3-02 数据链路）。取值集合与前端 REASONING_EFFORT_TEXT
 # 一致；空串表示「服务端无档位配置」，前端据此只显示模型名。
@@ -353,18 +355,18 @@ def _server_reasoning_effort() -> str:
 
 
 def _env_flag(name: str, default: bool = False) -> bool:
-    raw = os.environ.get(name)
+    raw = env_get(name)
     if raw is None:
         return default
     return raw.strip().lower() in ("1", "true", "yes", "on")
 
 
 def _resolve_bind_host() -> str:
-    """运行时绑定地址：EVOHARNESS_HOST > HOST > （有 PORT 则 0.0.0.0，否则本地回环）。"""
+    """运行时绑定地址：ZALE_HOST > HOST > （有 PORT 则 0.0.0.0，否则本地回环）。"""
     return (
-        _clean(os.environ.get("EVOHARNESS_HOST"))
-        or _clean(os.environ.get("HOST"))
-        or ("0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
+        _clean(env_get("ZALE_HOST"))
+        or _clean(env_get("HOST"))
+        or ("0.0.0.0" if env_get("PORT") else "127.0.0.1")
     )
 
 
@@ -390,17 +392,17 @@ def _is_local_host(host: str | None) -> bool:
 # - ALLOW_SERVER_KEY：请求未带 api_key 时是否允许回落服务端 .env 的共享额度（默认否）。
 # - AUTO_CONFIRM：Web 模式下工具确认是否恒自动批准。默认值随绑定地址变化：本地回环绑定
 #   （127.0.0.1）默认开启以保持本地可用；对外绑定（如 Docker 的 HOST=0.0.0.0）默认关闭，
-#   避免「暴露在外 + 无鉴权 + 自动批准工具」的组合风险。EVOHARNESS_AUTO_CONFIRM 显式覆盖。
+#   避免「暴露在外 + 无鉴权 + 自动批准工具」的组合风险。ZALE_AUTO_CONFIRM 显式覆盖。
 # - LOCAL_NO_KEY_OK：api_base 指向本地/回环时是否允许不带 key（本地 Ollama 等免 key 部署）。
-# - CORS：默认只放行本机来源；EVOHARNESS_CORS_ORIGINS 显式配置，设为 * 恢复通配。
-ALLOW_SERVER_KEY = _env_flag("EVOHARNESS_ALLOW_SERVER_KEY", default=False)
+# - CORS：默认只放行本机来源；ZALE_CORS_ORIGINS 显式配置，设为 * 恢复通配。
+ALLOW_SERVER_KEY = _env_flag("ZALE_ALLOW_SERVER_KEY", default=False)
 BIND_HOST = _resolve_bind_host()
-AUTO_CONFIRM = _env_flag("EVOHARNESS_AUTO_CONFIRM", default=_is_local_host(BIND_HOST))
+AUTO_CONFIRM = _env_flag("ZALE_AUTO_CONFIRM", default=_is_local_host(BIND_HOST))
 # 是否由 env 显式指定 AUTO_CONFIRM：显式值优先，否则请求期会按真实绑定地址再修正一次
 # （修复 BIND_HOST 由 env 推导、与 `uvicorn --host 0.0.0.0` 实际监听地址脱节的问题）。
-_AUTO_CONFIRM_EXPLICIT = os.environ.get("EVOHARNESS_AUTO_CONFIRM") is not None
-LOCAL_NO_KEY_OK = _env_flag("EVOHARNESS_ALLOW_LOCAL_NO_KEY", default=True)
-_CORS_ENV = _clean(os.environ.get("EVOHARNESS_CORS_ORIGINS"))
+_AUTO_CONFIRM_EXPLICIT = env_get("ZALE_AUTO_CONFIRM") is not None
+LOCAL_NO_KEY_OK = _env_flag("ZALE_ALLOW_LOCAL_NO_KEY", default=True)
+_CORS_ENV = _clean(env_get("ZALE_CORS_ORIGINS"))
 if _CORS_ENV == "*":
     CORS_ORIGINS: list[str] = ["*"]
     CORS_ORIGIN_REGEX: str | None = None
@@ -422,7 +424,7 @@ RUNNING: dict[str, bool] = {}
 # ─── 会话注册表容量与 TTL（W07）─────────────────────────────
 # 三个 dict（AGENTS/LOCKS/RUNNING）原本无上限无过期：每个新 session_id 永久驻留，
 # 长时间运行 = 内存与锁对象无界增长。TTL 淘汰只清**内存态**；会话历史在磁盘
-# （~/.evoharness/sessions/<id>.json），淘汰后仍可经 load_session 恢复。
+# （~/.zale/sessions/<id>.json），淘汰后仍可经 load_session 恢复。
 SESSION_TTL_SECONDS = 6 * 3600        # 6 小时无活动即淘汰
 SESSION_MAX_ALIVE = 200               # 硬上限：超过时最久未活动的先淘汰
 _SESSION_LAST_SEEN: dict[str, float] = {}
@@ -474,7 +476,7 @@ def _evict_stale_sessions(max_alive: int = SESSION_MAX_ALIVE,
         _SESSION_LAST_SEEN.pop(sid, None)
     return evicted
 
-app = FastAPI(title="EvoHarness")
+app = FastAPI(title="Zale")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
@@ -531,28 +533,28 @@ def _is_exposed_bind(host: str | None) -> bool:
 # local-single-user：回环绑定，单用户本机使用；无账号体系，保留既有保护。
 # hosted：对外绑定（0.0.0.0/::/非回环 IP）。此模式下：
 #   · 管理写端点（skill tier 晋级/回退、repair apply、stop 别人 session）必须带认证；
-#   · 未配置 EVOHARNESS_HOSTED_TOKEN 时拒绝启动（fail-closed），不静默降级。
+#   · 未配置 ZALE_HOSTED_TOKEN 时拒绝启动（fail-closed），不静默降级。
 DEPLOYMENT_MODE = "hosted" if _is_exposed_bind(_resolve_bind_host()) else "local-single-user"
-HOSTED_TOKEN = (os.environ.get("EVOHARNESS_HOSTED_TOKEN") or "").strip()
-_HOSTED_TOKEN_EXPLICIT = os.environ.get("EVOHARNESS_HOSTED_TOKEN") is not None
+HOSTED_TOKEN = (env_get("ZALE_HOSTED_TOKEN") or "").strip()
+_HOSTED_TOKEN_EXPLICIT = env_get("ZALE_HOSTED_TOKEN") is not None
 
 
 # ─── token→主体映射注册表（R01）────────────────────────────────
 # hosted 模式下 /api/work/* 的操作者身份（Principal）只来自受信 token：
-#   · env 配置：EVOHARNESS_HOSTED_PRINCIPALS = JSON {"<token>": {"subject": "...",
+#   · env 配置：ZALE_HOSTED_PRINCIPALS = JSON {"<token>": {"subject": "...",
 #     "org_ids": [...], "admin": false}}（部署期注册；解析失败忽略并 fail-closed）；
 #   · 测试/部署可直接改 HOSTED_PRINCIPALS；
 #   · 未注册的共享 HOSTED_TOKEN 回落为管理员主体（沿用既有共享 token 语义）。
-# 正文 actor_id/grantee_id 不再作为权限主体，只能作为声明被校验（evoharness/api.py
+# 正文 actor_id/grantee_id 不再作为权限主体，只能作为声明被校验（zale/api.py
 # 的 Principal 绑定通道）。
 def _load_hosted_principals() -> dict[str, dict]:
-    raw = os.environ.get("EVOHARNESS_HOSTED_PRINCIPALS") or ""
+    raw = env_get("ZALE_HOSTED_PRINCIPALS") or ""
     if not raw.strip():
         return {}
     try:
         data = json.loads(raw)
     except ValueError:
-        print("[hosted] EVOHARNESS_HOSTED_PRINCIPALS 不是合法 JSON，忽略（fail-closed）")
+        print("[hosted] ZALE_HOSTED_PRINCIPALS 不是合法 JSON，忽略（fail-closed）")
         return {}
     if not isinstance(data, dict):
         return {}
@@ -611,7 +613,7 @@ def _require_hosted_admin(request: Request, session_id: str | None = None) -> di
     if not token or not (token == HOSTED_TOKEN or token in HOSTED_PRINCIPALS):
         return {
             "ok": False,
-            "error": "hosted 模式管理操作需要认证（Authorization: Bearer <EVOHARNESS_HOSTED_TOKEN>）",
+            "error": "hosted 模式管理操作需要认证（Authorization: Bearer <ZALE_HOSTED_TOKEN>）",
             "deploymentMode": DEPLOYMENT_MODE,
         }
     principal = HOSTED_PRINCIPALS.get(token)
@@ -619,7 +621,7 @@ def _require_hosted_admin(request: Request, session_id: str | None = None) -> di
         return {
             "ok": False,
             "error": "hosted 模式管理操作需要管理员主体"
-                     "（admin=true 的注册 token 或共享 EVOHARNESS_HOSTED_TOKEN）",
+                     "（admin=true 的注册 token 或共享 ZALE_HOSTED_TOKEN）",
             "reason_code": "admin_required",
             "deploymentMode": DEPLOYMENT_MODE,
         }
@@ -665,14 +667,14 @@ def _work_gate(request: Request) -> "tuple[dict | None, JSONResponse | None]":
             content={
                 "ok": False,
                 "error": "hosted 模式访问工作台需要认证"
-                         "（Authorization: Bearer <已注册主体 token 或 EVOHARNESS_HOSTED_TOKEN>）",
+                         "（Authorization: Bearer <已注册主体 token 或 ZALE_HOSTED_TOKEN>）",
                 "deploymentMode": DEPLOYMENT_MODE,
             },
         )
     return principal, None
 
 
-PUBLIC_DEMO = _env_flag("EVOHARNESS_PUBLIC_DEMO")
+PUBLIC_DEMO = _env_flag("ZALE_PUBLIC_DEMO")
 _PUBLIC_DEMO_READS = frozenset({
     "/", "/api/health", "/api/work/schema", "/api/work/view", "/api/work/item",
     "/api/work/capabilities",
@@ -717,7 +719,7 @@ def _effective_auto_confirm(server) -> bool:
 
     BIND_HOST 由 env 推导，与 `uvicorn server.app:app --host 0.0.0.0` 的实际监听地址
     可能脱节：此时 env 推导出 127.0.0.1、AUTO_CONFIRM 默认 True，但服务其实已对外暴露。
-    因此对真实为对外/通配绑定的请求，若未显式设置 EVOHARNESS_AUTO_CONFIRM，强制关闭自动批准。
+    因此对真实为对外/通配绑定的请求，若未显式设置 ZALE_AUTO_CONFIRM，强制关闭自动批准。
     """
     if _AUTO_CONFIRM_EXPLICIT:
         return AUTO_CONFIRM
@@ -728,13 +730,13 @@ def _effective_auto_confirm(server) -> bool:
 
 
 # hosted 模式 fail-closed：无认证凭据时拒绝启动，而不是把管理写入口裸露在外。
-# 显式 env EVOHARNESS_ALLOW_UNAUTHED_HOSTED=1 可绕过（仅限明确知道风险的内网部署）。
+# 显式 env ZALE_ALLOW_UNAUTHED_HOSTED=1 可绕过（仅限明确知道风险的内网部署）。
 if DEPLOYMENT_MODE == "hosted" and not HOSTED_TOKEN \
-        and not _env_flag("EVOHARNESS_ALLOW_UNAUTHED_HOSTED"):
+        and not _env_flag("ZALE_ALLOW_UNAUTHED_HOSTED"):
     raise SystemExit(
-        "hosted 模式（对外绑定）未配置 EVOHARNESS_HOSTED_TOKEN：管理写端点（skill 晋级/"
+        "hosted 模式（对外绑定）未配置 ZALE_HOSTED_TOKEN：管理写端点（skill 晋级/"
         "repair/stop）会暴露给任何能访问端口的人。请设置 token，或改用回环绑定（local 模式），"
-        "或显式设置 EVOHARNESS_ALLOW_UNAUTHED_HOSTED=1 确认接受风险。"
+        "或显式设置 ZALE_ALLOW_UNAUTHED_HOSTED=1 确认接受风险。"
     )
 
 
@@ -742,7 +744,7 @@ def _resolve_request_config(api_base: str | None, api_key: str | None, model: st
                             secret_ref: str | None = None, principal=None):
     """用户自带配置（BYOK）优先；缺失时回落到服务端 .env 配置。
 
-    服务端共享额度回落需显式开启 EVOHARNESS_ALLOW_SERVER_KEY=1，否则缺失 BYOK 时
+    服务端共享额度回落需显式开启 ZALE_ALLOW_SERVER_KEY=1，否则缺失 BYOK 时
     不静默使用服务端 API_KEY（返回 None，由调用方拒绝）。
 
     EH-12：``secret_ref`` 优先于 ``api_key``。引用由服务端解密，明文只在进程内传给
@@ -767,7 +769,7 @@ def _resolve_request_config(api_base: str | None, api_key: str | None, model: st
 def _secret_ref_value(secret_id: str, *, principal=None):
     """EH-12：从加密存储取出一个凭据值。取不到返回 None，从不抛给调用方。"""
     try:
-        from evoharness.credentials import SecretError, SecretRef, SecretStore, default_root
+        from zale.credentials import SecretError, SecretRef, SecretStore, default_root
         store = SecretStore(default_root())
         record = store.describe(secret_id)
         subject = str((principal or {}).get("subject") or "") or record["subject"]
@@ -823,7 +825,7 @@ def _config_fingerprint(base: str | None, key: str | None, name: str | None) -> 
 def _web_sdk_client(base: str | None, key: str | None, name: str,
                     use_openai: bool):
     """DE-15：组织模式 Web chat 必须经预算网关；本地模式保持原直连。"""
-    from evoharness.governance import chat_budget
+    from zale.governance import chat_budget
     if not chat_budget.budget_enforced():
         return None
     try:
@@ -841,7 +843,7 @@ def _agent_instructions_subject(principal) -> str:
 
 def read_agent_instructions(principal) -> str:
     """读这个主体的 Agent 指令；读不到（库未配置等）按空处理，不打断聊天。"""
-    from evoharness.work.agent_instructions import read_instructions
+    from zale.work.agent_instructions import read_instructions
 
     try:
         with _docs_session() as session:
@@ -856,7 +858,7 @@ def read_runtime_preference(principal) -> dict:
     与 ``read_agent_instructions`` 同样的容错口径：Runtime 设置是增强项，
     库不可用时聊天必须照常跑（回落到 .env 的 MODEL）。
     """
-    from evoharness.work.agent_runtime import read_preference
+    from zale.work.agent_runtime import read_preference
 
     try:
         with _docs_session() as session:
@@ -867,8 +869,8 @@ def read_runtime_preference(principal) -> dict:
 
 def _byok_secret_refs(principal):
     """遍历这个主体的凭据，产出 provider=byok 的 SecretRef（跳过已撤销）。"""
-    from evoharness.credentials import SecretRef
-    from evoharness.work.agent_runtime import BYOK_PROVIDER
+    from zale.credentials import SecretRef
+    from zale.work.agent_runtime import BYOK_PROVIDER
 
     store, error = _credential_store_or_error()
     if error:
@@ -891,7 +893,7 @@ def read_byok_credential(principal):
     BYOK 的 API 密钥只进加密库（provider="byok"），不进 SystemState KV 表；
     取用走 ``store.use`` 的单次回调，明文不出这个函数。
     """
-    from evoharness.credentials import SecretError
+    from zale.credentials import SecretError
 
     for store, subject, ref in _byok_secret_refs(principal):
         try:
@@ -965,7 +967,7 @@ def _get_agent(session_id: str, permission_mode: str, api_base: str | None = Non
         sdk_client=_web_sdk_client(base, key, name, use_openai),
         append_system_prompt=instructions,
     )
-    # Web 会话 id 对齐落盘文件名，重启后可从 ~/.evoharness/sessions/<id>.json 恢复
+    # Web 会话 id 对齐落盘文件名，重启后可从 ~/.zale/sessions/<id>.json 恢复
     agent.session_id = session_id
     saved = load_session(session_id)
     if saved:
@@ -1046,10 +1048,10 @@ class StopRequest(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Skills 观测台：只读聚合 .evoharness/skill-evolution/ 审计产物，不重写核心逻辑
+# Skills 观测台：只读聚合 .zale/skill-evolution/ 审计产物，不重写核心逻辑
 # ---------------------------------------------------------------------------
 
-EVOLUTION_DIR = ROOT / ".evoharness" / "skill-evolution"
+EVOLUTION_DIR = state_root(ROOT) / "skill-evolution"
 ONLINE_EVAL_DIR = EVOLUTION_DIR / "online-eval"
 
 # 六门槛中文名（顺序：证据量三项 + 质量三项）
@@ -1185,7 +1187,7 @@ def _feishu_scopes(message: str) -> list[str]:
 # ═══════════ 语音输入（ASR）═══════════
 # Linger 的 voice-mode 是 ASR → 实时草稿 → 可编辑 → 发送。这里只做 ASR：
 # 返回文本，前端填进输入框由用户改完再发。不自动发送、不静默改用户输入。
-_VOICE_DIR = Path.home() / ".evoharness" / "voice"
+_VOICE_DIR = state_root(Path.home()) / "voice"
 _WHISPER_MODEL = None
 _WHISPER_LOCK = None
 
@@ -1260,13 +1262,13 @@ async def voice_transcribe(req: VoiceRequest):
 
 
 # ── 语音转写后端（Linger 的语音要配 Soniox / xAI 密钥才可用；这里对应两种来源）──
-#   EVOHARNESS_ASR_URL          OpenAI 兼容转写接口的完整地址（…/audio/transcriptions）
-#   EVOHARNESS_ASR_MODEL        模型名，默认 whisper-1
-#   EVOHARNESS_ASR_API_KEY      密钥，缺省复用 API_KEY
+#   ZALE_ASR_URL          OpenAI 兼容转写接口的完整地址（…/audio/transcriptions）
+#   ZALE_ASR_MODEL        模型名，默认 whisper-1
+#   ZALE_ASR_API_KEY      密钥，缺省复用 API_KEY
 # 都没配时回落本机 Whisper（需要 whisper + ffmpeg）。
-_ASR_URL = _clean(os.environ.get("EVOHARNESS_ASR_URL"))
-_ASR_MODEL = _clean(os.environ.get("EVOHARNESS_ASR_MODEL")) or "whisper-1"
-_ASR_KEY = _clean(os.environ.get("EVOHARNESS_ASR_API_KEY")) or API_KEY
+_ASR_URL = _clean(env_get("ZALE_ASR_URL"))
+_ASR_MODEL = _clean(env_get("ZALE_ASR_MODEL")) or "whisper-1"
+_ASR_KEY = _clean(env_get("ZALE_ASR_API_KEY")) or API_KEY
 
 
 def _local_asr_available() -> bool:
@@ -1289,7 +1291,7 @@ def _transcribe_remote(raw: bytes, fmt: str, language: str) -> dict:
     import urllib.request
 
     ext = fmt if fmt in {"wav", "m4a", "ogg", "mp3", "webm"} else "webm"
-    boundary = "----evoharness" + os.urandom(8).hex()
+    boundary = "----zale" + os.urandom(8).hex()
     head = (f'--{boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\n{_ASR_MODEL}\r\n').encode()
     if language:
         head += (f'--{boundary}\r\nContent-Disposition: form-data; name="language"\r\n\r\n{language}\r\n').encode()
@@ -1683,7 +1685,7 @@ async def skills_overview():
 
 # ---------------------------------------------------------------------------
 # 本机技能导入：把用户粘贴/选择的 SKILL.md 正文写成用户级技能
-# （~/.evoharness/skills/<name>/SKILL.md）。工作区账号走
+# （~/.zale/skills/<name>/SKILL.md）。工作区账号走
 # /api/access/skills/import，按组织 / 空间 / 本人范围生成文件头。
 # ---------------------------------------------------------------------------
 
@@ -1710,8 +1712,8 @@ async def skills_import(body: SkillImportRequest):
     if not content.strip():
         return JSONResponse(status_code=400, content={"ok": False, "reason_code": "skill_content_required"})
     description = re.sub(r"\s+", " ", re.sub(r"[:#\"'{}[\]&*!|>%@`]", " ", body.description)).strip()[:500]
-    configured = os.getenv("EVOHARNESS_SKILLS_ROOT", "").strip()
-    root = Path(configured) if configured else Path.home() / ".evoharness" / "skills"
+    configured = env_get("ZALE_SKILLS_ROOT", "").strip()
+    root = Path(configured) if configured else state_root(Path.home()) / "skills"
     directory = _skill_io_path(root / name)
     target = directory / "SKILL.md"
     if target.is_file():
@@ -1741,10 +1743,10 @@ class RepairRequest(BaseModel):
 
 
 def _allowed_repair_roots() -> list[Path]:
-    """修复端点允许的 skills 根：项目级 + 用户级 .evoharness/skills。"""
+    """修复端点允许的 skills 根：项目级 + 用户级 .zale/skills。"""
     return [
-        Path.cwd() / ".evoharness" / "skills",
-        Path.home() / ".evoharness" / "skills",
+        state_root(Path.cwd()) / "skills",
+        state_root(Path.home()) / "skills",
     ]
 
 
@@ -1774,7 +1776,7 @@ async def repair_suggest(req: RepairRequest):
     from agents.skill_repair import build_repair_suggestion
 
     if not _is_allowed_repair_file(req.file):
-        return {"available": False, "why": "文件不在允许的 skills 目录内（仅支持 .evoharness/skills 下的 .md）"}
+        return {"available": False, "why": "文件不在允许的 skills 目录内（仅支持 .zale/skills 下的 .md）"}
     suggestion = build_repair_suggestion(req.file, req.event, req.reason)
     return suggestion
 
@@ -1787,7 +1789,7 @@ async def repair_apply(req: RepairRequest, request: Request):
     if denied:
         return JSONResponse(status_code=_admin_denial_status(denied), content=denied)
     if not _is_allowed_repair_file(req.file):
-        return {"ok": False, "error": "文件不在允许的 skills 目录内（仅支持 .evoharness/skills 下的 .md）"}
+        return {"ok": False, "error": "文件不在允许的 skills 目录内（仅支持 .zale/skills 下的 .md）"}
     kind = _classify(req.event, req.reason)
     result = apply_repair(req.file, kind)
     if result.get("ok"):
@@ -2034,7 +2036,7 @@ def _resolve_chat_references(req: "ChatRequest", request: Request):
     *reported*, never silently dropped: the model is told the reference failed,
     and the client gets a machine-readable reason_code.
     """
-    from evoharness.work.reference_context import (
+    from zale.work.reference_context import (
         build_reference_prompt, consumption_report, resolve_attachment_reference,
         resolve_document_reference,
     )
@@ -2105,14 +2107,14 @@ async def chat(req: ChatRequest, request: Request):
         secret_value = (_secret_ref_value(req.api_secret_ref, principal=_principal)
                         if req.api_secret_ref else None)
         req_key = (req.api_key or "").strip() or (secret_value or "")
-        # 本地/回环 api_base（如本地 Ollama）通常免 key：允许不带 key（EVOHARNESS_ALLOW_LOCAL_NO_KEY 可关）。
+        # 本地/回环 api_base（如本地 Ollama）通常免 key：允许不带 key（ZALE_ALLOW_LOCAL_NO_KEY 可关）。
         local_base = LOCAL_NO_KEY_OK and _is_local_api_base((req.api_base or "").strip() or API_BASE)
         if not req_key and not (ALLOW_SERVER_KEY and API_KEY) and not local_base:
             # BYOK 缺失且未显式开启服务端共享额度回落：拒绝，不静默计费服务端 key
             if req.api_secret_ref:
                 reason = "凭据引用无效或已失效，请在模型设置中重新保存"
             elif API_KEY and not ALLOW_SERVER_KEY:
-                reason = "服务端已配置共享额度，但默认不再回落使用（EVOHARNESS_ALLOW_SERVER_KEY=1 可显式开启）"
+                reason = "服务端已配置共享额度，但默认不再回落使用（ZALE_ALLOW_SERVER_KEY=1 可显式开启）"
             else:
                 reason = "服务端未配置模型 key"
             yield _sse({"type": "error", "data": redact(
@@ -2213,7 +2215,7 @@ async def chat(req: ChatRequest, request: Request):
 
 # SSE 事件类型里**唯一**允许原样保留「类哈希长串」的是 ``text``：它是模型正文
 # 增量，本仓库界面天然会显示 40 位 commit / sha256，把裸 hex 当密钥吞掉属于误伤
-# （正文里的 ``sk-*`` / ``Bearer`` / EVOHARNESS_* 赋值仍会被替换）。
+# （正文里的 ``sk-*`` / ``Bearer`` / ZALE_* 赋值仍会被替换）。
 # 其余**全部**事件（error/warn/info/tool_result/tool_call/cost/done/references…）
 # 一律走完整规则——那才是凭据最容易回显的位置，不能为了显示好看放松。
 # 注意：**落盘**（活动链）始终走完整规则，界面显示宽松、磁盘记录严格。
@@ -2223,7 +2225,7 @@ _SSE_ALLOW_HASH_LIKE = frozenset({"text"})
 def _redact_sse_event(payload: dict) -> dict:
     """SSE 推送前的唯一脱敏入口（``_sse`` 内部调用，单点收口无分支可绕过）。
 
-    见 ``evoharness/redaction.py`` 的模块 docstring：所有 ``yield _sse(...)``
+    见 ``zale/redaction.py`` 的模块 docstring：所有 ``yield _sse(...)``
     ——包括 agent ``_emit`` 主事件流、未配置 key 的提示、``chat_task`` 异常、
     finally 排空队列——都会经过这里，避免"某个分支忘了套 redact"的漏点。
     """
@@ -2238,7 +2240,7 @@ def _sse(payload: dict) -> str:
 
 
 # ---------------------------------------------------------------------------
-# DE-28 工作台：统一走 evoharness/api.py 契约层，不在 Web 层重复业务判定。
+# DE-28 工作台：统一走 zale/api.py 契约层，不在 Web 层重复业务判定。
 # 数据库未配置时返回可读信封（database_not_configured），不假装空数据。
 # ---------------------------------------------------------------------------
 
@@ -2256,12 +2258,12 @@ def _get_work_api():
     if _WORK_API is not None:
         return _WORK_API
     try:
-        from evoharness.config import resolve_config
+        from zale.config import resolve_config
         config = resolve_config()
     except ValueError:
         raise _WorkUnavailable("database_not_configured") from None
     try:
-        from evoharness.api import open_api
+        from zale.api import open_api
     except Exception as error:  # noqa: BLE001 — 运行时缺依赖要可见
         raise _WorkUnavailable("runtime_unavailable",
                                f"{type(error).__name__}: {error}") from None
@@ -2366,7 +2368,7 @@ def work_dispatch(op: str, params: dict, principal=None) -> dict:
             kwargs["principal"] = principal
         return method(**kwargs)
     except ValueError as error:
-        from evoharness.api import WorkApi
+        from zale.api import WorkApi
         return WorkApi._convert(error)
 
 
@@ -2413,7 +2415,7 @@ class CredentialRef(BaseModel):
 
 
 def _credential_store_or_error():
-    from evoharness.credentials import SecretError, SecretStore, default_root
+    from zale.credentials import SecretError, SecretStore, default_root
     try:
         return SecretStore(default_root()), None
     except SecretError as exc:
@@ -2435,7 +2437,7 @@ async def credentials_save(request: Request, payload: CredentialSave):
     store, error = _credential_store_or_error()
     if error:
         return error
-    from evoharness.credentials import SecretError
+    from zale.credentials import SecretError
     try:
         from datetime import datetime
         expires = datetime.fromisoformat(payload.expires_at) if payload.expires_at else None
@@ -2475,7 +2477,7 @@ async def credentials_revoke(request: Request, payload: CredentialRef):
     store, error = _credential_store_or_error()
     if error:
         return error
-    from evoharness.credentials import SecretError
+    from zale.credentials import SecretError
     try:
         record = store.revoke(payload.secret_id, subject=subject)
     except SecretError as exc:
@@ -2615,7 +2617,7 @@ async def work_op(req: WorkOpRequest, request: Request):
 
 
 # ─── DE-43 组织视图：org/position/goal/task/run/artifact 引用与 reason/next_action ───
-# 只读投影走同一 evoharness.api 契约层（org_view 复用 WorkApi 的唯一展示态映射，
+# 只读投影走同一 zale.api 契约层（org_view 复用 WorkApi 的唯一展示态映射，
 # 不在 Web 层生成第二份状态）；数据库未配置时同样给可读降级信封。
 
 @app.get("/api/work/org")
@@ -2640,7 +2642,7 @@ async def work_org_view(request: Request, org: str = ""):
             "next_action": "configure_evo_harness_database_url",
             "evidence_refs": [],
         }
-    from evoharness.__main__ import org_view
+    from zale.__main__ import org_view
     result = org_view(api, org_id=org, principal=principal)
     if getattr(getattr(request, "state", None), "workspace_principal", None) \
             and isinstance(result, dict) and result.get("ok"):
@@ -2651,7 +2653,7 @@ async def work_org_view(request: Request, org: str = ""):
 def _name_workspace_members(api, memberships) -> None:
     """工作区的人类成员在成员表里只有内部 subject；补上账号用户名，界面才不必把 ID 当名字显示。"""
     from sqlalchemy import select
-    from evoharness.organization.access import Account
+    from zale.organization.access import Account
 
     if not isinstance(memberships, list):
         return
@@ -2680,7 +2682,7 @@ async def index():
 
 # 前端静态资源：字体（Geist Variable / Noto Sans SC Variable 的 woff2 分片）
 # 与 css。Linger 把这两套可变字体打包进构建产物（@fontsource-variable/geist、
-# @fontsource-variable/noto-sans-sc），EvoHarness 直接沿用同一批文件，
+# @fontsource-variable/noto-sans-sc），Zale 直接沿用同一批文件，
 # 否则中文会回落到系统字体，与 Linger 的字形和字宽对不上。
 _FRONTEND_ASSETS = ROOT / "frontend" / "assets"
 
@@ -2697,7 +2699,7 @@ async def frontend_asset(asset_path: str):
     return FileResponse(target)
 
 
-WORKSPACE_MANAGED = bool(os.getenv("EVOHARNESS_WORKSPACE_ORIGIN", "").strip())
+WORKSPACE_MANAGED = bool(env_get("ZALE_WORKSPACE_ORIGIN", "").strip())
 if WORKSPACE_MANAGED:
     if PUBLIC_DEMO:
         raise RuntimeError("Managed workspace and public demo must use separate instances")
@@ -2763,7 +2765,7 @@ def _unique_by(items, key, fallback=""):
 #   - 周报起点取周一，区间 start..start+6（wiki-period-reports.ts:22,85-91）
 #   - 列表不带正文，正文再取一次（memory-browser.ts:61-64）
 #
-# EvoHarness 的数据源是飞书子服务 SQLite 的 daily_reports 表（只读）。
+# Zale 的数据源是飞书子服务 SQLite 的 daily_reports 表（只读）。
 # 这里保留 /api/daily/latest 兼容，另加：
 #   GET /api/daily/days?limit=  -> 按 logical_date 倒序的日期列表（无 sections 明细）
 #   GET /api/daily?date=        -> 指定日期的一份日报（date 空则最新）
@@ -2981,8 +2983,8 @@ def _docs_session():
         return api._app.transaction()
     except _WorkUnavailable:
         pass
-    from evoharness.application import Application
-    from evoharness.config import resolve_config
+    from zale.application import Application
+    from zale.config import resolve_config
     config = resolve_config()
     url = getattr(config, "database_url", "") or ""
     if not url:
@@ -3001,7 +3003,7 @@ async def docs_list(request: Request, org: str = "", space: str = "", limit: int
     principal, denied = _work_gate(request)
     if denied is not None:
         return denied
-    from evoharness.work.user_docs import list_documents, DocumentError
+    from zale.work.user_docs import list_documents, DocumentError
     try:
         with _docs_session() as session:
             items = list_documents(session, org_id=org.strip(), space_id=space.strip(),
@@ -3034,7 +3036,7 @@ async def docs_tree(request: Request, org: str = "", space: str = "", limit: int
     principal, denied = _work_gate(request)
     if denied is not None:
         return denied
-    from evoharness.work.user_docs import document_tree, DocumentError
+    from zale.work.user_docs import document_tree, DocumentError
     try:
         with _docs_session() as session:
             tree = document_tree(session, org_id=org.strip(), space_id=space.strip(),
@@ -3056,7 +3058,7 @@ async def docs_tree_action(request: Request, payload: DocTreeAction):
     principal, denied = _work_gate(request)
     if denied is not None:
         return denied
-    from evoharness.work.user_docs import (
+    from zale.work.user_docs import (
         DocumentError, create_folder, move_document, rename_document)
     action = (payload.action or "").strip()
     try:
@@ -3098,7 +3100,7 @@ async def agent_instructions_get(request: Request):
     principal, denied = _work_gate(request)
     if denied is not None:
         return denied
-    from evoharness.work.agent_instructions import read_instructions
+    from zale.work.agent_instructions import read_instructions
 
     subject = _agent_instructions_subject(principal)
     try:
@@ -3116,7 +3118,7 @@ async def agent_instructions_save(request: Request, payload: AgentInstructionsWr
     principal, denied = _work_gate(request)
     if denied is not None:
         return denied
-    from evoharness.work.agent_instructions import InstructionsError, write_instructions
+    from zale.work.agent_instructions import InstructionsError, write_instructions
 
     subject = _agent_instructions_subject(principal)
     try:
@@ -3153,7 +3155,7 @@ async def agent_runtime_get(request: Request):
     principal, denied = _work_gate(request)
     if denied is not None:
         return denied
-    from evoharness.work.agent_runtime import read_preference
+    from zale.work.agent_runtime import read_preference
 
     subject = _agent_instructions_subject(principal)
     defaults = _runtime_defaults()
@@ -3188,7 +3190,7 @@ async def agent_runtime_save(request: Request, payload: AgentRuntimeWrite):
     principal, denied = _work_gate(request)
     if denied is not None:
         return denied
-    from evoharness.work.agent_runtime import (
+    from zale.work.agent_runtime import (
         RuntimePreferenceError,
         write_preference,
     )
@@ -3232,8 +3234,8 @@ async def agent_runtime_save(request: Request, payload: AgentRuntimeWrite):
 
 def _byok_save_key(principal, api_key: str, *, clear: bool):
     """存/删 BYOK 密钥。成功返回 None（继续走正常响应），失败返回错误响应。"""
-    from evoharness.credentials import SecretError
-    from evoharness.work.agent_runtime import BYOK_PROVIDER
+    from zale.credentials import SecretError
+    from zale.work.agent_runtime import BYOK_PROVIDER
 
     store, error = _credential_store_or_error()
     if error:
@@ -3301,7 +3303,7 @@ def _byok_url_rejected(url: str, *, require_resolved: bool = False) -> str:
         return "runtime_base_url_invalid"
     # 桌面端/自托管部署里网关就跑在本机，此时私网地址是合法的。
     # 只有公网服务器才需要挡；由运维显式打开。
-    if os.environ.get("EVOHARNESS_BYOK_ALLOW_PRIVATE") == "1":
+    if env_get("ZALE_BYOK_ALLOW_PRIVATE") == "1":
         return ""
     if host in {"localhost", "localhost.localdomain"} or host.endswith(".localhost"):
         return "runtime_base_url_private"
@@ -3457,7 +3459,7 @@ async def docs_save(request: Request, payload: DocWrite):
     principal, denied = _work_gate(request)
     if denied is not None:
         return denied
-    from evoharness.work.user_docs import save_document, get_document, DocumentError
+    from zale.work.user_docs import save_document, get_document, DocumentError
     try:
         with _docs_session() as session:
             # 保存前抓一份旧内容：只有内容真的变了才写历史快照（Linger 的
@@ -3470,7 +3472,7 @@ async def docs_save(request: Request, payload: DocWrite):
                 space_id=payload.space_id.strip(), actor=payload.actor.strip(), principal=principal,
                 expected_revision=payload.expected_revision)
             if saved.get("action") == "updated" and previous is not None:
-                from evoharness.work.user_doc_activity import record_revision
+                from zale.work.user_doc_activity import record_revision
                 author = (str((principal or {}).get("subject") or "").strip()
                           or payload.actor.strip() or "local-owner")
                 record_revision(
@@ -3490,7 +3492,7 @@ async def docs_item(request: Request, doc_id: str = ""):
     principal, denied = _work_gate(request)
     if denied is not None:
         return denied
-    from evoharness.work.user_docs import get_document, DocumentError
+    from zale.work.user_docs import get_document, DocumentError
     try:
         with _docs_session() as session:
             item = get_document(session, doc_id=doc_id.strip(), principal=principal)
@@ -3508,7 +3510,7 @@ async def docs_delete(request: Request, payload: DocWrite):
     principal, denied = _work_gate(request)
     if denied is not None:
         return denied
-    from evoharness.work.user_docs import delete_document, DocumentError
+    from zale.work.user_docs import delete_document, DocumentError
     try:
         with _docs_session() as session:
             delete_document(session, doc_id=payload.doc_id.strip(),
@@ -3541,8 +3543,8 @@ async def docs_import(request: Request, payload: DocImport):
         return denied
     import base64
     import binascii
-    from evoharness.work.doc_import import extract_text, ImportError_
-    from evoharness.work.user_docs import save_document, DocumentError
+    from zale.work.doc_import import extract_text, ImportError_
+    from zale.work.user_docs import save_document, DocumentError
     try:
         raw = base64.b64decode((payload.content_base64 or "").encode("ascii"), validate=False)
     except (binascii.Error, ValueError):
@@ -3558,7 +3560,7 @@ async def docs_import(request: Request, payload: DocImport):
                 org_id=(payload.org_id or "").strip(), space_id=(payload.space_id or "").strip(),
                 principal=principal)
             if (payload.parent_id or "").strip() and saved.get("doc_id"):
-                from evoharness.work.user_docs import move_document
+                from zale.work.user_docs import move_document
                 saved = move_document(
                     session, doc_id=saved["doc_id"],
                     parent_id=(payload.parent_id or "").strip(),
@@ -3592,7 +3594,7 @@ def _doc_owned_or_error(principal, doc_id: str):
     `get_document()` 对别人的文档抛 `DocumentError`（ValueError 子类），
     不接住就会变成 500；这里转成带 code 的内部异常，端点统一回 JSON 信封。
     """
-    from evoharness.work.user_docs import DocumentError, get_document
+    from zale.work.user_docs import DocumentError, get_document
     try:
         with _docs_session() as session:
             return get_document(session, doc_id=doc_id, principal=principal)
@@ -3611,7 +3613,7 @@ async def docs_comments(request: Request, doc_id: str = ""):
     try:
         if _doc_owned_or_error(principal, token) is None:
             return {"ok": False, "reason_code": "doc_not_found", "data": None}
-        from evoharness.work.user_doc_activity import list_comments
+        from zale.work.user_doc_activity import list_comments
         with _docs_session() as session:
             rows = list_comments(session, doc_id=token)
     except _DocDenied as exc:
@@ -3636,7 +3638,7 @@ async def docs_comment_add(request: Request, payload: DocCommentWrite):
         item = _doc_owned_or_error(principal, token)
         if item is None:
             return {"ok": False, "reason_code": "doc_not_found", "data": None}
-        from evoharness.work.user_doc_activity import add_comment
+        from zale.work.user_doc_activity import add_comment
         author = str((principal or {}).get("subject") or "").strip() or "local-owner"
         with _docs_session() as session:
             row = add_comment(
@@ -3662,7 +3664,7 @@ async def docs_comment_resolve(request: Request, payload: DocCommentWrite):
     try:
         if _doc_owned_or_error(principal, token) is None:
             return {"ok": False, "reason_code": "doc_not_found", "data": None}
-        from evoharness.work.user_doc_activity import set_comment_resolved
+        from zale.work.user_doc_activity import set_comment_resolved
         with _docs_session() as session:
             row = set_comment_resolved(
                 session, doc_id=token, comment_id=comment_id, resolved=payload.resolved)
@@ -3687,7 +3689,7 @@ async def docs_comment_delete(request: Request, payload: DocCommentWrite):
     try:
         if _doc_owned_or_error(principal, token) is None:
             return {"ok": False, "reason_code": "doc_not_found", "data": None}
-        from evoharness.work.user_doc_activity import delete_comment
+        from zale.work.user_doc_activity import delete_comment
         with _docs_session() as session:
             ok = delete_comment(session, doc_id=token, comment_id=comment_id)
     except _DocDenied as exc:
@@ -3712,7 +3714,7 @@ async def docs_revisions(request: Request, doc_id: str = "", revision_id: str = 
     try:
         if _doc_owned_or_error(principal, token) is None:
             return {"ok": False, "reason_code": "doc_not_found", "data": None}
-        from evoharness.work.user_doc_activity import get_revision, list_revisions
+        from zale.work.user_doc_activity import get_revision, list_revisions
         with _docs_session() as session:
             rev = (revision_id or "").strip()
             if rev:
@@ -3735,7 +3737,7 @@ async def docs_revisions(request: Request, doc_id: str = "", revision_id: str = 
 # Linger 的 composer 上传走 POST /v0/rooms/{roomId}/message-attachment-uploads
 # （teamhub-document-transfer-client.ts:129-135），前端用 XHR 拿 onprogress 与
 # abort；服务端上限 50 MiB（apps/teamhub/internal/config/config.go:275
-# ArtifactMaxBytes 默认 50<<20）。EvoHarness 之前只把文本内容拼进 prompt、
+# ArtifactMaxBytes 默认 50<<20）。Zale 之前只把文本内容拼进 prompt、
 # 二进制只带文件名——用户指出「没有学习 linger，不能添加文件」。
 #
 # 这里落成同样的三段式：先上传拿到 attachment_id，发送时消息正文带引用，
@@ -3925,7 +3927,7 @@ class AccountRegister(BaseModel):
 
 def _accounts_conn():
     """账号表用原生 sqlite3 访问同一个库：注册/登录不需要 ORM 会话。"""
-    from evoharness.config import resolve_config
+    from zale.config import resolve_config
     config = resolve_config()
     url = getattr(config, "database_url", "") or ""
     if not url.startswith("sqlite:///"):
@@ -4118,7 +4120,7 @@ def _feishu_credential_state() -> str:
     ``stored_unreadable``（存过但无法读出，例如密钥损坏）。
     """
     try:
-        from evoharness.credentials import SecretError, SecretStore, default_root
+        from zale.credentials import SecretError, SecretStore, default_root
         store = SecretStore(default_root())
         states = []
         for secret_id in ("feishu_app_id", "feishu_app_secret"):
@@ -4149,7 +4151,7 @@ def _vault_credential(secret_id: str, *, action: str = "", subject: str = "") ->
     authenticate with garbage.
     """
     try:
-        from evoharness.credentials import SecretError, SecretRef, SecretStore, default_root
+        from zale.credentials import SecretError, SecretRef, SecretStore, default_root
         store = SecretStore(default_root())
         record = store.describe(secret_id)
         ref = SecretRef(secret_id=secret_id, org_id=record["org_id"],
@@ -4174,12 +4176,12 @@ def _feishu_config():
     cfg = {
         "app_id": _vault_credential("feishu_app_id"),
         "app_secret": _vault_credential("feishu_app_secret"),
-        "redirect_uri": os.environ.get("FEISHU_REDIRECT_URI", "").strip(),
+        "redirect_uri": env_get("FEISHU_REDIRECT_URI", "").strip(),
     }
     if not cfg["app_id"]:
-        cfg["app_id"] = os.environ.get("FEISHU_APP_ID", "").strip()
+        cfg["app_id"] = env_get("FEISHU_APP_ID", "").strip()
     if not cfg["app_secret"]:
-        cfg["app_secret"] = os.environ.get("FEISHU_APP_SECRET", "").strip()
+        cfg["app_secret"] = env_get("FEISHU_APP_SECRET", "").strip()
     if not cfg["app_id"] and _FEISHU_ENV.is_file():
         for raw in _FEISHU_ENV.read_text(encoding="utf-8").splitlines():
             line = raw.strip()
@@ -4355,7 +4357,7 @@ async def connectors_view(request: Request, org: str = ""):
     """连接器目录：只报真实接入状态，不伪造未接入的应用。
 
     Linger 的连接器页是 Composio 的应用清单（gmail/notion/slack…）。
-    EvoHarness 目前只有飞书渠道真实接通，其余应用既无 OAuth 也无 adapter，
+    Zale 目前只有飞书渠道真实接通，其余应用既无 OAuth 也无 adapter，
     因此这里返回三类：
       - channels  已接通的消息渠道（读 chats/sources 真实行数）
       - knowledge 已接通的知识来源（channel_documents 行数）
@@ -4373,7 +4375,7 @@ async def connectors_view(request: Request, org: str = ""):
     counts = {"chats": 0, "sources": 0, "messages": 0}
     probe_paths = [_FEISHU_DAILY_DB]
     try:
-        from evoharness.config import resolve_config
+        from zale.config import resolve_config
         cfg = resolve_config()
         url = getattr(cfg, "database_url", "") or ""
         if url.startswith("sqlite:///"):
@@ -4505,7 +4507,7 @@ def _find_composio_secret(request: Request):
     if error:
         return None, None, ""
     subject = _credential_subject(request)
-    from evoharness.credentials import SecretError, SecretRef
+    from zale.credentials import SecretError, SecretRef
     for row in store.list(subject=subject):
         if str(row.get("provider") or "") != "composio":
             continue
@@ -4546,7 +4548,7 @@ async def connectors_composio_key(request: Request, payload: ComposioKey):
     api_key = (payload.api_key or "").strip()
     if len(api_key) < 10:
         return {"ok": False, "reason_code": "composio_key_too_short", "data": None}
-    from evoharness.work.composio import ComposioError, verify_key
+    from zale.work.composio import ComposioError, verify_key
     try:
         verify_key(api_key)
     except ComposioError as exc:
@@ -4555,7 +4557,7 @@ async def connectors_composio_key(request: Request, payload: ComposioKey):
     if error:
         return error
     subject = _credential_subject(request)
-    from evoharness.credentials import SecretError
+    from zale.credentials import SecretError
     previous_id, _old, _hint = _find_composio_secret(request)
     try:
         ref = store.put(
@@ -4574,7 +4576,7 @@ async def connectors_composio_connect(request: Request, payload: ComposioConnect
     _secret_id, api_key, _hint = _find_composio_secret(request)
     if not api_key:
         return {"ok": False, "reason_code": "composio_key_missing", "data": None}
-    from evoharness.work.composio import ComposioError, create_link, slug_for
+    from zale.work.composio import ComposioError, create_link, slug_for
     try:
         slug = slug_for(payload.app_id)
         link = create_link(
@@ -4588,17 +4590,17 @@ async def connectors_composio_connect(request: Request, payload: ComposioConnect
 if __name__ == "__main__":
     import uvicorn
     # 部署平台通过 PORT 注入端口（默认 7860），本地默认 8800。
-    # 绑定地址可通过 EVOHARNESS_HOST（优先）或 HOST 指定；容器/部署（PORT 存在或
+    # 绑定地址可通过 ZALE_HOST（优先）或 HOST 指定；容器/部署（PORT 存在或
     # Docker 的 ENV HOST=0.0.0.0）保留对外绑定，本地裸跑默认只绑 127.0.0.1。
     # （BIND_HOST 已在导入时解析；AUTO_CONFIRM 默认值随之确定，见文件上方安全开关）
     # 本地开发默认热重载：改动 agents/、server/ 下的 .py 或根目录 .env 自动重启生效；
     # 设 EVO_RELOAD=0 关闭（生产/部署容器内建议关闭）。
     host = BIND_HOST
-    dev_reload = os.environ.get("EVO_RELOAD", "1") == "1" and not os.environ.get("PORT")
+    dev_reload = env_get("EVO_RELOAD", "1") == "1" and not env_get("PORT")
     uvicorn.run(
         "server.app:app",
         host=host,
-        port=int(os.environ.get("PORT", "8800")),
+        port=int(env_get("PORT", "8800")),
         reload=dev_reload,
         reload_dirs=str(ROOT) if dev_reload else None,
         reload_includes=["*.py", ".env"] if dev_reload else None,

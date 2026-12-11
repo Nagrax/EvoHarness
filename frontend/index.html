@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
-<title>EvoHarness</title>
+<title>Zale</title>
 <link rel="icon" id="appFavicon" href="data:,"><!-- 真实图标由 --logo-img 注入（同一份 base64 只存一处） -->
 <link rel="icon" href="data:,">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -353,7 +353,7 @@ font-size:11px;font-weight:600;text-transform:uppercase;
 /* Wiki 板块：rail | 主区（FE-13：Linger 0.1.7 wiki 落地页没有文件侧栏——
    2026-11-28 两张实测截图（shots/LD-13-wiki.png、wf/FE13-linger-wiki-overview.png）
    白卡都从 x=62 整幅开始；wiki-directory.tsx 的目录只在打开页面/集合子路由挂载。
-   EvoHarness 尚无「打开 Wiki 页面」状态，.wiki-side 代码保留、显示规则撤下休眠，
+   Zale 尚无「打开 Wiki 页面」状态，.wiki-side 代码保留、显示规则撤下休眠，
    等有打开态再按 wiki-directory.tsx 复用）。 */
 .app[data-board="wiki"]{grid-template-columns:var(--app-rail-width) minmax(0,1fr)}
 
@@ -698,7 +698,7 @@ transition:background var(--dur) var(--ease-town),box-shadow var(--dur);
 #appsView .conn-page{padding:28px 24px}
 /* ── FE-11 框架栏（Linger room-shell.tsx L410-413 + globals.css L1870-1876/1909-1914）：
    非 Room/Library 页面在框架上有 44px 栏，标题经 DesktopBarTitle 进栏（14px/600/1.25）。
-   EvoHarness 目前只有连接器板块需要（资料库在桌面壳隐藏框架栏、标题留卡内，见 FE-10）。
+   Zale 目前只有连接器板块需要（资料库在桌面壳隐藏框架栏、标题留卡内，见 FE-10）。
    绝对定位挂在 .app 上（main 是整卡且 overflow:hidden 进不去），rail 之外全宽；
    「应用/工作台」页签（用户 #245 保留）右对齐。 ── */
 .desktop-frame-bar{display:none;position:absolute;top:0;right:0;left:var(--app-rail-width);height:var(--app-header-height);align-items:center;padding:0 6px;z-index:3}
@@ -722,7 +722,7 @@ body[data-view="apps"] .desktop-frame-bar{display:flex}
 #knRecent .lib-recent{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(205px,calc((100% - 48px)/5)),1fr));grid-template-rows:auto;grid-auto-rows:0;gap:0 12px;overflow:hidden;padding:4px;margin:-4px}
 /* R3-04（Linger globals.css L4986-4999 + L5371-5383）：padding 16 / 圆角 16 / hover 换底与描边 + 轻微放大。
    卡内间距取 L5384-5390 .workspace-recent-link 的 gap 4（Linger 卡内只有一个 link 子块，
-   卡的 gap 14 在 EvoHarness 扁平结构里落成卡内 4px 行距）。 */
+   卡的 gap 14 在 Zale 扁平结构里落成卡内 4px 行距）。 */
 #knRecent .lib-card{flex-direction:column;align-items:stretch;justify-content:space-between;gap:14px;padding:16px;border:1px solid var(--app-border);border-radius:16px;box-shadow:none;min-width:0;
 transition:background-color .15s ease,border-color .15s ease,transform .2s ease}
 #knRecent .lib-card:hover{box-shadow:none;border-color:var(--app-border-strong);background:hsl(var(--town-muted)/.5);transform:scale(1.02)}
@@ -1612,7 +1612,7 @@ gap:6px;padding:2px 0 2px;scrollbar-width:none;
    [0,0,389,44] 白底 pad 0 16 0 12 gap 8（悬浮在消息流上，msgGap y=10）；shell 底色
    rgb(253,253,252)；列表抽屉 fixed 不占流（.main y=0 h=844、surface pad 归零）；
    消息列 [12,10,365] pad 0；composer 顶 pad 归零，56px 底栏让位改由 composer
-   自身 margin 承担（Linger 无底栏 dock，EvoHarness 的 #mobileDock 是测试锁定的
+   自身 margin 承担（Linger 无底栏 dock，Zale 的 #mobileDock 是测试锁定的
    自有部件，不是流内挤压）。 */
 .view{background:var(--app-surface)}
 .chat-head{position:absolute;top:0;left:0;right:0;z-index:5;background:var(--app-surface);padding:0 16px 0 12px;gap:8px}
@@ -1642,7 +1642,7 @@ body[data-view="apps"] .main{padding-top:44px}
 .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 .seg button{padding:0 7px}
 }
-/* EvoHarness logo 头像：用户要求用 logo，不用字母缩写。
+/* Zale logo 头像：用户要求用 logo，不用字母缩写。
    关键：父容器必须给尺寸，.av-logo 自己也要有最小尺寸兜底，
    否则 100% 无从计算会渲染成 0×0（曾经整片头像空白）。 */
 .av-logo{
@@ -1933,7 +1933,7 @@ background:transparent;box-shadow:none;border:1px solid var(--app-border);color:
 background:var(--app-surface);box-shadow:none;
 transition:background var(--dur) var(--ease-town)} /* Linger L292-299：rounded-xl border bg-card px-4 py-3 gap-x-3 gap-y-2 */
 .conn-card:hover{background:var(--app-hover)}
-.conn-card.on{background:var(--app-surface)} /* FE-11：Linger 已连接卡无特殊底色（L291-299 仅 selected 有 muted 底）；EvoHarness 连接状态由 meta 绿点表达 */
+.conn-card.on{background:var(--app-surface)} /* FE-11：Linger 已连接卡无特殊底色（L291-299 仅 selected 有 muted 底）；Zale 连接状态由 meta 绿点表达 */
 .conn-card-main{display:flex;align-items:center;gap:12px;min-width:0;flex:1;text-align:left;border-radius:6px;min-height:41px} /* Linger 实测 appCardMain0 h=41（卡 67=41+24+border 2） */ /* Linger L303：gap-3 rounded-md */
 /* 40px logo 位：Linger 的 size-10 只是排版位，裸图居中、没有白底/描边/圆角。
    2026-12-08 实测 Linger 0.2.2 连接器卡：span.size-10 {border-radius:0;background:transparent;
@@ -2060,8 +2060,8 @@ box-shadow:var(--town-shadow-md)}
 
 /* ── 头像（Linger members/actor-avatar.tsx）───────────────────────────
    人类 = 姓名首字母 + 按 hash 取的状态色（同一个人颜色恒定）；
-   Agent = 品牌/动物头像。之前把两者都套了 EvoHarness logo —— 用户指出
-   「头像都是 evoharness 的 logo，你还是需要去确认 linger 是怎么做的」。
+   Agent = 品牌/动物头像。之前把两者都套了 Zale logo —— 用户指出
+   「头像都是 zale 的 logo，你还是需要去确认 linger 是怎么做的」。
    两者共用 20% 圆角方块（L105 shapeClass）。 */
 .avo{display:inline-flex;flex:none;align-items:center;justify-content:center;
   border-radius:20%;font-weight:600;letter-spacing:.02em;overflow:hidden;
@@ -2615,7 +2615,7 @@ color:var(--app-ink);white-space:pre-wrap}
    h-(--app-header-height)=57px 的标题行，与 rail 品牌行齐平，
    目的就是"切换页面时第一个列表项不移动"。
    Linger wiki-home-page.css L5-10：landing-title 28px/600/-0.02em。
-   EvoHarness 实测问题：页头 padding 20px 24px 0 + 标题 24px，
+   Zale 实测问题：页头 padding 20px 24px 0 + 标题 24px，
    导致「新建」按钮（y=30 h=28）与标题（y=29 h=30）中心线差 14px。 */
 .vhead{
   /* 标题行用固定高度而不是 padding 堆叠：这样标题、工具按钮、页签
@@ -3943,13 +3943,13 @@ background:transparent;font-size:14px;line-height:21px;color:var(--app-ink);font
               <span class="chat-chip-avatar" id="chatChipAvatar"></span>
               <span id="chatStatusDot" data-status="unknown" aria-hidden="true"></span>
             </span>
-            <h1 id="chatTitle">EvoHarness</h1>
+            <h1 id="chatTitle">Zale</h1>
           </button>
         </div>
         <div class="ch-right">
           <span class="status" id="status" aria-label="状态"><span class="spinner"></span><span class="sr" id="statusTxt"></span></span>
           <!-- Linger room-navigation.tsx L182-195：列表隐藏后必须有一个"叫回来"
-               的按钮，否则用户被困住。EvoHarness 把它放在会话 header 里，
+               的按钮，否则用户被困住。Zale 把它放在会话 header 里，
                与 rail 顶部的 railShowList 同源同语义（隐藏时出现）。 -->
           <button class="icon-btn" id="chatHistory" aria-controls="boardPanel" aria-expanded="true" aria-label="显示消息列表" title="显示消息列表" hidden>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12C2 8.31087 2 6.4663 2.81382 5.15877C3.1149 4.67502 3.48891 4.25427 3.91891 3.91554C5.08116 3 6.72077 3 10 3H14C17.2792 3 18.9188 3 20.0811 3.91554C20.5111 4.25427 20.8851 4.67502 21.1862 5.15877C22 6.4663 22 8.31087 22 12C22 15.6891 22 17.5337 21.1862 18.8412C20.8851 19.325 20.5111 19.7457 20.0811 20.0845C18.9188 21 17.2792 21 14 21H10C6.72077 21 5.08116 21 3.91891 20.0845C3.48891 19.7457 3.1149 19.325 2.81382 18.8412C2 17.5337 2 15.6891 2 12Z"/><path d="M9.5 3L9.5 21" stroke-linejoin="round"/><path d="M5 7H6M5 10H6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -4080,7 +4080,7 @@ background:transparent;font-size:14px;line-height:21px;color:var(--app-ink);font
            常驻区块（library-document-results.tsx RecentDocumentCards）；页签只有
            我的页面 / 与我共享 / 会议（library-workspace-tabs.tsx UnderlineTabs），
            其下两个筛选下拉（library-folder-listing.tsx workspace-file-filters）。
-           #knSpace 是 EvoHarness 自有的归属空间（新建文档要落空间），Linger 没有，
+           #knSpace 是 Zale 自有的归属空间（新建文档要落空间），Linger 没有，
            按界面减法对用户隐藏但保留给 JS 与测试。技能入口在左栏
            panel-row[data-view="skills"]，资料库页头不再重复放按钮（Linger 页头只有「新建」）。 -->
       <div class="scroll">
@@ -4573,7 +4573,7 @@ function avatarHtml(name,kind,size,label){
    没有或加载失败才退回占位。这里按同一来源取图——Composio 的 logo CDN
    （logos.composio.dev/api/<slug>，16 个 slug 已逐个实测 200 + image/svg+xml）。 */
 const APP_LOGO_SLUG={
-  feishu:'', /* EvoHarness 自有连接器，Linger 目录无此项，继续用内联矢量 */
+  feishu:'', /* Zale 自有连接器，Linger 目录无此项，继续用内联矢量 */
   gmail:'gmail', outlook:'outlook', google_calendar:'googlecalendar',
   outlook_calendar:'outlook', calendly:'calendly', granola:'granola_mcp',
   google_meet:'googlemeet', notion:'notion', github:'github', linear:'linear',
@@ -4748,11 +4748,11 @@ let sessQuery='';
 function renderSessions(){
   const list=state.sessions.filter(s=>!sessQuery||String(s.title||'').toLowerCase().includes(sessQuery.toLowerCase()))
     .sort((a,b)=>(b.pinned?1:0)-(a.pinned?1:0));
-  const current=state.sessions.find(s=>s.id===state.sid)||{title:'EvoHarness'};
+  const current=state.sessions.find(s=>s.id===state.sid)||{title:'Zale'};
   const active=document.body.dataset.view==='chat';
   $('#pinnedCard').innerHTML='<button class="pinned'+(active?' on':'')+'" id="pinnedCurrent" style="--pin-b:'+AGENT_TILE+'">'
-    +'<span class="pin-portrait">'+initials('EvoHarness')+'</span>'
-    +'<span class="pin-body"><span class="pin-name">EvoHarness</span>'
+    +'<span class="pin-portrait">'+initials('Zale')+'</span>'
+    +'<span class="pin-body"><span class="pin-name">Zale</span>'
     +'<span class="pin-preview">'+esc(latestLine(current)||'你的专属 Agent')+'</span></span></button>';
   $('#pinnedCurrent').onclick=()=>{setView('chat');setPanel(false);$('#input').focus()};
   /* FE-05：RoomRowStatus 状态位（Linger room-secondary-navigation.tsx L753-807，行尾常驻
@@ -4939,8 +4939,8 @@ function newSession(){
   const id=crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2);
   state.sid=managedWorkspace?id:id.slice(0,8);
   /* Linger 的直聊头部显示 Agent 名（room-surface.tsx L845 headerName）；
-     草稿态没有会话名，就显示 EvoHarness，不造「新消息」这种占位词。 */
-  $('#chatIn').innerHTML='';$('#chatTitle').textContent='EvoHarness';
+     草稿态没有会话名，就显示 Zale，不造「新消息」这种占位词。 */
+  $('#chatIn').innerHTML='';$('#chatTitle').textContent='Zale';
   setBusy(false);renderSessions();renderWelcome();
 }
 /* 首屏：Linger 的问候 + 连接器入口卡片 */
@@ -4948,11 +4948,11 @@ function renderWelcome(){
   chatIn.innerHTML='<div class="date-divider">'+esc(new Date().toLocaleDateString('zh-CN',{year:'numeric',month:'long',day:'numeric',weekday:'long'}))+'</div>';
   const el=document.createElement('div');el.className='msg ai';
   if(managedWorkspace){
-    el.innerHTML='<span class="avatar face">'+initials('EvoHarness')+'</span><div class="content"><div class="who"><span>EvoHarness</span></div><div class="bubble"><p>希望我先帮你做点什么？</p></div></div>';
+    el.innerHTML='<span class="avatar face">'+initials('Zale')+'</span><div class="content"><div class="who"><span>Zale</span></div><div class="bubble"><p>希望我先帮你做点什么？</p></div></div>';
     chatIn.appendChild(el);return;
   }
-  el.innerHTML='<span class="avatar face">'+initials('EvoHarness')+'</span>'
-    +'<div class="content"><div class="who"><span>EvoHarness</span></div>'
+  el.innerHTML='<span class="avatar face">'+initials('Zale')+'</span>'
+    +'<div class="content"><div class="who"><span>Zale</span></div>'
     +'<div class="bubble"><p>希望我先帮你做点什么？</p></div>'
     +'<div class="welcome-card">'
     +'<div class="welcome-head" hidden>希望我先帮你做点什么？</div>'
@@ -5059,8 +5059,8 @@ function addAssistant(done){
   const rs=done
     ?'<span class="rs"><span class="dot"></span><span class="rs-txt">历史记录</span></span>'
     :'<span class="rs"><span class="dot run"></span><span class="rs-txt busy">执行中…</span></span>';
-  el.innerHTML='<span class="avatar face">'+initials('EvoHarness')+'</span>'
-    +'<div class="content"><div class="who"><span>EvoHarness</span><span class="meta">'+rs+'</span></div>'
+  el.innerHTML='<span class="avatar face">'+initials('Zale')+'</span>'
+    +'<div class="content"><div class="who"><span>Zale</span><span class="meta">'+rs+'</span></div>'
     +'<div class="acts"></div><div class="md"></div><div class="foot"></div></div>';
   chatIn.appendChild(el);
   state.curActs=0;
@@ -5440,7 +5440,7 @@ if(_chatMic)_chatMic.onclick=()=>{
   if(voice.rec&&voice.rec.state==='recording')voiceStop();
   else voiceStart();
 };
-/* @提及：Linger mentionAuthor —— 本 Harness 只有一个 Agent，插入 @EvoHarness */
+/* @提及：Linger mentionAuthor —— 本 Harness 只有一个 Agent，插入 @Zale */
 
 const _voiceClose=$('#voiceDraftClose');
 if(_voiceClose)_voiceClose.onclick=()=>{voiceRelease();voiceCloseDraft()};
@@ -5657,7 +5657,7 @@ const REACTIONS=[
   {id:'joy',glyph:'😂',name:'笑哭'},
 ];
 /* 本机消息回应：key = 会话 id + 消息序号，value = 表情 id 数组。
-   EvoHarness 没有后端 reaction 表，先本机保存；接口就绪后换存储即可。 */
+   Zale 没有后端 reaction 表，先本机保存；接口就绪后换存储即可。 */
 function msgReactionKey(sid,idx){return 'evo.reactions.'+sid+'.'+idx}
 function readReactions(sid,idx){
   try{return JSON.parse(localStore.getItem(msgReactionKey(sid,idx))||'[]')}catch{return []}
@@ -5775,7 +5775,7 @@ function attachMsgActions(el,message,idx){
         /* Linger use-room-message-interactions.ts L48-57：replyToMessage 把被引用的
            消息放进 composer 上方的 "回复上下文" 条（单选替换），不在正文里塞 `>`。 */
         const author=(el.querySelector('.who span')||{}).textContent
-          ||(el.classList.contains('user')?'我':'EvoHarness');
+          ||(el.classList.contains('user')?'我':'Zale');
         setReplyContext(author,String(text).trim().slice(0,200));
         const inp=$('#input');
         if(inp){inp.focus()}
@@ -5820,7 +5820,7 @@ function openReactionPicker(anchor,onPick){
     b.onclick=e=>{e.stopPropagation();onPick(b.dataset.pick);box.remove()};
   });
 }
-/* @提及：Linger 的 mentionAuthor（本 Harness 只有一个 Agent，直接 @EvoHarness） */
+/* @提及：Linger 的 mentionAuthor（本 Harness 只有一个 Agent，直接 @Zale） */
 /* ═══════════ composer ═══════════ */
 const input=$('#input');
 function autoGrow(){input.style.height='auto';input.style.height=Math.min(input.scrollHeight,400)+'px';syncComposerSend()}
@@ -6326,7 +6326,7 @@ function viewHashes(){
   return {home:'#/home',chat:'',apps:'#/apps',approvals:'#/approvals',work:'#/work',org:'#/org',goals:'#/goals',knowledge:'#/knowledge',skills:'#/skills',eval:'#/eval',daily:'#/daily',settings:'#/settings'};
 }
 const TINTS=[['#EFE0BF','#E2C1E2'],['#CFE4F0','#D9E8CB'],['#F2CFD8','#EFE0BF'],['#E6DCC8','#CFE4F0']];
-/* 内置 Agent（EvoHarness）的头像外观是产品固定形象，不参与哈希取色。Linger 的内置 Agent
+/* 内置 Agent（Zale）的头像外观是产品固定形象，不参与哈希取色。Linger 的内置 Agent
    在 TeamHub 里存着固定的 avatar key（实测：眼镜猴图 + 底色 #E2C1E2）；只有「没存过 avatar key
    的 Agent」才按 actorId 哈希取默认形象（agent-avatar.ts resolveAgentAvatarKey L170-195）。
    当前会话卡、会话头、消息里的头像共用这一个底色（CSS 变量 --agent-tile）。 */
@@ -6386,7 +6386,7 @@ function avatarSeed(text){
 /* 人类头像：最多两个字母的缩写（中文取前两字，英文取首字母组） */
 /* Agent 头像：几何标记（同心环+核心点），中性、不像动物脸 */
 /* 统一入口：kind='agent' 用几何标记，否则用人名缩写 */
-/* 用户要求：Agent/EvoHarness 头像直接用 EvoHarness 的 logo，不要字母缩写。
+/* 用户要求：Agent/Zale 头像直接用 Zale 的 logo，不要字母缩写。
    --logo-img 已内联为 data URI，直接铺满即可，不发额外请求。 */
 
 /* 从 CSS 变量 --logo-img 取出 data URI，避免在 HTML 里存两份 9KB base64 */
@@ -7048,7 +7048,7 @@ const _railIdentity=$('#railIdentity');if(_railIdentity)_railIdentity.onclick=op
 function paintChatChipAvatar(){
   const box=$('#chatChipAvatar');
   if(!box||box.dataset.painted)return;
-  box.innerHTML=initials('EvoHarness');
+  box.innerHTML=initials('Zale');
   box.dataset.painted='1';
 }
 /* 分组头折叠（Linger NavSection）：点标题收起 / 展开本组会话行 */
@@ -7172,7 +7172,7 @@ function openAccountMenu(){
     +'<span class="am-who"><b>'+esc(who)+'</b>'
     +'<span class="am-sub">'+(managedWorkspace?esc(orgDisplayName(orgId())):(id.tenant?esc(id.tenant+' · '+(orgId()||'未')):'未设置工作台身份'))+'</span></span></div>'
     +'<div class="am-sep"></div>'
-    +'<div class="am-ver">EvoHarness '+(window._online?'在线':'离线')+'</div>'
+    +'<div class="am-ver">Zale '+(window._online?'在线':'离线')+'</div>'
     +'<button class="am-item" data-am="settings">设置</button>'
     +(_up?'<button class="am-item" data-am="clearAvatar">移除头像</button>':'')
     +'<button class="am-item" data-am="logout">退出登录</button>';
@@ -7516,7 +7516,7 @@ function rpPaintLauncher(body){
   const agentHint=hasAgent?agentName+' · 设置与活动':'设置与活动';
   const chipAv=$('#chatChipAvatar');
   const media=chipAv&&(chipAv.querySelector('img')||chipAv.querySelector('svg'));
-  const avHtml=media?media.outerHTML:esc((chipAv&&chipAv.textContent.trim())||initials(agentName||'EvoHarness'));
+  const avHtml=media?media.outerHTML:esc((chipAv&&chipAv.textContent.trim())||initials(agentName||'Zale'));
   const arrow='<svg class="rp-ls-ar" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6.65C9 6.65 15.94 6.11 16.92 7.08C17.89 8.06 17.35 15 17.35 15M16.5 7.5 6.5 17.5"/></svg>';
   body.innerHTML='<div class="rp-ls-wrap">'
     +'<div class="rp-ls-head">'
@@ -7652,7 +7652,7 @@ async function rpFillAgentSkills(){
 /* 当前 Agent 名（Linger tab.title=display_name，room-surface.tsx L219/229） */
 function rpAgentName(){
   const t=$('#chatTitle');
-  return (t&&t.textContent.trim())||'EvoHarness';
+  return (t&&t.textContent.trim())||'Zale';
 }
 /* 身份头（AgentInfoIdentity，agent-info-content.tsx L333-416）：DOM 顺序与 Linger
    同序——identity 在前、子页签随后、面板内容最后（L116-222）。 */
@@ -7854,7 +7854,7 @@ function rtCadenceLabel(d){
   }
   return '每天 · '+clock;
 }
-/* 六档 → 服务端 rule（与 evoharness/work/timers.py 的 _next 一一对应）。 */
+/* 六档 → 服务端 rule（与 zale/work/timers.py 的 _next 一一对应）。 */
 function rtSchedule(d){
   const [hour,minute]=(d.time||'09:00').split(':').map(Number);
   if(d.when==='hours')return {kind:'schedule',rule:{every_min:Math.max(5,(d.interval||1)*60)}};
@@ -8197,7 +8197,7 @@ function rpRenderLive(tab){
 
 /* ── 面板 4：任务执行链（Linger TaskActivitiesPanelTab / message-activities）──
    Linger：某条消息触发的任务执行链，读 /messages/{id}/activities。
-   EvoHarness：/api/activity 按 turn 落盘，这里显示真实执行链而非静态信息。 */
+   Zale：/api/activity 按 turn 落盘，这里显示真实执行链而非静态信息。 */
 async function rpRenderTaskActivity(tab){
   const sid=activeSessionId();
   if(!sid)return '<div class="rpanel-empty">先保存一个会话，再查看执行链。</div>';
@@ -8254,7 +8254,7 @@ function rpRecordRow(rec){
 }
 
 /* ── 面板 5：话题（Linger ThreadPanelTab）──
-   Linger 从某条消息展开回复树。EvoHarness 的会话是线性的，所以话题面板
+   Linger 从某条消息展开回复树。Zale 的会话是线性的，所以话题面板
    显示当前会话的用户消息作为锚点，点一条就把该轮执行链打开。 */
 function rpRenderThread(tab){
   const s=state.sessions.find(x=>x.id===state.sid)||{};
@@ -8371,7 +8371,7 @@ function rpRenderSettings(){
   const sess=state.sessions.find(x=>x.id===state.sid)||{};
   const name=sess.title||'新会话';
   const me=(workIdentity()||{}).owner||'未设置';
-  const members=[{name:me,kind:'human'},{name:'EvoHarness',kind:'agent'}];
+  const members=[{name:me,kind:'human'},{name:'Zale',kind:'agent'}];
   const stack=members.map(m=>'<span class="room-info-av">'+avatarHtml(m.name,m.kind,18)+'</span>').join('');
   return '<div class="room-settings">'
     /* header：L108-133 */
@@ -8390,7 +8390,7 @@ function rpRenderSettings(){
         +'<span class="room-info-row-n">'+esc(m.name)+'</span>'
         +'<span class="room-info-row-k">'+(m.kind==='agent'?'Agent':'所有者')+'</span></div>').join('')
     +'</div>'
-    /* 权限档：EvoHarness 真实生效的设置 */
+    /* 权限档：Zale 真实生效的设置 */
     +'<h4 class="room-settings-h">工作方式</h4>'
     +'<div class="room-settings-modes">'+['plan','acceptEdits','bypassPermissions'].map(m=>{
         const on=state.mode===m;
@@ -8425,13 +8425,13 @@ function rpRenderRoomInfo(){
   const docs=(window.__libDocs||[]);
   const members=[
     {name:me,kind:'human'},
-    {name:'EvoHarness',kind:'agent'},
+    {name:'Zale',kind:'agent'},
   ];
   /* Linger：成员叠层里每个 Actor 一个头像（人类首字母色块 / Agent 品牌） */
   const avatars=members.slice(0,7).map(m=>
     '<span class="room-info-av">'+avatarHtml(m.name,m.kind,18)+'</span>').join('');
   const head='<header class="room-info-head">'
-    +'<span class="room-info-big-av">'+avatarHtml('EvoHarness','agent',64)+'</span>'
+    +'<span class="room-info-big-av">'+avatarHtml('Zale','agent',64)+'</span>'
     +'<div class="room-info-name"><h3>'+esc(name)+'</h3>'
     +'<button class="room-info-edit" id="rpRoomEdit" aria-label="编辑会话" title="编辑会话">'
     +'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>'
@@ -8466,10 +8466,10 @@ function rpRenderRoomInfo(){
 
 /* ── 面板 9：协作方式（Linger CollaborationPanel）──
    Linger 讲「如何与 Agent 协作」：谁发起、谁批准、Agent 能自己做什么。
-   这里照 EvoHarness 真实的权限语义给，不是空话。 */
+   这里照 Zale 真实的权限语义给，不是空话。 */
 function rpRenderCollab(){
   /* Linger collaboration-panel.tsx：读 Room 的 team.md 渲染协作图。
-     EvoHarness 没有 team.md 概念（Agent 协作走 WorkItem/Run），所以这里如实给空态，
+     Zale 没有 team.md 概念（Agent 协作走 WorkItem/Run），所以这里如实给空态，
      不编造团队图；头部保留 Linger 的刷新按钮与 46px 高的工具行。 */
   return '<div class="rp-collab-wrap">'
     +'<div class="rp-collab-head"><button class="rp-collab-refresh" type="button" id="rpCollabRefresh" aria-label="刷新协作">'
@@ -8778,7 +8778,7 @@ if(_quickMeeting)_quickMeeting.onclick=()=>{openMeetingWindow()};
         附件真实上传（XHR + onprogress + 失败重试）。
    刻意不做的：思考强度胶囊 —— Linger 的 composer 本身没有该控件
    （direct-agent-model-switch.tsx L84-106 只是 pill 里*显示* model 与 effort，
-     修改在 EditAgentRuntimeDialog 里）。EvoHarness 后端也 reasoning_effort 字段，
+     修改在 EditAgentRuntimeDialog 里）。Zale 后端也 reasoning_effort 字段，
    放一个不生效的胶囊就是"只有看板没有交互"，所以不做。 */
 
 /* ── 回复上下文（Linger use-room-message-interactions.ts L48-49：单选替换语义）── */
@@ -8802,7 +8802,7 @@ function setReplyContext(who,text){
 }
 
 /* ── 文档引用（Linger DocumentContextChips message-composer.tsx L845-917）──
-   EvoHarness 的引用就是资料库里真实存在的文档：插入 token 的同时记下
+   Zale 的引用就是资料库里真实存在的文档：插入 token 的同时记下
    doc_id，发送时把"文档上下文"带进 prompt，而不是只在正文里留个 @名字。 */
 let docContexts=[];
 function docContextsPaint(){
@@ -8850,9 +8850,9 @@ function pickerClose(){
 
 function pickerPeopleItems(query){
   /* Linger 的 people 候选 = 当前 Room 成员（use-room-mention-options.ts L63-69）。
-     EvoHarness 的 Room 成员就是 本机账号 + Agent，一次性从现有身份读出。 */
+     Zale 的 Room 成员就是 本机账号 + Agent，一次性从现有身份读出。 */
   const me=(workIdentity()&&workIdentity().owner)||'我';
-  const people=[{kind:'person',name:me,sub:'我'},{kind:'agent',name:'EvoHarness',sub:'Agent'}];
+  const people=[{kind:'person',name:me,sub:'我'},{kind:'agent',name:'Zale',sub:'Agent'}];
   const q=String(query||'').toLowerCase();
   return people.filter(p=>!q||p.name.toLowerCase().includes(q));
 }
@@ -8881,7 +8881,7 @@ async function pickerSkillItems(agentName,query){
 
 /* 最近的 @Agent（Linger findNearestMentionedAgent: message-composer-references.ts L191-206） */
 function nearestMentionedAgent(body){
-  const m=String(body||'').match(/(^|\s)@(EvoHarness)(?=\s|$)/);
+  const m=String(body||'').match(/(^|\s)@(Zale)(?=\s|$)/);
   return m?m[2]:null;
 }
 
@@ -9175,7 +9175,7 @@ function composerModelLabel(){
   return m?m:'选择模型';
 }
 /* 强度读数优先级：本地 API 配置 effort → 服务端健康检查上报 → 会话 Agent 读数。
-   EvoHarness 后端 /api/health 目前无 reasoning_effort 字段（R5 实测），此处保持空值 → 单段显示；
+   Zale 后端 /api/health 目前无 reasoning_effort 字段（R5 实测），此处保持空值 → 单段显示；
    后端补字段后无需改前端（boot 已写入 window._serverReasoningEffort）。 */
 function composerModelEffort(){
   const cfg=loadApiCfg()||{};
@@ -9249,7 +9249,7 @@ function openRuntimeDialog(){
     +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>'
     +'<div class="rt-line"><span class="rt-label">Runtime</span>'
     +'<button class="ui-field-control ui-field-select" type="button" role="combobox" aria-expanded="false" disabled>'
-    +'<span class="rt-trunc">'+esc(cur.runtime||'EvoHarness')+'</span>'
+    +'<span class="rt-trunc">'+esc(cur.runtime||'Zale')+'</span>'
     +'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>'
     +'<div class="rt-line"><span class="rt-label">模型</span>'
     +'<button class="ui-field-control ui-field-select" type="button" role="combobox" aria-expanded="false" aria-label="Agent 的模型" id="runtimeModel">'
@@ -9795,7 +9795,7 @@ function wikiTabPaint(){
   const tools=$('#wikiHomeTools');
   if(tools){
     /* Linger 0.2.0 wiki-home-page：两个页签头部都不放按钮；「编辑个人资料」
-       只在已有个人资料（profile.current）时才渲染，EvoHarness 没有生成式档案，所以不出现。
+       只在已有个人资料（profile.current）时才渲染，Zale 没有生成式档案，所以不出现。
        原页头常驻「刷新」与死三元（两分支同值）一并撤下：内容刷新由切页签/左栏入口触发。 */
     tools.innerHTML='';
   }
@@ -9828,7 +9828,7 @@ async function renderWikiProfile(box){
   const scope=libraryScopeKey(),org=orgId();
   box.innerHTML=skText(2);
   /* Linger wiki-profile-page.tsx L233-265：右侧 320px 资料卡（名字 / 头像 96 / 明细行 / 来源 +），
-     左侧正文。EvoHarness 没有生成式个人档案，正文就是「还没有生成」+「添加来源」
+     左侧正文。Zale 没有生成式个人档案，正文就是「还没有生成」+「添加来源」
      （zh-CN wiki.profileEmpty / wiki.addSource）。界面上不出现内部 ID，也不再有跳模型弹窗的「编辑个人资料」。 */
   const orgR=await fetchJson('/api/work/org?org='+encodeURIComponent(org)).catch(()=>null);
   if(scope!==libraryScopeKey()||request!==wikiRenderGeneration||wikiHomeTab!=='profile')return;
@@ -10032,7 +10032,7 @@ async function renderWikiOverview(box,force){
   const blocked=active.filter(t=>t.display&&t.display.stalled);
   const daily=(dailyOk&&dailyR&&dailyR.report)||null;
   /* Linger wiki-home-page.tsx L283：首页日报区只显示最新 2 张卡。
-     EvoHarness 的日报是多份的（当前 11 份真实数据），这里用
+     Zale 的日报是多份的（当前 11 份真实数据），这里用
      window.__wikiDailyList 由 loadWikiHome 预取后注入。 */
   const wikiDailyList=window.__wikiDailyScope===scope&&Array.isArray(window.__wikiDailyList)&&window.__wikiDailyList.length
     ?window.__wikiDailyList:(daily?[daily]:[]);
@@ -10640,7 +10640,7 @@ let appsConnectedOnly=false;
 /* 每张卡的一句话摘要（Linger app-groups.ts L63-86 的 APP_SUMMARIES）。
    语言与 Linger 一致：说这个应用里有什么，不写营销话术。 */
 const APP_SUMMARY={
-  feishu:'群消息与会议', /* EvoHarness 特有连接器（Linger 目录无此项），保留自有文案 */
+  feishu:'群消息与会议', /* Zale 特有连接器（Linger 目录无此项），保留自有文案 */
   gmail:'邮件',
   outlook:'邮件',
   google_calendar:'日历和日程',
@@ -11350,7 +11350,7 @@ async function renderSettingsComputer(sec){
     +'<section class="set-group"><div class="set-group-head"><h3>Harness</h3></div>'
     +'<div class="set-cards"><button class="set-harnesscard" type="button" id="setHarnessCard">'
     +'<span class="set-harness-top"><span class="set-harness-logo">E</span><span class="set-pill-btn pri">使用中</span></span>'
-    +'<span class="set-harness-bt"><b>EvoHarness</b><i class="ok">'+esc(model||'服务端模型')+'</i></span></button></div>'
+    +'<span class="set-harness-bt"><b>Zale</b><i class="ok">'+esc(model||'服务端模型')+'</i></span></button></div>'
     +'</section>'
     +'<section class="set-group"><div class="set-group-head"><h3>系统</h3></div>'
     +'<div class="set-syscard">'
@@ -11686,7 +11686,7 @@ let voiceKeyOpen=false,voiceAdvOpen=false,voiceMeterOn=false;
 let voiceMeterCtx=null,voiceMeterStream=null,voiceMeterRaf=0;
 const VOICE_LANGS=[['auto','自动检测'],['zh','中文'],['en','English']];
 /* ── 文字转语音（浏览器 speechSynthesis）─────────────────────────────
-   Linger 标准模式的 TTS 就是本机/浏览器侧合成；EvoHarness 早先把整段置灰属于自设限制。
+   Linger 标准模式的 TTS 就是本机/浏览器侧合成；Zale 早先把整段置灰属于自设限制。
    这里用浏览器原生能力真做：音色、语速、试听、开关都生效，
    朗读入口是消息上的「朗读」（见 ttsSpeak 调用点）。 */
 let voiceTtsOn=(()=>{try{return localStore.getItem('evo.ttsOn')!=='0'}catch{return true}})();
@@ -12474,7 +12474,7 @@ async function loadOrg(){
   if(orgR.ok===false){
     if(orgR.reason_code==='database_not_configured'){
       $('#ogSub').textContent='未连接组织库';
-      box.innerHTML='<div class="board-empty">组织数据库未配置，先运行 <b>python -m evoharness init --json</b> 生成种子组织。</div>';
+      box.innerHTML='<div class="board-empty">组织数据库未配置，先运行 <b>python -m zale init --json</b> 生成种子组织。</div>';
     }else{
       const retry=orgR.retryable?'<button class="btn btn-sm" id="ogRetry">重试</button>':'';
       box.innerHTML='<div class="board-empty">组织数据不可用：'+esc(orgR.reason_code||'未知')+retry+'</div>';
@@ -12940,7 +12940,7 @@ function renderKnRecent(tree){
 }
 
 /* FE-10：筛选下拉（Linger library-folder-listing.tsx workspace-file-filters）。
-   EvoHarness 文档没有独立文件名字段，类型按标题扩展名匹配（语义对齐
+   Zale 文档没有独立文件名字段，类型按标题扩展名匹配（语义对齐
    documentFileTypes 的扩展名表）；排序=最后修改时间 / 名称。 */
 const KN_TYPE_EXT={
   markdown:['md','markdown'],pdf:['pdf'],word:['doc','docx'],
@@ -13878,7 +13878,7 @@ async function libImportFiles(files){
   await renderLibrary();
 }
 /* FE-10：「＋新建」是菜单触发（Linger ActionMenu：新建文件/新建文件夹/导入/上传文件夹；
-   EvoHarness 无导入与上传通道，菜单只列真实可用的两项，bottom-end 对齐触发钮）。 */
+   Zale 无导入与上传通道，菜单只列真实可用的两项，bottom-end 对齐触发钮）。 */
 let knNewMenuBound=false;
 function knNewMenuClose(){const m=$('#knNewMenu');if(m)m.remove()}
 $('#docNew').onclick=()=>{

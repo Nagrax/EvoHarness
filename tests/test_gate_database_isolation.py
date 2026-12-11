@@ -11,7 +11,7 @@ import sys
 import pytest
 
 
-@pytest.mark.parametrize('variable', ['EVOHARNESS_DATABASE_URL', 'DATABASE_URL'])
+@pytest.mark.parametrize('variable', ['ZALE_DATABASE_URL', 'DATABASE_URL'])
 def test_gate_overrides_inherited_and_dotenv_database_urls(tmp_path, variable):
     project = Path(__file__).resolve().parents[1]
     production = tmp_path / 'production'
@@ -28,7 +28,7 @@ def test_gate_overrides_inherited_and_dotenv_database_urls(tmp_path, variable):
     (mini / '.env').write_text(f'{variable}={url}\n', encoding='utf-8')
     (mini / 'tests/test_database.py').write_text(
         "import os\nfrom pathlib import Path\nfrom dotenv import load_dotenv\n"
-        "from evoharness.application import Application\n"
+        "from zale.application import Application\n"
         "def test_database():\n"
         "    load_dotenv('.env', override=False)\n"
         f"    app = Application.open(os.environ[{variable!r}])\n"
@@ -37,7 +37,7 @@ def test_gate_overrides_inherited_and_dotenv_database_urls(tmp_path, variable):
         "    finally:\n"
         "        app.engine.dispose()\n", encoding='utf-8')
     env = os.environ.copy()
-    env.update(EVOHARNESS_DATABASE_URL=url, DATABASE_URL=url,
+    env.update(ZALE_DATABASE_URL=url, DATABASE_URL=url,
                PYTHONPATH=str(project))
     output = tmp_path / 'gate'
     result = subprocess.run(

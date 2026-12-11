@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title EvoHarness Loop Bridge (watchdog)
+title Zale Loop Bridge (watchdog)
 cd /d "%~dp0"
 
 echo [run] 闭环自迭代 daemon（看门狗模式：崩溃 10 秒后自动重启）

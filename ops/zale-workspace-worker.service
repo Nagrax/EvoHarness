@@ -1,0 +1,26 @@
+[Unit]
+Description=Zale invitation-only workspace Worker
+After=network-online.target zale-workspace-web.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=zale-workspace
+Group=zale-workspace
+WorkingDirectory=/opt/zale-workspace/current
+EnvironmentFile=/etc/zale/workspace.env
+StateDirectory=zale-workspace
+StateDirectoryMode=0700
+Environment=HOME=/var/lib/zale-workspace
+ExecStart=/opt/zale-tools/venv/bin/python -m zale worker --daemon --profile live
+Restart=on-failure
+RestartSec=10s
+TimeoutStopSec=300s
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

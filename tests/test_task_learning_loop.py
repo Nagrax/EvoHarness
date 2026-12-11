@@ -4,10 +4,10 @@ import json
 
 from test_execution_knowledge import env
 from test_worker_scoped_sop import skill
-from evoharness.governance.budget_gateway import BudgetGateway
-from evoharness.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
-from evoharness.work.worker import WorkWorker
-from evoharness.work.models import ExecutionRun, SkillLearningEvidence
+from zale.governance.budget_gateway import BudgetGateway
+from zale.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
+from zale.work.worker import WorkWorker
+from zale.work.models import ExecutionRun, SkillLearningEvidence
 from agents.frontmatter import parse_frontmatter
 
 
@@ -192,7 +192,7 @@ def test_wrong_actor_and_holdout_cannot_extract(env, tmp_path, monkeypatch):
         _side_query=extractor(seen),
     )
     assert not rejected["ok"] and seen == []
-    monkeypatch.setenv("EVOHARNESS_HOLDOUT_READONLY", "1")
+    monkeypatch.setenv("ZALE_HOLDOUT_READONLY", "1")
     rejected = api.learning_action(
         task_id,
         evidence_id=evidence_id,
@@ -249,7 +249,7 @@ def test_hosted_actor_name_does_not_cross_application_namespace(
 
 def test_revoked_actor_cannot_replay_adoption_receipt(env, tmp_path, monkeypatch):
     from sqlalchemy import select
-    from evoharness.organization.models import Membership
+    from zale.organization.models import Membership
 
     app, api, task_id, _, _ = env
     _, evidence_id = feedback(env, tmp_path, monkeypatch)
@@ -279,7 +279,7 @@ def test_adoption_recovers_file_publication_after_database_rollback(
     env, tmp_path, monkeypatch
 ):
     import pytest
-    from evoharness.knowledge.task_learning import adopt_candidate
+    from zale.knowledge.task_learning import adopt_candidate
 
     app, api, task_id, _, _ = env
     path, evidence_id = feedback(env, tmp_path, monkeypatch)
@@ -308,7 +308,7 @@ def test_adoption_recovers_file_publication_after_database_rollback(
 def test_prepared_adoption_retries_after_file_switch_failure(
     env, tmp_path, monkeypatch
 ):
-    from evoharness.knowledge import release
+    from zale.knowledge import release
 
     app, api, task_id, _, _ = env
     path, evidence_id = feedback(env, tmp_path, monkeypatch)
@@ -347,7 +347,7 @@ def test_recovery_does_not_overwrite_an_intervening_source_edit(
     env, tmp_path, monkeypatch
 ):
     import pytest
-    from evoharness.knowledge.task_learning import adopt_candidate
+    from zale.knowledge.task_learning import adopt_candidate
 
     app, api, task_id, _, _ = env
     path, evidence_id = feedback(env, tmp_path, monkeypatch)

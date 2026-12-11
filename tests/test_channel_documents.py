@@ -10,12 +10,12 @@ import pytest
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.channels import documents  # noqa: F401  # 模型随 Base 注册
-from evoharness.channels.documents import (DocumentError, MarkdownTextParser,
+from zale.channels import documents  # noqa: F401  # 模型随 Base 注册
+from zale.channels.documents import (DocumentError, MarkdownTextParser,
                                             approve_document_import, get_document,
                                             import_document, revoke_import)
-from evoharness.knowledge import service as knowledge_service
-from evoharness.models import Base
+from zale.knowledge import service as knowledge_service
+from zale.models import Base
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -52,7 +52,7 @@ _FORBIDDEN_EXEC_TOKENS = ("subprocess", "os.system", "popen", "eval(", "exec(",
 
 def test_channel_modules_have_no_tool_execution_entrypoints():
     for name in ("documents.py", "meeting_notes.py"):
-        source = (REPO / "evoharness" / "channels" / name).read_text(encoding="utf-8")
+        source = (REPO / "zale" / "channels" / name).read_text(encoding="utf-8")
         for token in _FORBIDDEN_EXEC_TOKENS:
             assert token not in source, f"{name} 不应包含 {token}"
 
@@ -73,7 +73,7 @@ def test_import_requires_explicit_per_version_authorization(session):
 
 
 def test_import_preserves_version_time_anchor_and_attachment_refs(session):
-    from evoharness.clock import utcnow
+    from zale.clock import utcnow
     meeting_time = utcnow() - timedelta(days=1)
     _approve(session, version=1, attachments=ATTACHMENTS)
     result = import_document(session, org_id="org1", space_id="support", doc_id=DOC_ID,

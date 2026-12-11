@@ -12,8 +12,8 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.models import Base
-from evoharness.work import intake_journal
+from zale.models import Base
+from zale.work import intake_journal
 
 PAYLOAD = {"logical_key": "feishu-human:abc", "title": "飞书任务 x",
            "detail": {"sender": "alice", "message_id": "m-1"}}

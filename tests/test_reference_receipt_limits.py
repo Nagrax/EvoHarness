@@ -12,7 +12,7 @@ from test_chat_reference_e2e import (
 @pytest.mark.parametrize('kind', ['document', 'attachment'])
 def test_count_limit_is_reported_in_same_receipt_without_reading_excess(web_client, monkeypatch, kind):
     web, client, agent = web_client
-    import evoharness.work.reference_context as resolver
+    import zale.work.reference_context as resolver
     calls = []
     function_name = 'resolve_' + kind + '_reference'
     original = getattr(resolver, function_name)
@@ -70,7 +70,7 @@ def test_malformed_reference_has_own_failure_receipt(web_client, kind):
 @pytest.mark.parametrize('kind', ['document', 'attachment'])
 def test_character_truncation_reports_exact_consumed_prefix(web_client, kind):
     web, client, agent = web_client
-    from evoharness.work.reference_context import MAX_DOC_CHARS, MAX_ATTACHMENT_CHARS
+    from zale.work.reference_context import MAX_DOC_CHARS, MAX_ATTACHMENT_CHARS
     limit = MAX_DOC_CHARS if kind == 'document' else MAX_ATTACHMENT_CHARS
     original = '界' * limit + 'UNREAD-TAIL'
     if kind == 'document':
@@ -98,7 +98,7 @@ def test_character_truncation_reports_exact_consumed_prefix(web_client, kind):
 
 def test_exact_character_limit_is_not_reported_as_truncated(web_client):
     web, client, agent = web_client
-    from evoharness.work.reference_context import MAX_DOC_CHARS
+    from zale.work.reference_context import MAX_DOC_CHARS
     doc = save_doc(web, content='z' * MAX_DOC_CHARS)
     events = chat(client, {'document_refs': [{'doc_id': doc['doc_id']}]})
     receipt = event_of(events, 'references')['data'][0]

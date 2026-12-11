@@ -9,11 +9,11 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.clock import utcnow
-from evoharness.models import Base, Task, TaskStatus, TaskEvent
-from evoharness.work import execution
-from evoharness.work.service import apply_completion_signal, set_status
-from evoharness.models import Message
+from zale.clock import utcnow
+from zale.models import Base, Task, TaskStatus, TaskEvent
+from zale.work import execution
+from zale.work.service import apply_completion_signal, set_status
+from zale.models import Message
 
 
 @pytest.fixture()

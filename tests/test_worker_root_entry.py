@@ -1,4 +1,4 @@
-"""根入口 worker 命令回归（BP-02）：``python -m evoharness worker`` 成为真实命令。
+"""根入口 worker 命令回归（BP-02）：``python -m zale worker`` 成为真实命令。
 
 - ``--once``   真实子进程消费一个 queued Run 后退出：Run 到 waiting_acceptance、
    产物落盘、预算逐笔结算（fake profile：离线确定性，不触网）；
@@ -20,12 +20,12 @@ from sqlalchemy import select
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evoharness.__main__ import main as root_main
-from evoharness.api import WorkApi
-from evoharness.application import Application
-from evoharness.governance import budget
-from evoharness.governance.models import BudgetReservation
-from evoharness.work.models import ExecutionRun
+from zale.__main__ import main as root_main
+from zale.api import WorkApi
+from zale.application import Application
+from zale.governance import budget
+from zale.governance.models import BudgetReservation
+from zale.work.models import ExecutionRun
 
 REPO_ROOT = str(Path(__file__).resolve().parents[1])
 PYTHON = sys.executable
@@ -87,7 +87,7 @@ def _run_worker_cli(db_url: str, *args: str, timeout: int = 300) -> subprocess.C
            "FEISHU_TOKEN_SECRET": os.environ.get("FEISHU_TOKEN_SECRET",
                                                  "offline-test-only-token-secret")}
     return subprocess.run(
-        [PYTHON, "-m", "evoharness", "--db", db_url, "--json", "worker", *args],
+        [PYTHON, "-m", "zale", "--db", db_url, "--json", "worker", *args],
         capture_output=True, text=True, encoding="utf-8", timeout=timeout,
         cwd=REPO_ROOT, env=env, shell=False)
 
@@ -202,8 +202,8 @@ def test_worker_daemon_graceful_stop_processes_queue(tmp_path):
     """daemon 常驻：轮询消费 queued Run；stop_event 置位优雅停机。"""
     import threading
 
-    from evoharness.governance.budget_gateway import BudgetGateway
-    from evoharness.work import worker_cli
+    from zale.governance.budget_gateway import BudgetGateway
+    from zale.work import worker_cli
 
     application = Application.open("sqlite:///" + (tmp_path / "root.db").as_posix())
     api = WorkApi(application, artifacts_dir=tmp_path / "artifacts")
@@ -253,7 +253,7 @@ def test_worker_daemon_processes_two_rounds_then_stops(tmp_path):
     import threading
     import time
 
-    from evoharness.work import worker_cli
+    from zale.work import worker_cli
 
     application = Application.open("sqlite:///" + (tmp_path / "root.db").as_posix())
     api = WorkApi(application, artifacts_dir=tmp_path / "artifacts")

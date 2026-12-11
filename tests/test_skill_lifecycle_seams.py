@@ -42,9 +42,9 @@ from agents.skills import (
     evolve_skill,
     reset_skill_cache,
 )
-from evoharness.knowledge.release import _canonical_bundle_hash, publish_skill_bundle
+from zale.knowledge.release import _canonical_bundle_hash, publish_skill_bundle
 
-EVOLUTION_DIR_ENVS = ("EVOHARNESS_EVOLUTION_DIR", "EVOHARNESS_SKILLS_ROOT")
+EVOLUTION_DIR_ENVS = ("ZALE_EVOLUTION_DIR", "ZALE_SKILLS_ROOT")
 
 
 @pytest.fixture()
@@ -53,7 +53,7 @@ def sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
     for env in EVOLUTION_DIR_ENVS:
         monkeypatch.delenv(env, raising=False)
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "off")
+    monkeypatch.setenv("ZALE_IR_MODE", "off")
     reset_skill_cache()
     st.reset_tier_cache()
     yield tmp_path
@@ -65,7 +65,7 @@ def sandbox(tmp_path, monkeypatch):
 
 
 def _skill_path(root: Path, name: str) -> Path:
-    return root / ".evoharness" / "skills" / name / "SKILL.md"
+    return root / ".zale" / "skills" / name / "SKILL.md"
 
 
 def _read_skill_meta(root: Path, name: str) -> dict:
@@ -91,7 +91,7 @@ def _active_content_hash(name: str) -> str:
 
 
 def _history_rows(root: Path, name: str) -> list[dict]:
-    path = root / ".evoharness" / "skill-evolution" / "history" / f"{se._safe_skill_slug(name)}.jsonl"
+    path = root / ".zale" / "skill-evolution" / "history" / f"{se._safe_skill_slug(name)}.jsonl"
     if not path.is_file():
         return []
     rows = []
@@ -124,11 +124,11 @@ def _jsonl_rows(path: Path) -> list[dict]:
 
 
 def _tier_audit_rows(root: Path) -> list[dict]:
-    return _jsonl_rows(root / ".evoharness" / "skill-evolution" / "tier_audit.jsonl")
+    return _jsonl_rows(root / ".zale" / "skill-evolution" / "tier_audit.jsonl")
 
 
 def _last_provenance_row(root: Path) -> dict:
-    path = root / ".evoharness" / "skill-evolution" / "online_provenance.jsonl"
+    path = root / ".zale" / "skill-evolution" / "online_provenance.jsonl"
     rows = _jsonl_rows(path)
     assert rows, f"provenance 未落盘: {path}"
     return rows[-1]
@@ -294,7 +294,7 @@ def test_exact_identity_add_and_discard_still_dedup_merge(sandbox):
     result = _run_ingest(side_query)
     assert result.get("ok") is True, result
     assert result["action"] == "merge", result  # 同名去重 merge 优先于 add
-    skill_dirs = [p.name for p in (root / ".evoharness" / "skills").iterdir() if p.is_dir()]
+    skill_dirs = [p.name for p in (root / ".zale" / "skills").iterdir() if p.is_dir()]
     assert skill_dirs == ["pref-output"], skill_dirs  # 未创建重复 skill
     assert _last_provenance_row(root)["action"] == "merge"
 
@@ -302,7 +302,7 @@ def test_exact_identity_add_and_discard_still_dedup_merge(sandbox):
     side_query2 = _make_side_query([_extract_json(obj), _decision_json(action="discard")])
     result2 = _run_ingest(side_query2)
     assert result2["action"] == "merge", result2
-    skill_dirs2 = [p.name for p in (root / ".evoharness" / "skills").iterdir() if p.is_dir()]
+    skill_dirs2 = [p.name for p in (root / ".zale" / "skills").iterdir() if p.is_dir()]
     assert skill_dirs2 == ["pref-output"], skill_dirs2
 
 
@@ -592,7 +592,7 @@ def test_rollback_only_changes_tier_restore_only_changes_content(sandbox):
     assert restore_rows[-1]["tier_at_restore"] == "experimental"
     tier_changes = [r for r in audit_rows if r.get("event") == "tier_change"]
     assert not [r for r in tier_changes if r.get("trigger") == "content_restore"]
-    usage_rows = _jsonl_rows(sandbox / ".evoharness" / "skill-evolution" / "usage.jsonl")
+    usage_rows = _jsonl_rows(sandbox / ".zale" / "skill-evolution" / "usage.jsonl")
     assert any(r.get("event") == "content_restore" for r in usage_rows)
 
     # 无快照可恢复时报明确错误
@@ -605,8 +605,8 @@ def test_rollback_only_changes_tier_restore_only_changes_content(sandbox):
 def test_restore_content_rejects_projection(sandbox):
     try:
         projection = se.write_managed_projection(
-            skills_root=sandbox / ".evoharness" / "skills",
-            evolution_root=sandbox / ".evoharness" / "skill-evolution",
+            skills_root=sandbox / ".zale" / "skills",
+            evolution_root=sandbox / ".zale" / "skill-evolution",
             name="proj-note",
             description="projection note",
             instructions="投影正文。",
@@ -724,7 +724,7 @@ def test_publish_skill_bundle_end_to_end(sandbox):
     release_rows = [r for r in audit_rows if r.get("event") == "release"]
     assert release_rows and release_rows[-1]["sha256"] == out["sha256"]
     assert release_rows[-1]["messaging_authorization"] == "not_granted"
-    usage_rows = _jsonl_rows(sandbox / ".evoharness" / "skill-evolution" / "usage.jsonl")
+    usage_rows = _jsonl_rows(sandbox / ".zale" / "skill-evolution" / "usage.jsonl")
     assert any(r.get("event") == "release" for r in usage_rows)
 
     # 缓存随发布刷新：不做手动 reset，发现结果立即反映新正文
@@ -770,8 +770,8 @@ def test_publish_skill_bundle_cas_and_guards(sandbox):
 
     # 目标是投影文件时拒绝发布
     projection = se.write_managed_projection(
-        skills_root=sandbox / ".evoharness" / "skills",
-        evolution_root=sandbox / ".evoharness" / "skill-evolution",
+        skills_root=sandbox / ".zale" / "skills",
+        evolution_root=sandbox / ".zale" / "skill-evolution",
         name="proj-guard",
         description="projection",
         instructions="投影正文。",

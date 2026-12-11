@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Harness 架构对比评测：把"重封装 / 轻量 / 插件式"变成可测的配置维度。
 
-用户的核心诉求：EvoHarness 应作为**试验场**，在真实任务上比较不同 harness 设计，
+用户的核心诉求：Zale 应作为**试验场**，在真实任务上比较不同 harness 设计，
 并回答"收益能否覆盖 token 成本"。
 
 本模块不去争论哪种设计更好，而是把三种设计里**可配置的行为差异**抽出来，
@@ -28,7 +28,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 
 # 每种"设计风格" = 一组**真实存在于请求路径**的 env 开关。
-# 教训：初版把 EVOHARNESS_DISABLE_TOOL_HINTS 当成设计差异，但查代码发现
+# 教训：初版把 ZALE_DISABLE_TOOL_HINTS 当成设计差异，但查代码发现
 # `get_active_tool_definitions(self.tools)` 默认 `with_hints=False`，
 # 工具安全注解**根本没有注入模型请求**。把它算作"重封装 vs 轻量"的差异是错的，
 # 已从设计维度里移除，并改用一个确实影响每轮请求的开关组合。
@@ -36,8 +36,8 @@ DESIGNS: dict[str, dict] = {
     "heavy-wrapped": {
         "title": "重封装（默认多层预取：记忆召回 + 早期折叠）",
         "env": {
-            "EVOHARNESS_DISABLE_MEMORY_PREFETCH": "0",
-            "EVOHARNESS_AUTO_COMPACT_THRESHOLD": "0.70",
+            "ZALE_DISABLE_MEMORY_PREFETCH": "0",
+            "ZALE_AUTO_COMPACT_THRESHOLD": "0.70",
         },
         "rationale": "每轮多一次旁路召回，上下文更全但更贵；折叠更晚、保留更多原文",
         "codeRefs": ["agents/agent.py:_chat_openai/_chat_anthropic 预取调用点",
@@ -46,8 +46,8 @@ DESIGNS: dict[str, dict] = {
     "lightweight": {
         "title": "轻量（按需最小上下文：关预取 + 更早折叠）",
         "env": {
-            "EVOHARNESS_DISABLE_MEMORY_PREFETCH": "1",
-            "EVOHARNESS_AUTO_COMPACT_THRESHOLD": "0.55",
+            "ZALE_DISABLE_MEMORY_PREFETCH": "1",
+            "ZALE_AUTO_COMPACT_THRESHOLD": "0.55",
         },
         "rationale": "省掉旁路调用、更早折叠；token 更低，但可能丢召回与状态",
         "codeRefs": ["同上两个开关"],
@@ -55,8 +55,8 @@ DESIGNS: dict[str, dict] = {
     "plugin": {
         "title": "插件式（按能力取舍：保留召回，收紧工具结果）",
         "env": {
-            "EVOHARNESS_DISABLE_MEMORY_PREFETCH": "0",
-            "EVOHARNESS_MAX_RESULT_CHARS": "20000",
+            "ZALE_DISABLE_MEMORY_PREFETCH": "0",
+            "ZALE_MAX_RESULT_CHARS": "20000",
         },
         "rationale": "保留收益侧（记忆召回），只压成本侧（工具输出）；验证'只砍贵的、不砍有用的'是否更优",
         "codeRefs": ["agents/agent.py 预取开关", "agents/tools.py:MAX_RESULT_CHARS"],
@@ -64,19 +64,19 @@ DESIGNS: dict[str, dict] = {
     # ── 单变量拆解：打包开关的组合结果无法归因，必须逐个测 ──
     "only-prefetch-off": {
         "title": "单变量：只关记忆预取",
-        "env": {"EVOHARNESS_DISABLE_MEMORY_PREFETCH": "1"},
+        "env": {"ZALE_DISABLE_MEMORY_PREFETCH": "1"},
         "rationale": "定位'省 token'到底来自关预取还是更早折叠",
         "codeRefs": ["agents/agent.py:_memory_prefetch_disabled"],
     },
     "only-early-fold": {
         "title": "单变量：只把折叠线改到 0.55",
-        "env": {"EVOHARNESS_AUTO_COMPACT_THRESHOLD": "0.55"},
+        "env": {"ZALE_AUTO_COMPACT_THRESHOLD": "0.55"},
         "rationale": "定位折叠时机对质量与成本的影响",
         "codeRefs": ["agents/agent.py:AUTO_COMPACT_THRESHOLD"],
     },
     "only-tight-tools": {
         "title": "单变量：只把工具截断改到 20k",
-        "env": {"EVOHARNESS_MAX_RESULT_CHARS": "20000"},
+        "env": {"ZALE_MAX_RESULT_CHARS": "20000"},
         "rationale": "定位工具输出截断的独立影响（此前与折叠/预取打包，无法归因）",
         "codeRefs": ["agents/tools.py:MAX_RESULT_CHARS"],
     },
@@ -88,7 +88,7 @@ def probe_env_support() -> dict:
 
     扫描范围要覆盖**真正读取 env 的模块**：agent.py（预取/折叠阈值）、
     tools.py（截断上限）、memory.py、prompt.py。初版漏了 tools.py，
-    导致 EVOHARNESS_MAX_RESULT_CHARS 被误判为纸面参数。
+    导致 ZALE_MAX_RESULT_CHARS 被误判为纸面参数。
     """
     sources = []
     for name in ("agents/agent.py", "agents/prompt.py", "agents/memory.py",

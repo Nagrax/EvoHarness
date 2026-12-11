@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import asyncio
 import contextlib
 import fnmatch
@@ -199,7 +201,7 @@ tool_definitions: list[ToolDef] = [
     },
     {
         "name": "skill",
-        "description": "Invoke a registered skill by name. Skills are prompt templates loaded from .evoharness/skills/. Returns the skill's resolved prompt to follow.",
+        "description": "Invoke a registered skill by name. Skills are prompt templates loaded from .zale/skills/. Returns the skill's resolved prompt to follow.",
         "input_schema": {
             "type": "object",
             "properties": {
@@ -396,7 +398,7 @@ def clear_active_test_guard() -> None:
 
 
 # ── DE-41 组织治理钩子：撤权/暂停及时传到工具层 ────────────────────
-# 组织模式由组合根注册工具层授权闸门（evoharness.governance.decisions.tool_gate）：
+# 组织模式由组合根注册工具层授权闸门（zale.governance.decisions.tool_gate）：
 # 每次有副作用工具调用前重验组织授权交集，先于 bypassPermissions/acceptEdits 档位
 # 检查——组织授权不能被内层 harness 档位放宽（与 DE-20 测试写保护同级，且同样
 # 不可被 settings 的 allow 规则放宽）。未注册（None）时零行为变化，既有权限语义不变。
@@ -434,7 +436,7 @@ def _is_guarded_test_target(raw_path: str) -> bool:
 
 #模型可写、且会被后续会话当作可信配置加载的文件（持久化代码执行风险）
 PROTECTED_CONFIG_NAME = ".mcp.json"
-PROTECTED_CONFIG_DIR = ".evoharness"
+PROTECTED_CONFIG_DIR = ".zale"
 PROTECTED_CONFIG_FILE = "settings.json"
 
 
@@ -472,14 +474,16 @@ def _normalize_protected_path(raw_path: str) -> str:
 def _protected_config_paths() -> tuple[Path, ...]:
     """受保护配置的三个合法落点：**工作区根**（cwd）与**用户主目录**。
 
-    只有 `cwd/.mcp.json`、`cwd/.evoharness/settings.json`、`~/.evoharness/settings.json`
+    只有 `cwd/.mcp.json`、`cwd/.zale/settings.json`、`~/.zale/settings.json`
     被视为受保护；任意子目录/其它位置的同名文件不再误判（如 `docs/sub/.mcp.json`、
-    `/other/.evoharness/settings.json`）。
+    `/other/.zale/settings.json`）。
     """
     return (
         Path.cwd() / PROTECTED_CONFIG_NAME,
         Path.cwd() / PROTECTED_CONFIG_DIR / PROTECTED_CONFIG_FILE,
         Path.home() / PROTECTED_CONFIG_DIR / PROTECTED_CONFIG_FILE,
+        Path.cwd() / ".evoharness" / PROTECTED_CONFIG_FILE,
+        Path.home() / ".evoharness" / PROTECTED_CONFIG_FILE,
     )
 
 
@@ -509,7 +513,7 @@ def _same_file_as_protected_config(raw_path: str) -> bool:
 def _is_protected_config_edit(raw_path: str) -> bool:
     """判断写入目标是否是不可自动放行的敏感配置。
 
-    `.mcp.json` 与 `.evoharness/settings.json` 会被后续会话读取：前者会自动 spawn
+    `.mcp.json` 与 `.zale/settings.json` 会被后续会话读取：前者会自动 spawn
     任意 command（持久化代码执行），后者的 permissions.allow 会放行任意工具。
     这两类文件的写入必须绕过 settings 的 allow 规则，至少要求用户显式确认。
 
@@ -633,10 +637,10 @@ def _strip_matching_quotes(value: str) -> str:
 def _memory_health_hint(mem_path: Path) -> dict:
     """写记忆后的 L1/L2 健康提示；失败不影响索引（返回空 dict）。
 
-    开关 EVOHARNESS_MEMORY_LIFECYCLE=0 关闭（对照实验用）。
+    开关 ZALE_MEMORY_LIFECYCLE=0 关闭（对照实验用）。
     """
     try:
-        if os.environ.get("EVOHARNESS_MEMORY_LIFECYCLE", "1").strip().lower() in {
+        if env_get("ZALE_MEMORY_LIFECYCLE", "1").strip().lower() in {
                 "0", "false", "no", "off"}:
             return {}
         from agents.memory_lifecycle import scan_memory_health
@@ -958,7 +962,7 @@ def _grep_python(pattern: str, directory: str, include: str | None) -> str:
 
 def _env_int(name: str, default: int) -> int:
     """环境变量覆盖（非法值回退默认）：让截断上限成为 Harness² 可优化的真实轴。"""
-    raw = os.environ.get(name)
+    raw = env_get(name)
     if raw is None:
         return default
     try:
@@ -968,7 +972,7 @@ def _env_int(name: str, default: int) -> int:
     return value if value > 0 else default
 
 
-MAX_RESULT_CHARS = _env_int("EVOHARNESS_MAX_RESULT_CHARS", 50000)
+MAX_RESULT_CHARS = _env_int("ZALE_MAX_RESULT_CHARS", 50000)
 
 
 def _truncate_result(result:str) -> str:
@@ -1273,8 +1277,8 @@ def load_permission_rules() -> dict:
     allow: list[dict] = []
     deny: list[dict] = []
 
-    user_settings = _load_settings(Path.home() / ".evoharness" / "settings.json")
-    project_settings = _load_settings(Path.cwd() / ".evoharness" / "settings.json")
+    user_settings = _load_settings(state_root(Path.home()) / "settings.json")
+    project_settings = _load_settings(state_root(Path.cwd()) / "settings.json")
 
     for settings in [user_settings, project_settings]:
         if not settings or "permissions" not in settings:
@@ -1474,7 +1478,7 @@ def check_permission(
     ):
         return {"action": "deny", "message": f"Auto-denied (dontAsk mode): {tool_name}"}
 
-    # 敏感配置写入守卫：工作区根与用户主目录下的 .mcp.json / .evoharness/settings.json
+    # 敏感配置写入守卫：工作区根与用户主目录下的 .mcp.json / .zale/settings.json
     # 会被后续会话当作可信配置加载（自动 spawn 任意 command / 放行任意工具），不得被
     # settings 的 allow 规则自动放行。plan/dontAsk 已在上方硬门禁中 deny，这里对其余模式
     # 一律降级为 confirm。write_file / edit_file 侧目标可精确判定（OS 级 realpath 归一）。

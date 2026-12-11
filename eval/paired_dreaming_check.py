@@ -33,13 +33,13 @@ if str(REPO) not in sys.path:
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.governance import budget
-from evoharness.governance.models import BudgetReservation
-from evoharness.ids import sha256_json
-from evoharness.knowledge import reconcile
-from evoharness.knowledge import service as knowledge_service
-from evoharness.knowledge.models import KnowledgeClaim
-from evoharness.models import Base
+from zale.governance import budget
+from zale.governance.models import BudgetReservation
+from zale.ids import sha256_json
+from zale.knowledge import reconcile
+from zale.knowledge import service as knowledge_service
+from zale.knowledge.models import KnowledgeClaim
+from zale.models import Base
 from ops import dreaming_nightly
 
 DEFAULT_OUT = REPO / "eval" / "runs" / "paired_dreaming"

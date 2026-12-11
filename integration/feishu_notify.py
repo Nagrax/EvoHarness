@@ -1,6 +1,8 @@
 """Control-service notifications use explicit modes and the existing durable outbox."""
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import hashlib
 import json
 import os
@@ -26,7 +28,7 @@ def _dry_run(title: str, text: str) -> Path:
 
 
 def notification_mode(mode: str | None = None, *, env: dict | None = None) -> str:
-    selected = mode or os.environ.get("EVOHARNESS_NOTIFY_MODE", "auto")
+    selected = mode or env_get("ZALE_NOTIFY_MODE", "auto")
     if selected not in {"auto", "disabled", "dryrun", "live"}:
         raise ValueError("invalid_notification_mode")
     if selected == "auto":
@@ -73,7 +75,7 @@ def _send_via_outbox(text: str, *, title: str, target: str, receive_type: str, e
 
 def send_text(text: str, *, title: str = "notice", chat_id: str = "", mode: str | None = None) -> dict:
     """disabled/dryrun never send; live succeeds only with the original outbox receipt."""
-    if (mode or os.environ.get("EVOHARNESS_NOTIFY_MODE")) == "disabled":
+    if (mode or env_get("ZALE_NOTIFY_MODE")) == "disabled":
         return {"ok": True, "mode": "disabled", "status": "disabled", "delivered": False}
     env = load_feishu_env()
     effective = notification_mode(mode, env=env)
@@ -98,5 +100,5 @@ def send_text(text: str, *, title: str = "notice", chat_id: str = "", mode: str 
 
 
 if __name__ == "__main__":
-    message = sys.argv[1] if len(sys.argv) > 1 else "EvoHarness notification check"
+    message = sys.argv[1] if len(sys.argv) > 1 else "Zale notification check"
     print(json.dumps(send_text(message, title="test"), ensure_ascii=False))

@@ -1,6 +1,6 @@
 @echo off
-rem EvoHarness panel launcher (ASCII only, see run_feishu_service.bat for why).
-set "REPO=D:\EvoHarness"
+rem Zale panel launcher (ASCII only, see run_feishu_service.bat for why).
+set "REPO=D:\Zale"
 set "PYEXE=%REPO%\.venv\Scripts\python.exe"
 set "PANELDIR=%REPO%\panel"
 

@@ -1,4 +1,4 @@
-"""L9049：「问：」前缀路由到 EvoHarness Agent（桥接降级语义）。
+"""L9049：「问：」前缀路由到 Zale Agent（桥接降级语义）。
 
 回归点：
 1. 桥开启且可达 → 命中问：前缀的消息产生 agent_ask 草稿（内容=桥答案），
@@ -21,7 +21,7 @@ def _seed_experience_if_any():
 
 
 def test_bridge_disabled_never_touches_network(source, settings, monkeypatch):
-    monkeypatch.setattr(settings, "evoharness_ask_enabled", False)
+    monkeypatch.setattr(settings, "zale_ask_enabled", False)
     called = {"n": 0}
 
     def fake_fetch(question):
@@ -39,14 +39,14 @@ def test_bridge_disabled_never_touches_network(source, settings, monkeypatch):
 
 
 def test_bridge_answer_becomes_agent_ask_draft(source, settings, monkeypatch):
-    monkeypatch.setattr(settings, "evoharness_ask_enabled", True)
-    monkeypatch.setattr(agent_bridge, "fetch_answer", lambda q: "这是 EvoHarness 的回答")
+    monkeypatch.setattr(settings, "zale_ask_enabled", True)
+    monkeypatch.setattr(agent_bridge, "fetch_answer", lambda q: "这是 Zale 的回答")
     with session_scope() as session:
         draft = reply_engine.process_incoming(
             session, incoming("问：解释一下这个函数", "om_ask_on"), source=source
         )
         assert draft is not None
-        assert draft.draft_content == "这是 EvoHarness 的回答"
+        assert draft.draft_content == "这是 Zale 的回答"
         assert draft.status == DraftStatus.PENDING
         assert draft.mode == "draft"
         assert "agent_ask" in (draft.note or "")
@@ -54,7 +54,7 @@ def test_bridge_answer_becomes_agent_ask_draft(source, settings, monkeypatch):
 
 
 def test_bridge_unavailable_falls_back_to_experience_flow(source, settings, monkeypatch):
-    monkeypatch.setattr(settings, "evoharness_ask_enabled", True)
+    monkeypatch.setattr(settings, "zale_ask_enabled", True)
     monkeypatch.setattr(agent_bridge, "fetch_answer", lambda q: None)
     with session_scope() as session:
         draft = reply_engine.process_incoming(
@@ -62,7 +62,7 @@ def test_bridge_unavailable_falls_back_to_experience_flow(source, settings, monk
         )
         assert draft is not None
         assert "agent_ask" not in (draft.note or "")
-        assert draft.draft_content != "这是 EvoHarness 的回答"
+        assert draft.draft_content != "这是 Zale 的回答"
 
 
 def test_strip_ask_prefix_edges():
@@ -75,4 +75,4 @@ def test_strip_ask_prefix_edges():
 
 def test_enabled_defaults_off_in_offline(settings):
     # offline 模式且未显式开启时，桥必须默认关闭（测试环境零触网）
-    assert agent_bridge.enabled() is False or settings.evoharness_ask_enabled is True
+    assert agent_bridge.enabled() is False or settings.zale_ask_enabled is True

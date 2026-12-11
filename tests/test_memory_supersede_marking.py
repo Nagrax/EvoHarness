@@ -29,7 +29,7 @@ def _header(filename: str, subject: str, age_days: float, desc: str = "d") -> me
 
 
 def test_older_same_subject_marked_superseded(monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "1")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "1")
     headers = [
         _header("deploy-old.md", "deploy-policy", 60, "手工发版"),
         _header("deploy-new.md", "deploy-policy", 2, "流水线自动发版"),
@@ -44,7 +44,7 @@ def test_older_same_subject_marked_superseded(monkeypatch):
 
 
 def test_distinct_subjects_not_marked(monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "1")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "1")
     headers = [
         _header("a.md", "python-sort", 5),
         _header("b.md", "git-tag", 5),
@@ -54,7 +54,7 @@ def test_distinct_subjects_not_marked(monkeypatch):
 
 
 def test_superseded_marking_off_when_lifecycle_disabled(monkeypatch):
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "0")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "0")
     headers = [
         _header("deploy-old.md", "deploy-policy", 60),
         _header("deploy-new.md", "deploy-policy", 2),
@@ -65,7 +65,7 @@ def test_superseded_marking_off_when_lifecycle_disabled(monkeypatch):
 
 def test_three_generations_only_oldest_two_marked(monkeypatch):
     """同 subject 三代：只有最新一代是有效版本，前两代都标 superseded。"""
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "1")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "1")
     headers = [
         _header("v1.md", "quota", 90),
         _header("v2.md", "quota", 30),
@@ -78,8 +78,8 @@ def test_three_generations_only_oldest_two_marked(monkeypatch):
 
 def test_stale_marking_still_applies_to_unique_subjects(monkeypatch):
     """未被取代但很旧的记忆仍走 stale 标注（两种标注互斥且互补）。"""
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "1")
-    monkeypatch.setenv("EVOHARNESS_MEMORY_STALE_DAYS", "30")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "1")
+    monkeypatch.setenv("ZALE_MEMORY_STALE_DAYS", "30")
     headers = [_header("lonely.md", "unique-subject", 200)]
     manifest = mem.format_memory_manifest(headers)
     assert "[stale 200d]" in manifest
@@ -88,7 +88,7 @@ def test_stale_marking_still_applies_to_unique_subjects(monkeypatch):
 
 def test_header_subject_falls_back_to_filename(monkeypatch):
     """旧记忆没有 subject 字段：用文件名规范化兜底（不因缺字段失去生命周期保护）。"""
-    monkeypatch.setenv("EVOHARNESS_MEMORY_LIFECYCLE", "1")
+    monkeypatch.setenv("ZALE_MEMORY_LIFECYCLE", "1")
     h = mem.MemoryHeader(filename="Deploy Policy.md", file_path="/x/Deploy Policy.md",
                          mtime_ms=time.time() * 1000, description="d", type="project")
     # scan_memory_headers 会给 subject；直接构造时为空 → 不做跨文件匹配（安全默认）

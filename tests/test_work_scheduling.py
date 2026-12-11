@@ -24,14 +24,14 @@ import pytest
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.clock import utcnow
-from evoharness.governance import budget as budget_svc
-from evoharness.models import Base, Task, TaskEvent, TaskStatus
-from evoharness.organization import service as org
-from evoharness.organization.models import Membership, Position
-from evoharness.organization.service import AuthenticatedPrincipal
-from evoharness.work import execution, scheduling, service, wakeups
-from evoharness.work.models import ExecutionRun
+from zale.clock import utcnow
+from zale.governance import budget as budget_svc
+from zale.models import Base, Task, TaskEvent, TaskStatus
+from zale.organization import service as org
+from zale.organization.models import Membership, Position
+from zale.organization.service import AuthenticatedPrincipal
+from zale.work import execution, scheduling, service, wakeups
+from zale.work.models import ExecutionRun
 
 OWNER = AuthenticatedPrincipal(principal_id="founder", tenant_id="tn", app_id="app",
                                authenticated=True,
@@ -69,7 +69,7 @@ def session():
 @pytest.fixture()
 def org_setup(session):
     """单组织两单元：swe（dev/support，能力 code.fix）与 qa_eng（qa/verify，能力 test.verify）。"""
-    org.bootstrap_organization(session, OWNER, org_id="org", title="EvoHarness",
+    org.bootstrap_organization(session, OWNER, org_id="org", title="Zale",
                                membership_id="m0", budget_limit=100)
     org.create_unit(session, OWNER, org_id="org", unit_id="dev", title="研发")
     org.create_unit(session, OWNER, org_id="org", unit_id="qa", title="质量")
@@ -478,7 +478,7 @@ def test_crew_picks_executor_and_proposal_run_enters_same_queue(session, org_set
 def test_work_executor_agent_wiring():
     import agents.agent as agent_mod
     import agents.subagent as subagent_mod
-    from evoharness.work.executor import CODING_TOOLS
+    from zale.work.executor import CODING_TOOLS
 
     config = agent_mod.resolve_sub_agent_config(subagent_mod.WORK_EXECUTOR_AGENT_TYPE)
     names = {t["name"] for t in config["tools"]}

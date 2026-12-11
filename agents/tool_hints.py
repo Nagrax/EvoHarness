@@ -1,6 +1,6 @@
 """MCP tool hints 静态清单。
 
-EvoHarness 暴露给 MCP 宿主的每个工具的行为注解（readOnlyHint /
+Zale 暴露给 MCP 宿主的每个工具的行为注解（readOnlyHint /
 destructiveHint / idempotentHint / openWorldHint），与 agents/tools.py
 中 TOOL_HINTS 运行时注入保持同源。此文件作为静态清单存在，供 MCP 生态
 信任索引（如 M8ven Trust Index）与 OpenAI 工具目录检查直接读取：

@@ -18,7 +18,7 @@ SCOPE_B = {"tenant": "t2", "space": "s2", "owner": "bob"}
 @pytest.fixture()
 def evolution_dir(tmp_path, monkeypatch):
     directory = tmp_path / "skill-evolution"
-    monkeypatch.setenv("EVOHARNESS_EVOLUTION_DIR", str(directory))
+    monkeypatch.setenv("ZALE_EVOLUTION_DIR", str(directory))
     evo.reset_usage_cache()
     yield directory
     evo.reset_usage_cache()
@@ -71,8 +71,8 @@ def test_reset_usage_cache_clears_global(evolution_dir):
 def test_scope_guard_runs_denial_cleanup_callback(tmp_path):
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
-    from evoharness.knowledge import skill_scope_events as scope
-    from evoharness.models import Base
+    from zale.knowledge import skill_scope_events as scope
+    from zale.models import Base
     engine = create_engine("sqlite:///:memory:", future=True)
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)

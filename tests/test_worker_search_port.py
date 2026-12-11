@@ -4,8 +4,8 @@ import hashlib
 import pytest
 
 from agents.skill_evolution import skill_content_hash
-from evoharness.work.agent_adapter import FakeProvider
-from evoharness.work.tool_isolation import DockerShellRunner
+from zale.work.agent_adapter import FakeProvider
+from zale.work.tool_isolation import DockerShellRunner
 from eval.worker_run import run_case
 
 
@@ -68,7 +68,7 @@ def test_frozen_input_cannot_reference_a_host_path(tmp_path):
 
 
 def test_real_checker_refuses_false_success(tmp_path):
-    if not DockerShellRunner(image="evoharness-checker:latest").available():
+    if not DockerShellRunner(image="zale-checker:latest").available():
         pytest.skip("Linux Docker checker is required")
     item = request("code")
     text = "def test_failing():\n    assert 1 == 2\n"
@@ -93,7 +93,7 @@ def test_real_checker_refuses_false_success(tmp_path):
 
 
 def test_real_code_execution_preserves_tests_and_imports_project(tmp_path):
-    if not DockerShellRunner(image="evoharness-checker:latest").available():
+    if not DockerShellRunner(image="zale-checker:latest").available():
         pytest.skip("Linux Docker checker is required")
     item=request('code')
     files={'calc.py':'def add(a,b):\n    return a-b\n',

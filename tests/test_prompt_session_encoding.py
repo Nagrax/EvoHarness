@@ -43,7 +43,7 @@ def test_load_claude_md_reads_utf8_explicitly(tmp_path, monkeypatch):
 
 def test_load_rules_dir_reads_utf8_explicitly(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    rules_dir = tmp_path / ".evoharness" / "rules"
+    rules_dir = tmp_path / ".zale" / "rules"
     rules_dir.mkdir(parents=True)
     (rules_dir / "a.md").write_text("- 规则一：中文内容\n", encoding="utf-8")
     _guard_read_text_utf8(monkeypatch)

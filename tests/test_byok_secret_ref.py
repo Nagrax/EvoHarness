@@ -23,12 +23,12 @@ CANARY = "sk-BYOK-CANARY-77ac"
 
 @pytest.fixture
 def app(monkeypatch, tmp_path):
-    monkeypatch.setenv("EVOHARNESS_HOST", "127.0.0.1")
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL",
+    monkeypatch.setenv("ZALE_HOST", "127.0.0.1")
+    monkeypatch.setenv("ZALE_DATABASE_URL",
                        "sqlite:///" + (tmp_path / "chat.db").as_posix())
-    monkeypatch.setenv("EVOHARNESS_SECRET_ROOT", str(tmp_path / "vault"))
+    monkeypatch.setenv("ZALE_SECRET_ROOT", str(tmp_path / "vault"))
     # No inherited provider keys: the tests must be explicit about credentials.
-    for name in ("APIKEY", "EVOHARNESS_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
+    for name in ("APIKEY", "ZALE_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
         monkeypatch.delenv(name, raising=False)
     import server.app as web
     web = importlib.reload(web)
@@ -39,7 +39,7 @@ def app(monkeypatch, tmp_path):
 
 
 def _store(tmp_path):
-    from evoharness.credentials import SecretStore
+    from zale.credentials import SecretStore
     return SecretStore(tmp_path / "vault")
 
 

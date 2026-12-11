@@ -20,7 +20,7 @@ S3（确定性）：
 S4（作用域边界）：
 7. pool/selection 仅产出一次优化任务的结构化记录；池落盘只进 DE-29 搜索
    命名空间（`<evolution>/search/<tenant>/<space>/<lineage>/<search_id>/`），
-   生产扫描根（~/.evoharness/skills 与 <cwd>/.evoharness/skills）不含池路径，
+   生产扫描根（~/.zale/skills 与 <cwd>/.zale/skills）不含池路径，
    discover_skills 看不到任何池条目；
 8. 池条目只存 hash/引用/分数向量（无候选正文），不改生产 experimental 技能
    文件，不写 usage/tier 表（usage.jsonl / deployment_tiers.json /
@@ -50,7 +50,7 @@ FIXTURES = json.loads(
     (REPO_ROOT / "docs" / "digital-employee" / "search-design-fixtures.json").read_text(encoding="utf-8")
 )
 
-EVOLUTION_DIR_ENVS = ("EVOHARNESS_EVOLUTION_DIR", "EVOHARNESS_SKILLS_ROOT")
+EVOLUTION_DIR_ENVS = ("ZALE_EVOLUTION_DIR", "ZALE_SKILLS_ROOT")
 
 FRONTIER_SPEC = FIXTURES["frontier_example"]
 CASE_IDS = list(FRONTIER_SPEC["case_ids"])          # case-1/2/3
@@ -64,7 +64,7 @@ def sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
     for env in EVOLUTION_DIR_ENVS:
         monkeypatch.delenv(env, raising=False)
-    monkeypatch.setenv("EVOHARNESS_IR_MODE", "off")
+    monkeypatch.setenv("ZALE_IR_MODE", "off")
     reset_skill_cache()
     st.reset_tier_cache()
     yield tmp_path
@@ -304,7 +304,7 @@ def test_s3_zero_weight_does_not_divide():
 
 
 def _write_experimental_skill(root: Path) -> Path:
-    skill_dir = root / ".evoharness" / "skills" / "legacy-experimental"
+    skill_dir = root / ".zale" / "skills" / "legacy-experimental"
     skill_dir.mkdir(parents=True, exist_ok=True)
     (skill_dir / "SKILL.md").write_text(
         "---\nname: legacy-experimental\ndescription: 原受限试用技能\n---\n\n# 步骤\n原行为保持不变。\n",
@@ -335,15 +335,15 @@ def test_s4_pool_entries_stay_out_of_production_discover_skills_usage_and_tiers(
         assert set(record["score_vector"]) == set(CASE_IDS)
 
     # 落盘只进 DE-29 搜索命名空间；生产扫描根不含池路径
-    evolution_dir = sandbox / ".evoharness" / "skill-evolution"
+    evolution_dir = sandbox / ".zale" / "skill-evolution"
     namespace = evolution_dir / "search" / "tenant-x" / "space-y" / "lineage-z" / "s-de33-isolation"
     saved = pool.save(namespace)
     assert saved["ok"] is True
     pool_path = Path(saved["path"])
     assert pool_path == namespace / "pool.json"
     production_roots = (
-        (Path.home() / ".evoharness" / "skills").resolve(),
-        (sandbox / ".evoharness" / "skills").resolve(),
+        (Path.home() / ".zale" / "skills").resolve(),
+        (sandbox / ".zale" / "skills").resolve(),
     )
     assert not pool_path.is_relative_to(production_roots[0])
     assert not pool_path.is_relative_to(production_roots[1])

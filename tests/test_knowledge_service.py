@@ -9,10 +9,10 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.clock import utcnow
-from evoharness.knowledge import service
-from evoharness.knowledge.service import KnowledgeError
-from evoharness.models import Base
+from zale.clock import utcnow
+from zale.knowledge import service
+from zale.knowledge.service import KnowledgeError
+from zale.models import Base
 
 
 @pytest.fixture()

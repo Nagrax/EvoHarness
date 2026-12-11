@@ -33,7 +33,7 @@ def test_requirements_includes_are_available_at_install_time():
 
 def test_root_api_and_worker_packages_are_distributed():
     copied = _copy_sources_before()
-    for package in ("agents", "server", "evoharness", "ops"):
+    for package in ("agents", "server", "zale", "ops"):
         assert package in copied, f"Docker runtime package missing: {package}"
         assert (ROOT / package / "__init__.py").is_file()
 
@@ -44,10 +44,10 @@ def test_optional_channels_share_the_complete_product_image():
     before_install = _copy_sources_before("pip install --no-cache-dir -r requirements.txt")
     assert "feishu-daily-agent/requirements.txt" in before_install
     compose = (ROOT / "docker-compose.yml").read_text(encoding="utf-8")
-    assert "image: evoharness:latest" in compose
+    assert "image: zale:latest" in compose
     assert compose.count("<<: *product") == 4
-    assert "EVOHARNESS_DATABASE_URL: sqlite:////data/org.db" in compose
+    assert "ZALE_DATABASE_URL: sqlite:////data/org.db" in compose
     assert "DATABASE_URL: sqlite:////data/org.db" in compose
     assert "./data:/data" in compose
-    assert "entrypoint: [python, -m, evoharness]" in compose
+    assert "entrypoint: [python, -m, zale]" in compose
     assert "working_dir: /app/feishu-daily-agent" in compose

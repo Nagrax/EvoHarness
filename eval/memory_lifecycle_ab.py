@@ -34,7 +34,7 @@ sys.path.insert(0, str(REPO))
 import agents.memory as memory  # noqa: E402
 
 ENDPOINT = "http://127.0.0.1:8326/v1/chat/completions"
-MODEL = os.environ.get("EVOHARNESS_EVAL_MODEL", "raccoon/sn-deepseek-v4-1-flash-1017")
+MODEL = os.environ.get("ZALE_EVAL_MODEL", "raccoon/sn-deepseek-v4-1-flash-1017")
 
 # 三臂：off（旧行为）/ soft（标注 stale+superseded，默认）/ filter（硬过滤被取代候选）
 ARMS = ("off", "soft", "filter")
@@ -144,7 +144,7 @@ def make_side_query():
     async def side_query(system: str, user: str) -> str:
         import openai  # type: ignore
 
-        from evoharness.governance import eval_budget
+        from zale.governance import eval_budget
         if eval_budget.enabled():
             client = eval_budget.build_async_client(
                 api_base="http://127.0.0.1:8326/v1", api_key=key,
@@ -167,7 +167,7 @@ def make_side_query():
                 completion_tokens = getattr(usage, "completion_tokens", 0) or 0
                 ledger["promptTokens"] += prompt_tokens
                 ledger["completionTokens"] += completion_tokens
-                from evoharness.governance.usage_sidecar import write_usage
+                from zale.governance.usage_sidecar import write_usage
                 write_usage(prompt_tokens + completion_tokens)
             return resp.choices[0].message.content or ""
         except Exception as error:  # noqa: BLE001
@@ -187,7 +187,7 @@ def make_side_query():
 
 async def run_group(memory_root: Path, queries: list[dict], lifecycle: str,
                     repeats: int = 1) -> dict:
-    os.environ["EVOHARNESS_MEMORY_LIFECYCLE"] = lifecycle
+    os.environ["ZALE_MEMORY_LIFECYCLE"] = lifecycle
     side_query, ledger = make_side_query()
     rows = []
     for item in queries:
@@ -267,7 +267,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "memories"
         fixtures = build_memory_fixtures(root)
-        # 把记忆目录指向临时区（不碰真实 ~/.evoharness）
+        # 把记忆目录指向临时区（不碰真实 ~/.zale）
         original = memory.get_memory_dir
         memory.get_memory_dir = lambda: root  # type: ignore[assignment]
         try:
@@ -277,7 +277,7 @@ def main() -> int:
                     run_group(root, fixtures["queries"], arm, args.repeats))
         finally:
             memory.get_memory_dir = original  # type: ignore[assignment]
-            os.environ.pop("EVOHARNESS_MEMORY_LIFECYCLE", None)
+            os.environ.pop("ZALE_MEMORY_LIFECYCLE", None)
 
     summaries = {arm: summarize(group) for arm, group in groups.items()}
     baseline = summaries.get("off") or next(iter(summaries.values()))

@@ -11,7 +11,7 @@
                    沙箱（唯一例外：--save-baseline 写用户显式路径）。不进默认 pytest。
 
 status-parity 验收流程：
-  cp -r .evoharness <冻结副本>                                        # 改动前冻结数据侧
+  cp -r .zale <冻结副本>                                        # 改动前冻结数据侧
   python eval/experience_eval/compare_ir.py --status-parity --save-baseline before.json
   ... 合入 M2/M3 ...
   还原冻结副本（保证数据侧不变）
@@ -25,10 +25,10 @@ legacy_ir_error_count 语义（legacy_ir_error_count() 是唯一权威出处）�
   上下文（M2 的 ir_repairs 用 M1 码，本工具只打印 R0-R8），互不混用。
 
 只读边界（如实声明）：本工具自身代码对仓库树零写入；但经 discover_skills() 触发的
-harness 加载器自身可能条件性追加 .evoharness/skill-evolution/skill_load_errors.jsonl
+harness 加载器自身可能条件性追加 .zale/skill-evolution/skill_load_errors.jsonl
 （skills.py:121-148 / :190-199 → skill_evolution.py:43-63），CLI 对 discover 前后
 该文件的行数差显性打印。--ir-only / --rules-parity 需在仓库根运行（skills 根 =
-Path.cwd()/.evoharness/skills，user 级 = Path.home()/.evoharness/skills）。
+Path.cwd()/.zale/skills，user 级 = Path.home()/.zale/skills）。
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ if __package__ in (None, ""):
 
 # M1 契约钉死值（M4 §1.3）：M1 落地时 SCHEMA_VERSION 必须等于该字面量，漂移即配置错误。
 IR_SCHEMA_VERSION = "experience-standard/v1"
-STATUS_PARITY_SCHEMA = "evoharness-status-parity/1"
+STATUS_PARITY_SCHEMA = "zale-status-parity/1"
 LEGACY_PRIMARY_TYPE = "heuristic"
 LEGACY_ITEM_BASIS = "inferred"
 LEGACY_ITEM_CONFIDENCE = 0.5
@@ -302,7 +302,7 @@ def cmd_ir_only() -> int:
         f"+{lines_after - lines_before} 行（harness 加载器自身行为，触发条件见 skills.py:121-148/:190-199）"
     )
     if not inputs:
-        print("CONFIG_ERROR: 未发现任何 skill（需在仓库根运行，skills 根=<cwd>/.evoharness/skills）")
+        print("CONFIG_ERROR: 未发现任何 skill（需在仓库根运行，skills 根=<cwd>/.zale/skills）")
         return 2
     experience_standard = _require_experience_standard()
     total = 0
@@ -445,8 +445,8 @@ def _diff_status_observation(saved: dict[str, Any], current: dict[str, Any]) -> 
 
 
 def _home_skills_listing() -> list[str]:
-    """F3 home 守卫：Path.home()/.evoharness/skills 的相对路径排序快照。"""
-    home = Path.home() / ".evoharness" / "skills"
+    """F3 home 守卫：Path.home()/.zale/skills 的相对路径排序快照。"""
+    home = Path.home() / ".zale" / "skills"
     if not home.is_dir():
         return []
     return sorted(
@@ -464,22 +464,22 @@ def cmd_status_parity(*, baseline: Path | None, save_baseline: Path | None, keep
     唯一写盘点全部在 tempfile 沙箱（--save-baseline 除外）；F3 双守卫阻断沙箱内的
     归档/清理路径外溢到真实用户级 skills。
     """
-    eval_root = Path.cwd() / ".evoharness" / "skill-evolution" / "online-eval"
+    eval_root = Path.cwd() / ".zale" / "skill-evolution" / "online-eval"
     if not (eval_root / "status_map.json").is_file():
         print(f"CONFIG_ERROR: 未找到 {eval_root / 'status_map.json'}（--status-parity 依赖真仓评测数据）")
         return 2
-    sandbox = Path(tempfile.mkdtemp(prefix="evoharness-status-parity-"))
+    sandbox = Path(tempfile.mkdtemp(prefix="zale-status-parity-"))
     try:
         ignore = shutil.ignore_patterns("__pycache__", "*.pyc")
         shutil.copytree(REPO_ROOT / "agents", sandbox / "agents", ignore=ignore)
-        shutil.copytree(Path.cwd() / ".evoharness", sandbox / ".evoharness", ignore=ignore)
+        shutil.copytree(Path.cwd() / ".zale", sandbox / ".zale", ignore=ignore)
         home_before = _home_skills_listing()
         env = {
             **os.environ,
             # F3 归档守卫：:569 时间短路恒 False → never-retrieved 归档全关（含 user 源——
-            # EVOHARNESS_SKILL_PRUNE_PROJECT 只挡 project 源）；usage-prune 路径纵深防御。
-            "EVOHARNESS_SKILL_ZOMBIE_DAYS": "999999",
-            "EVOHARNESS_SKILL_USAGE_PRUNE_MIN_RETRIEVED": "999999",
+            # ZALE_SKILL_PRUNE_PROJECT 只挡 project 源）；usage-prune 路径纵深防御。
+            "ZALE_SKILL_ZOMBIE_DAYS": "999999",
+            "ZALE_SKILL_USAGE_PRUNE_MIN_RETRIEVED": "999999",
         }
         proc = subprocess.run(
             [sys.executable, "-m", "agents.online_skill_eval"],
@@ -492,7 +492,7 @@ def cmd_status_parity(*, baseline: Path | None, save_baseline: Path | None, keep
         home_after = _home_skills_listing()
         if home_after != home_before:
             moved = sorted(set(home_after) ^ set(home_before))
-            print("HOME_GUARD: Path.home()/.evoharness/skills 在子进程前后发生变化：")
+            print("HOME_GUARD: Path.home()/.zale/skills 在子进程前后发生变化：")
             for item in moved:
                 print(f"  {item}")
             print("F3 守卫触发：user 级 skill 目录疑似被评测核心移动，检查 env 注入是否失效。")
@@ -502,7 +502,7 @@ def cmd_status_parity(*, baseline: Path | None, save_baseline: Path | None, keep
             for line in (proc.stderr or "").strip().splitlines()[-10:]:
                 print(f"  {line}")
             return 2
-        observation = _status_parity_observation(sandbox / ".evoharness" / "skill-evolution")
+        observation = _status_parity_observation(sandbox / ".zale" / "skill-evolution")
         if save_baseline is not None:
             payload = {"schema": STATUS_PARITY_SCHEMA, "saved_at": _utc_now(), **observation}
             save_baseline.parent.mkdir(parents=True, exist_ok=True)
@@ -520,7 +520,7 @@ def cmd_status_parity(*, baseline: Path | None, save_baseline: Path | None, keep
                 "note: 未指定 --baseline，对照真仓磁盘上的上次运行持久化态；"
                 "使用数据增长导致的 diff 是数据驱动而非回归。"
             )
-            saved = _status_parity_observation(Path.cwd() / ".evoharness" / "skill-evolution")
+            saved = _status_parity_observation(Path.cwd() / ".zale" / "skill-evolution")
         diffs = _diff_status_observation(saved, observation)
         if diffs:
             print(f"STATUS_PARITY: DIFF（{len(diffs)} 处）")

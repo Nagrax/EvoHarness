@@ -1,6 +1,6 @@
 """DE-02 跨入口统一配置解析回归。
 
-同一 `--db`/`EVOHARNESS_DATABASE_URL` 在根 CLI、Web 服务与 Worker 装配得到
+同一 `--db`/`ZALE_DATABASE_URL` 在根 CLI、Web 服务与 Worker 装配得到
 同一 ResolvedConfig；相对 SQLite 路径按调用方 base 解析；产物/输出根由库
 位置派生；缺库给可读错误；诊断只报来源、不泄露密码；解析本身不创建文件。
 """
@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import pytest
 
-from evoharness.config import DATABASE_ENV, resolve_config
+from zale.config import DATABASE_ENV, resolve_config
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -66,7 +66,7 @@ def test_resolution_does_not_create_files(tmp_path):
 def test_root_cli_and_web_share_the_same_resolved_database(tmp_path, monkeypatch):
     db = tmp_path / "entry.db"
     monkeypatch.setenv(DATABASE_ENV, "sqlite:///" + db.as_posix())
-    from evoharness.cli import _build_api
+    from zale.cli import _build_api
     cli_api = _build_api(SimpleNamespace(db="", artifacts=None))
     try:
         assert Path(cli_api._app.engine.url.database).resolve() == db.resolve()
@@ -89,6 +89,6 @@ def test_root_cli_and_web_share_the_same_resolved_database(tmp_path, monkeypatch
 def test_worker_entry_uses_same_resolution(tmp_path, monkeypatch):
     db = tmp_path / "worker.db"
     monkeypatch.setenv(DATABASE_ENV, "sqlite:///" + db.as_posix())
-    from evoharness.__main__ import _resolve_db
+    from zale.__main__ import _resolve_db
     resolved = _resolve_db(SimpleNamespace(db=""))
     assert resolved == "sqlite:///" + db.resolve().as_posix()

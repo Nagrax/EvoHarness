@@ -6,10 +6,10 @@ from sqlalchemy import select
 
 from test_execution_knowledge import env
 from test_experience_execution_contract import seed,index
-from evoharness.knowledge.compiler import prepare_manifest,publish_manifest,scope_key
-from evoharness.knowledge.models import KnowledgeClaim,KnowledgePublication
-from evoharness.knowledge.service import KnowledgeError
-from evoharness.models import Experience,Message,Task
+from zale.knowledge.compiler import prepare_manifest,publish_manifest,scope_key
+from zale.knowledge.models import KnowledgeClaim,KnowledgePublication
+from zale.knowledge.service import KnowledgeError
+from zale.models import Experience,Message,Task
 
 SCOPE=dict(org_id='org-demo',space_id='space-support',tenant='local',owner='founder')
 

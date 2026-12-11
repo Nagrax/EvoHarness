@@ -12,9 +12,9 @@ from sqlalchemy.orm import sessionmaker
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evoharness import outbox as outbox_module
-from evoharness.models import Base, Outbox, OutboxStatus, Task, TaskStatus
-from evoharness.work import execution
+from zale import outbox as outbox_module
+from zale.models import Base, Outbox, OutboxStatus, Task, TaskStatus
+from zale.work import execution
 from ops.single_active import SingleActiveRefused
 from ops.supervisor import (
     STOP_REQUEST_FILE,
@@ -81,7 +81,7 @@ def test_preflight_fails_without_token_secret(env, tmp_path, monkeypatch):
 
 def _seed_interrupted_work(factory, *, now):
     """模拟崩溃现场：Run 租约过期 + outbox 停在 sending 且租约过期。"""
-    from evoharness.work import service
+    from zale.work import service
 
     with factory.begin() as session:
         task = Task(task_key="de23", tenant="t", owner="alice", chat_id="chat", title="修复",

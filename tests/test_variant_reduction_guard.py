@@ -21,10 +21,10 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.models import Base, Task, TaskEvent, TaskStatus
-from evoharness.work import acceptance, execution, integrity, service
-from evoharness.work.agent_adapter import RestrictedAgentAdapter, _snapshot_workdir
-from evoharness.work.models import ArtifactReceipt
+from zale.models import Base, Task, TaskEvent, TaskStatus
+from zale.work import acceptance, execution, integrity, service
+from zale.work.agent_adapter import RestrictedAgentAdapter, _snapshot_workdir
+from zale.work.models import ArtifactReceipt
 
 CODE_ACCEPTANCE = '[{"kind": "code", "criteria": "回归通过"}]'
 

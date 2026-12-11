@@ -9,10 +9,10 @@ import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-from evoharness.clock import utcnow
-from evoharness.ids import sha256_json
-from evoharness.models import Base, Task, TaskStatus
-from evoharness.work import execution, service, supplements
+from zale.clock import utcnow
+from zale.ids import sha256_json
+from zale.models import Base, Task, TaskStatus
+from zale.work import execution, service, supplements
 
 
 def _allow(s, c, a):
@@ -157,7 +157,7 @@ def test_resume_requires_reconciliation_and_binds_revision(env):
 
 def test_unknown_delivery_receipt_never_becomes_sent():
     """回执不明走对账：delivery_unknown 不被当作 sent（语义回归锚点）。"""
-    from evoharness.models import Outbox, OutboxStatus
+    from zale.models import Outbox, OutboxStatus
     engine = create_engine("sqlite:///:memory:", future=True)
     Base.metadata.create_all(engine)
     factory = sessionmaker(bind=engine, expire_on_commit=False)

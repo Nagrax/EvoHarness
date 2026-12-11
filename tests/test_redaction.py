@@ -1,11 +1,11 @@
-"""W1 回归：敏感值统一脱敏（`evoharness/redaction.py` + 三处接线）。
+"""W1 回归：敏感值统一脱敏（`zale/redaction.py` + 三处接线）。
 
-真实缺陷（`verify-front.md:237`）：`evoharness/redaction.py` 不存在，SSE 错误分支
+真实缺陷（`verify-front.md:237`）：`zale/redaction.py` 不存在，SSE 错误分支
 与活动落盘都没有过滤。工具一旦 `cat .env`、回显 `Authorization` 头，或模型把用户
 贴的 key 复读出来，凭据就会进入浏览器可读投影与磁盘上的活动链。
 
 本文件钉住四件事：
-1. `redact()` 能识别的形态（sk-* / Bearer / EVOHARNESS_*_KEY|TOKEN / hex / base64）；
+1. `redact()` 能识别的形态（sk-* / Bearer / ZALE_*_KEY|TOKEN / hex / base64）；
 2. 活动落盘文件里搜不到 canary；
 3. SSE error 事件里搜不到 canary；
 4. 中文与普通代码文本零改动、空输入不崩、幂等。
@@ -18,15 +18,15 @@ import json
 
 import pytest
 
-from evoharness.redaction import REDACTED, redact
+from zale.redaction import REDACTED, redact
 
 CANARY = "sk-canary-0123456789abcdef"          # canary sk-canary-<16 位>
 HEX_CANARY = "0123456789abcdef0123456789abcdef"
 # 下面几个靠拼接构造：既要测「赋值/令牌形态」，又不让本文件被
 # eval/git_preflight.py 的凭据规则命中（它扫的就是这类字面量，扫描本身是对的）。
 BEARER_CANARY = "Bear" + "er abcdefghijklmnop0123456789"
-ENV_CANARY = "EVOHARNESS_HOSTED_" + "TOKEN=tok-abcdef123456"
-ENV_API_KEY_ASSIGNMENT = "EVOHARNESS_API_" + "KEY='abc123def456'"
+ENV_CANARY = "ZALE_HOSTED_" + "TOKEN=tok-abcdef123456"
+ENV_API_KEY_ASSIGNMENT = "ZALE_API_" + "KEY='abc123def456'"
 BEARER_VALUE = "abcdefghijklmnop0123456789"
 
 
@@ -38,7 +38,7 @@ BEARER_VALUE = "abcdefghijklmnop0123456789"
     "key=" + CANARY,
     "Authorization: " + BEARER_CANARY,
     ENV_CANARY,
-    "EVOHARNESS_API_" + "KEY='abc123def456'",
+    "ZALE_API_" + "KEY='abc123def456'",
     "digest " + HEX_CANARY,
     "blob QWxwaGEyMzQ1Njc4OTBhYmNkZWY=",
 ])
@@ -113,8 +113,8 @@ def test_redaction_is_idempotent(text):
 
 @pytest.fixture()
 def web_local(monkeypatch, tmp_path):
-    monkeypatch.setenv("EVOHARNESS_HOST", "127.0.0.1")
-    monkeypatch.delenv("EVOHARNESS_HOSTED_TOKEN", raising=False)
+    monkeypatch.setenv("ZALE_HOST", "127.0.0.1")
+    monkeypatch.delenv("ZALE_HOSTED_TOKEN", raising=False)
     import server.app as web
 
     web = importlib.reload(web)
@@ -195,11 +195,11 @@ def _sse_error_text(response_text: str) -> str:
 
 
 def _hosted_web(monkeypatch, tmp_path):
-    monkeypatch.setenv("EVOHARNESS_HOST", "0.0.0.0")
-    monkeypatch.setenv("EVOHARNESS_HOSTED_TOKEN", "shared-ops-token")
-    monkeypatch.setenv("EVOHARNESS_WORKSPACE_MANAGED", "0")
-    monkeypatch.setenv("EVOHARNESS_PUBLIC_DEMO", "0")
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL",
+    monkeypatch.setenv("ZALE_HOST", "0.0.0.0")
+    monkeypatch.setenv("ZALE_HOSTED_TOKEN", "shared-ops-token")
+    monkeypatch.setenv("ZALE_WORKSPACE_MANAGED", "0")
+    monkeypatch.setenv("ZALE_PUBLIC_DEMO", "0")
+    monkeypatch.setenv("ZALE_DATABASE_URL",
                        "sqlite:///" + (tmp_path / "deploy.db").as_posix())
     import server.app as web
 
@@ -238,8 +238,8 @@ def test_sse_unconfigured_key_error_is_redacted(monkeypatch, tmp_path):
             assert CANARY not in error_text
             assert CANARY not in response.text
     finally:
-        monkeypatch.delenv("EVOHARNESS_HOST", raising=False)
-        monkeypatch.delenv("EVOHARNESS_HOSTED_TOKEN", raising=False)
+        monkeypatch.delenv("ZALE_HOST", raising=False)
+        monkeypatch.delenv("ZALE_HOSTED_TOKEN", raising=False)
         importlib.reload(web)
 
 
@@ -276,8 +276,8 @@ def test_sse_failure_event_is_redacted(monkeypatch, tmp_path):
             blob = _stored_activity_text(web)
             assert CANARY not in blob
     finally:
-        monkeypatch.delenv("EVOHARNESS_HOST", raising=False)
-        monkeypatch.delenv("EVOHARNESS_HOSTED_TOKEN", raising=False)
+        monkeypatch.delenv("ZALE_HOST", raising=False)
+        monkeypatch.delenv("ZALE_HOSTED_TOKEN", raising=False)
         importlib.reload(web)
 
 
@@ -342,8 +342,8 @@ def test_sse_main_event_flow_is_redacted(monkeypatch, tmp_path):
             blob = _stored_activity_text(web)
             assert CANARY not in blob
     finally:
-        monkeypatch.delenv("EVOHARNESS_HOST", raising=False)
-        monkeypatch.delenv("EVOHARNESS_HOSTED_TOKEN", raising=False)
+        monkeypatch.delenv("ZALE_HOST", raising=False)
+        monkeypatch.delenv("ZALE_HOSTED_TOKEN", raising=False)
         importlib.reload(web)
 
 
@@ -365,7 +365,7 @@ def test_sse_text_delta_keeps_business_hash_but_redacts_credentials(web_local):
 def test_sse_reference_receipt_keeps_version_and_reason_code(web_local):
     """引用回执是可读投影：业务字段（版本前缀、reason_code）不得被当成密钥。
 
-    回执形状见 ``evoharness/work/reference_context.py::consumption_report``：
+    回执形状见 ``zale/work/reference_context.py::consumption_report``：
     只含 kind/ref_id/name/status/reason_code/version（**不含** attachment_id 与正文）。
     """
     web, _ = web_local
@@ -420,7 +420,7 @@ def test_module_documents_call_sites():
     from pathlib import Path
 
     source = (Path(__file__).resolve().parents[1]
-              / "evoharness/redaction.py").read_text(encoding="utf-8")
+              / "zale/redaction.py").read_text(encoding="utf-8")
     assert "_record_activity_event" in source, "docstring 必须写明活动落盘调用点"
     assert "yield _sse" in source, "docstring 必须写明 SSE 推送前调用点"
     assert "server/app.py" in source
@@ -438,7 +438,7 @@ def test_server_app_actually_wires_redaction():
 
     source = (Path(__file__).resolve().parents[1]
               / "server/app.py").read_text(encoding="utf-8")
-    assert "from evoharness.redaction import redact" in source
+    assert "from zale.redaction import redact" in source
     assert "redact(str(event.get(\"result\") or \"\"))" in source
     assert "redact(str(event.get(\"data\") or \"\"))" in source
     # 结构化字段（tool_call.input）走递归 redact_data，否则嵌套 dict 里的

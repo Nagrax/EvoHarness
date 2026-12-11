@@ -38,7 +38,7 @@ os.environ["FEISHU_SHADOW_MODE"] = "1"
 os.environ["LLM_BASE_URL"] = "http://127.0.0.1:9"
 os.environ["LLM_API_KEY"] = "test"
 os.environ["LLM_MODEL"] = "test-model"
-os.environ.setdefault("EVOHARNESS_ROOT", str(Path(__file__).resolve().parents[2]))
+os.environ.setdefault("ZALE_ROOT", str(Path(__file__).resolve().parents[2]))
 os.environ["FEISHU_HEARTBEAT_PATH"] = str(TEST_DB.parent / "heartbeat.json")
 
 

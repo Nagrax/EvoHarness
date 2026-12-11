@@ -24,19 +24,19 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
 
-from evoharness import outbox as core_outbox
-from evoharness.api import WorkApi
-from evoharness.application import Application
-from evoharness.governance import budget
-from evoharness.governance.budget_gateway import BudgetGateway
-from evoharness.governance.models import BudgetReservation
-from evoharness.models import Base, Outbox, OutboxStatus
-from evoharness.ports import TransportResult
-from evoharness.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
-from evoharness.work.executor import AdapterResult
-from evoharness.work.models import ExecutionRun
-from evoharness.work.worker import WorkWorker
-from evoharness.workflows.code_fix import ScriptTestRunner
+from zale import outbox as core_outbox
+from zale.api import WorkApi
+from zale.application import Application
+from zale.governance import budget
+from zale.governance.budget_gateway import BudgetGateway
+from zale.governance.models import BudgetReservation
+from zale.models import Base, Outbox, OutboxStatus
+from zale.ports import TransportResult
+from zale.work.agent_adapter import FakeProvider, RestrictedAgentAdapter
+from zale.work.executor import AdapterResult
+from zale.work.models import ExecutionRun
+from zale.work.worker import WorkWorker
+from zale.workflows.code_fix import ScriptTestRunner
 
 ACCEPTANCE = [{"kind": "code", "criteria": "合成验收",
                "required_artifacts": ["diff", "test_report"]}]

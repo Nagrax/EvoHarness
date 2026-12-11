@@ -26,20 +26,20 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evoharness.work import executor, tool_isolation
-from evoharness.work.agent_adapter import (
+from zale.work import executor, tool_isolation
+from zale.work.agent_adapter import (
     AgentAdapterError,
     AgentSandbox,
     FakeProvider,
     RestrictedAgentAdapter,
     ToolExecutor,
 )
-from evoharness.work.tool_isolation import (
+from zale.work.tool_isolation import (
     WAITING_ENVIRONMENT,
     DockerShellRunner,
     IsolatedChecker,
 )
-from evoharness.governance.budget_gateway import BudgetGateway
+from zale.governance.budget_gateway import BudgetGateway
 
 
 def _docker_ready() -> bool:
@@ -230,7 +230,7 @@ def test_container_has_no_network(tmp_path):
 @docker_required
 def test_checker_runs_through_isolated_channel(tmp_path):
     """检查器（ScriptTestRunner 类）走隔离通道：容器内裁决，宿主解释器映射。"""
-    from evoharness.workflows.code_fix import ScriptTestRunner
+    from zale.workflows.code_fix import ScriptTestRunner
 
     workspace = tmp_path / "ws"
     (workspace / "src").mkdir(parents=True)
@@ -253,12 +253,12 @@ def test_adapter_routes_checker_through_isolation_channel(tmp_path):
     """适配器装配：ScriptTestRunner 缺省经隔离容器通道执行（回执留隔离通道事实）。"""
     import io
 
-    from evoharness.__main__ import main as root_main
-    from evoharness.api import WorkApi
-    from evoharness.application import Application
-    from evoharness.governance import budget
-    from evoharness.work.worker import WorkWorker, WorkerConfig
-    from evoharness.workflows.code_fix import ScriptTestRunner
+    from zale.__main__ import main as root_main
+    from zale.api import WorkApi
+    from zale.application import Application
+    from zale.governance import budget
+    from zale.work.worker import WorkWorker, WorkerConfig
+    from zale.workflows.code_fix import ScriptTestRunner
 
     tmp = tmp_path
     app = Application.open("sqlite:///" + (tmp / "iso.db").as_posix())
@@ -321,19 +321,19 @@ def test_adapter_routes_checker_through_isolation_channel(tmp_path):
 
 def test_cancel_between_turns_refuses_next_tool_call(tmp_path):
     """N02×N03：执行中取消（并发短事务提交）→ 下一工具调用被拒并留痕。"""
-    from evoharness.work.models import ExecutionRun
-    from evoharness.work.worker import WorkWorker, WorkerConfig
-    from evoharness.workflows.code_fix import ScriptTestRunner
+    from zale.work.models import ExecutionRun
+    from zale.work.worker import WorkWorker, WorkerConfig
+    from zale.workflows.code_fix import ScriptTestRunner
 
-    from evoharness.api import WorkApi
-    from evoharness.application import Application
-    from evoharness.governance import budget
+    from zale.api import WorkApi
+    from zale.application import Application
+    from zale.governance import budget
 
     tmp = tmp_path
     app = Application.open("sqlite:///" + (tmp / "cancel.db").as_posix())
     api = WorkApi(app, artifacts_dir=tmp / "artifacts")
     out = io.StringIO()
-    from evoharness.__main__ import main as root_main
+    from zale.__main__ import main as root_main
     assert root_main(["--db", "sqlite:///" + (tmp / "cancel.db").as_posix(),
                       "--json", "init", "--org-id", "org-demo"],
                      stdout=out) == 0
@@ -398,7 +398,7 @@ def test_cancel_between_turns_refuses_next_tool_call(tmp_path):
             assert "run_cancelled" in (run_row.error or "")
         # 账目：第三幕模型调用被拒于预留之前（无第三笔 model_call 预留）
         from sqlalchemy import select as _select
-        from evoharness.governance.models import BudgetReservation
+        from zale.governance.models import BudgetReservation
         with app.transaction() as session:
             call_rows = list(session.scalars(_select(BudgetReservation).where(
                 BudgetReservation.run_id == run_id,
@@ -410,7 +410,7 @@ def test_cancel_between_turns_refuses_next_tool_call(tmp_path):
 
 
 def test_nonroot_linux_runner_matches_workspace_owner(monkeypatch, tmp_path):
-    monkeypatch.delenv("EVOHARNESS_TOOL_USER", raising=False)
+    monkeypatch.delenv("ZALE_TOOL_USER", raising=False)
     monkeypatch.setattr(tool_isolation.os, "getuid", lambda: 1234, raising=False)
     monkeypatch.setattr(tool_isolation.os, "getgid", lambda: 4321, raising=False)
     runner = DockerShellRunner()

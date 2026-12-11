@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import hashlib
 import math
 from pathlib import Path
@@ -30,7 +32,7 @@ def _default_archive_dir() -> str:
 
         base = get_evolution_dir() / "online-eval" / "archive"
     except Exception:
-        base = Path.cwd() / ".evoharness" / "skill-evolution" / "online-eval" / "archive"
+        base = state_root(Path.cwd()) / "skill-evolution" / "online-eval" / "archive"
     return base.as_posix()
 
 

@@ -590,7 +590,7 @@ class SkillSearchRuntime:
             prerequisites={key: True for key in ct.REQUIRED_PREREQUISITES}
         )
         scope_guard = None
-        if os.environ.get("EVOHARNESS_SCOPE_GUARD", "").strip().lower()                 in {"1", "true", "on", "yes"}:
+        if os.environ.get("ZALE_SCOPE_GUARD", "").strip().lower()                 in {"1", "true", "on", "yes"}:
             from agents.skill_search.scope_guard import build_scope_guard
 
             scope_guard = build_scope_guard()

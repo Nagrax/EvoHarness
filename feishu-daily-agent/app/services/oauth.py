@@ -17,6 +17,8 @@
 """
 from __future__ import annotations
 
+from zale.compat import env_get, state_root
+
 import base64
 import json
 import logging
@@ -172,7 +174,7 @@ def _fernet():
     """
     from cryptography.fernet import Fernet
 
-    raw = (os.environ.get("FEISHU_TOKEN_SECRET")
+    raw = (env_get("FEISHU_TOKEN_SECRET")
            or getattr(_settings(), "feishu_token_secret", "") or "").strip()
     if raw:
         key = raw.encode() if len(raw) == 44 else base64.urlsafe_b64encode(

@@ -16,10 +16,10 @@ from fastapi.testclient import TestClient
 
 @pytest.fixture
 def app(monkeypatch, tmp_path):
-    monkeypatch.setenv("EVOHARNESS_HOST", "127.0.0.1")
-    monkeypatch.setenv("EVOHARNESS_DATABASE_URL",
+    monkeypatch.setenv("ZALE_HOST", "127.0.0.1")
+    monkeypatch.setenv("ZALE_DATABASE_URL",
                        "sqlite:///" + (tmp_path / "conn.db").as_posix())
-    monkeypatch.setenv("EVOHARNESS_SECRET_ROOT", str(tmp_path / "vault"))
+    monkeypatch.setenv("ZALE_SECRET_ROOT", str(tmp_path / "vault"))
     for name in ("FEISHU_APP_ID", "FEISHU_APP_SECRET"):
         monkeypatch.delenv(name, raising=False)
     import server.app as web
@@ -51,7 +51,7 @@ def test_absent_credential_is_not_configured(app):
 
 def test_stored_unverified_credential_is_never_reported_connected(app):
     web, client, tmp_path = app
-    from evoharness.credentials import SecretStore
+    from zale.credentials import SecretStore
     store = SecretStore(tmp_path / "vault")
     store.put(value="synthetic-app-id", subject="local-owner", provider="feishu",
               secret_id="feishu_app_id", allowed_actions=["feishu.auth"])
@@ -70,7 +70,7 @@ def test_stored_unverified_credential_is_never_reported_connected(app):
 
 def test_revoked_credential_state_is_distinct_from_absent(app):
     web, client, tmp_path = app
-    from evoharness.credentials import SecretStore
+    from zale.credentials import SecretStore
     store = SecretStore(tmp_path / "vault")
     store.put(value="synthetic-app-id", subject="local-owner", provider="feishu",
               secret_id="feishu_app_id", allowed_actions=["feishu.auth"])

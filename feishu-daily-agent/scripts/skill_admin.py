@@ -21,7 +21,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 import os
 
-os.environ.setdefault("EVOHARNESS_ROOT", str(REPO))
+os.environ.setdefault("ZALE_ROOT", str(REPO))
 
 
 def cmd_list() -> int:

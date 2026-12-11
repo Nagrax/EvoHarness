@@ -24,7 +24,7 @@ def parse_channel_entry(msg_type: str, raw_content: str) -> dict:
     """把文档/纪要导入类消息体归一为 {kind, title, text, ref, ...}。
 
     只服务于 DE-22 渠道入口；返回 dict 供上层路由到
-    evoharness.channels.documents / meeting_notes，解析仍受限（纯文本优先）。
+    zale.channels.documents / meeting_notes，解析仍受限（纯文本优先）。
     非 channel 类型返回空 dict，不改变既有 parse_message_content 行为。
     """
     data = _safe_loads(raw_content)

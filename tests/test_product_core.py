@@ -4,10 +4,10 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import sessionmaker
-from evoharness.application import Application
-from evoharness.models import Base, Message, Source, Task
-from evoharness.migrations import migrate
-from evoharness.storage import normalize_database_url, sqlite_database_path
+from zale.application import Application
+from zale.models import Base, Message, Source, Task
+from zale.migrations import migrate
+from zale.storage import normalize_database_url, sqlite_database_path
 
 
 def test_native_sqlite_filename_is_not_url_encoded(tmp_path):
@@ -90,7 +90,7 @@ class NoChannel:
         if fullname == "app" or fullname.startswith("app.") or fullname.startswith("lark_oapi"):
             raise RuntimeError("reverse channel dependency")
 sys.meta_path.insert(0, NoChannel())
-from evoharness.application import Application
+from zale.application import Application
 assert "app" not in sys.modules
 '''
     proc = subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).resolve().parents[1],

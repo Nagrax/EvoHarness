@@ -156,4 +156,4 @@ def test_lifecycle_layer_boundary():
     lifecycle_src = (REPO / "agents" / "memory_lifecycle.py").read_text(encoding="utf-8")
     assert "resolve_conflicts" in lifecycle_src
     # S1/S3 的行为开关由 memory.py 自有 env 读取
-    assert "EVOHARNESS_MEMORY_LIFECYCLE" in memory_src
+    assert "ZALE_MEMORY_LIFECYCLE" in memory_src

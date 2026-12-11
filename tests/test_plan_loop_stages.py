@@ -50,7 +50,7 @@ ORPHAN_TOOL_ID = "TOOLUSEID_ABC123"
 
 def _redirect_io(monkeypatch, tmp_path) -> Path:
     """阶段目录与全局自动存档全部重定向到 tmp_path，测试不留仓库/用户目录痕迹。"""
-    stage_root = tmp_path / "proj" / ".evoharness" / "sessions"
+    stage_root = tmp_path / "proj" / ".zale" / "sessions"
     monkeypatch.setattr(session_mod, "get_project_session_dir", lambda: stage_root)
     monkeypatch.setattr(agent_mod, "save_session", lambda *a, **k: None)
     monkeypatch.setattr(agent_mod, "save_folded_session_memory", lambda *a, **k: None)
@@ -288,7 +288,7 @@ def test_handover_fallback_keeps_deterministic_artifacts(monkeypatch, tmp_path):
 
 
 def test_threshold_forces_split_and_resets_counters(monkeypatch, tmp_path):
-    monkeypatch.setenv("EVOHARNESS_CONTEXT_WINDOW", "40000")  # effective_window = 20000
+    monkeypatch.setenv("ZALE_CONTEXT_WINDOW", "40000")  # effective_window = 20000
     agent = make_agent(monkeypatch, tmp_path)
     calls: list = []
     stub_side_query(agent, VALID_HANDOVER_JSON, calls)
@@ -450,7 +450,7 @@ def test_budget_stop_closes_segment_at_chat_tail_without_side_query(monkeypatch,
 
 def test_budget_stop_wired_from_main_loop_break(monkeypatch, tmp_path):
     """⑥ 端到端：max_turns=1 + 单工具响应 → 预算 break 置标志 → chat() 收尾收段。"""
-    monkeypatch.setenv("EVOHARNESS_AUTO_SKILL_EVOLUTION", "0")
+    monkeypatch.setenv("ZALE_AUTO_SKILL_EVOLUTION", "0")
     monkeypatch.setattr(agent_mod, "start_memory_prefetch", lambda *a, **k: None)
     agent = make_agent(monkeypatch, tmp_path, max_turns=1)
     # 打桩 MCP 懒加载：chat() 首轮会连真实 MCP server（context7/playwright/github），测试不出网。
@@ -555,7 +555,7 @@ def test_auto_save_metadata_marks_staged_session(monkeypatch, tmp_path):
         captured.update(data)
 
     monkeypatch.setattr(agent_mod, "save_session", fake_save)
-    stage_root = tmp_path / "proj" / ".evoharness" / "sessions"
+    stage_root = tmp_path / "proj" / ".zale" / "sessions"
     monkeypatch.setattr(session_mod, "get_project_session_dir", lambda: stage_root)
     agent = Agent(permission_mode="plan", loop_stages=True)
     agent._auto_save()

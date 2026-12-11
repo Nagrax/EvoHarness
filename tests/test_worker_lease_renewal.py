@@ -10,9 +10,9 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from evoharness.api import WorkApi
-from evoharness.application import Application
-from evoharness.work.worker import WorkWorker, WorkerConfig
+from zale.api import WorkApi
+from zale.application import Application
+from zale.work.worker import WorkWorker, WorkerConfig
 
 
 class _UnusedAdapter:

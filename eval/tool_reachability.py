@@ -27,7 +27,7 @@ TESTS = REPO / "tests"
 
 
 # 与评测无关、混在 eval/ 目录里的脚本（多为早期数学研究残留）。
-# 不计入 broken —— 它们的 bug 不影响 EvoHarness，但**也不擅自删除**（用户资产）。
+# 不计入 broken —— 它们的 bug 不影响 Zale，但**也不擅自删除**（用户资产）。
 NON_EVAL_SCRIPTS = {
     "final_check", "compute_irreps", "s7_dimensions", "check_self_conjugate",
     "list_small_partitions", "dimension_stats", "check_boundary", "check_max_dim",
