@@ -2686,6 +2686,8 @@ color:var(--app-ink);white-space:pre-wrap}
 }
 .v-back:hover{color:var(--app-ink);background:transparent}
 .v-back svg{width:16px;height:16px;flex:none;display:block}
+/* 工作项的返回按钮与标题同行，不沿用独立返回行的下边距。 */
+#workView .vhead>.v-back{margin-bottom:0;align-self:center}
 .dy-head{display:flex;align-items:center;gap:12px;margin:0 0 16px}
 .dy-head h1{font-size:24px;font-weight:600;letter-spacing:-.02em;margin:0;color:var(--app-ink)}
 .dy-seg{display:inline-flex;align-items:center;gap:2px;padding:2px;
