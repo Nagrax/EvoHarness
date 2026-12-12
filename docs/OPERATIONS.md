@@ -232,11 +232,19 @@ Windows worker 先在启动握手处等待，加入专属 [Job Object](https://l
 
 ## 飞书群消息研判
 
-默认关闭。只读观察使用 `FEISHU_ASSESSMENT_ENABLED=1`、`FEISHU_ASSESSMENT_MODE=observe`，并显式配置获准使用的模型。按消息抽查 `reply_decisions` 中的 `assessment_accept`、`assessment_ignore` 和 `assessment_stop`。在真实群观察至少七天，对接受样本逐条标注，误判占比超过 10% 时继续调整。无可评估样本时保留观察模式。自动模式仍受原有回复审批和权限约束。
+设置 `FEISHU_ASSESSMENT_ENABLED=1` 启用，`FEISHU_ASSESSMENT_MODE` 取 `observe`（只记录研判结果）或 `auto`（被忽略的消息不再分类、抽取和出草稿）。研判调用真实模型：需要 `FEISHU_ALLOW_LIVE_MODEL=1`，模型取 `FEISHU_ASSESSMENT_MODEL`，留空用 `LLM_MODEL`；该开关同时让分类、任务抽取和兜底回复改用模型，调用失败时各自回到规则，待办只会从任务类消息里提取。只有群聊里没有 @ 机器人的消息会被研判，私聊、@ 机器人和指令（改/纠正/验证等）不经研判。`FEISHU_ASSESSMENT_SCOPE` 写明本部署的服务范围，留空用通用措辞；范围进入提示词和提示词版本。
 
-在飞书子项目中运行 `python scripts/probe_assessment.py --db FILE --tenant TENANT --chat-id CHAT --start YYYY-MM-DD --labels labels.json` 只读统计 UTC 起算的七天。标注文件是消息 ID 到布尔值的 JSON 对象，正确接受为 true。省略标注文件可列出待核对 ID。检查窗口完整性、版本一致性和误判率后还需人工确认采集连续，脚本不会切换线上开关。
+启用自动模式前，用留存的历史消息回放核对：
 
-群聊全量接收需在飞书开放平台选择接收群聊中所有消息，发布版本并通过审核。通过 `FEISHU_GROUP_LISTEN_MODES=oc_a=mentions,oc_b=all` 覆盖群策略。群名单同步须单独开启 `FEISHU_POLICY_SYNC_ENABLED`，缺失或损坏的名单回退到群级准入。回复超出 100 词时保留正文，编辑缩短后再审批。
+```sh
+cd feishu-daily-agent && python scripts/replay_assessment.py --db data/agent.db --out ../assessment-replay.json
+```
+
+脚本只读打开数据库，对群聊里未 @ 机器人的非指令消息逐条研判，对照人工批准记录汇总接受、忽略和不可用的数量；人工批准过的消息全部被接受且没有不可用时退出码为 0。输出含消息原文，不要提交进仓库。模型配置有问题时脚本直接报出错误类别。
+
+上线后按消息抽查 `reply_decisions` 里的 `assessment_accept`、`assessment_ignore` 和 `assessment_stop`。`assessment_stop` 表示模型不可用或研判结果无法校验，对应消息没有被处理，原因看服务日志里的“模型调用失败”。`python scripts/probe_assessment.py --db FILE --tenant TENANT --chat-id CHAT --start YYYY-MM-DD --labels labels.json` 只读统计 UTC 起算七天内 observe 模式的研判记录：标注文件是消息 ID 到布尔值的 JSON 对象，正确接受为 true，省略则列出待核对 ID；窗口完整、版本一致且误判不超过 10% 时退出码为 0。自动模式仍受原有回复审批和权限约束。
+
+群聊全量接收需在飞书开放平台选择接收群聊中所有消息，发布版本并通过审核。通过 `FEISHU_GROUP_LISTEN_MODES=oc_a=mentions,oc_b=all` 覆盖群策略。群名单同步须单独开启 `FEISHU_POLICY_SYNC_ENABLED`，首次名单用 `python scripts/sync_chat_members.py --chat-id CHAT` 立即同步，否则要等第一个同步间隔；缺失或损坏的名单回退到群级准入。回复超出 100 词时保留正文，编辑缩短后再审批。
 
 ## GitHub 代理账号与凭据轮换
 

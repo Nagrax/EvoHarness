@@ -25,6 +25,12 @@ _REJECT = re.compile(r"^驳回\s*#?(\d+)$")
 _DONE = re.compile(r"^完成\s*#?(\d+)$")
 _REOPEN = re.compile(r"^重开\s*#?(\d+)$")
 _CORRECT = re.compile(r"^纠正\s*#?(\d+)\s+(.+)$", re.S)
+# 动词 + 编号开头即指令；即使编号不存在或格式不全，也绝不当成普通消息去研判、出草稿。
+COMMAND_RE = re.compile(r"^(改|验证|停用|驳回|完成|重开|纠正)\s*#?\d+")
+
+
+def is_command(text: str) -> bool:
+    return bool(COMMAND_RE.match((text or "").strip()))
 
 
 def _enqueue_notice(session, text: str, *, reply_to: str = "", chat_id: str = "") -> None:

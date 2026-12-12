@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import logging
-import re
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -15,14 +14,13 @@ from app.core.config import get_settings
 from app.core.database import session_scope
 from app.domain import admission, candidates, intake
 from app.feishu.messages import IncomingMessage, from_event
-from app.handlers.commands import try_handle_command
+from app.handlers.commands import is_command, try_handle_command
 from app.models import Chat, InboxEvent, Message, ReplyDecision, Source
 from app.services import owner_bootstrap
 from app.services.reply_engine import process_incoming
 
 logger = logging.getLogger(__name__)
 _executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="feishu-msg")
-_COMMAND_RE = re.compile(r"^(改|验证|停用|驳回|完成|重开|纠正)\s*#?\d+")
 _replay_started = False
 # 需要给某个会话补发"已开启日报"告知（只发一次，进程内即可）
 _pending_enroll_notice: list[str] = []
@@ -122,8 +120,8 @@ def persist_event(incoming: IncomingMessage, *, event_id: str = "") -> tuple[boo
             return False, result.reason, False
         ingested = intake.ingest_message(session, incoming, source=result.source)
         from zale.work.event_sources import feishu_message
-        # Keep model calls out of the event acknowledgment transaction.
-        if result.should_process and not candidates.enabled():
+        # 模型调用不进事件确认事务。指令不经研判，保留这里的订阅路由。
+        if result.should_process and (not candidates.enabled() or is_command(incoming.text)):
             feishu_message(session, ingested.message, result.source, app_id=get_settings().feishu_app_id)
         return True, result.reason, result.should_process
 
@@ -162,7 +160,7 @@ def replay_recent_questions(*, window_seconds: int = 21600, limit: int = 10) -> 
                 )
             )
             text = (message.content_text or "").strip() if message else ""
-            if message is None or message.is_from_bot or _COMMAND_RE.match(text):
+            if message is None or message.is_from_bot or is_command(text):
                 event.processed_at = utcnow()
                 continue
             decision = session.scalar(
@@ -266,7 +264,8 @@ def handle_message_event(data) -> None:
         _mark_processed(event_id, incoming.message_id)
         return
     try:
-        if not candidates.enabled() and try_handle_command(incoming):
+        # 指令自带权限校验，研判不会改道也不会丢弃指令。
+        if try_handle_command(incoming):
             _mark_processed(event_id, incoming.message_id)
             return
     except Exception as exc:  # noqa: BLE001

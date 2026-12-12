@@ -82,6 +82,8 @@ class Settings(BaseSettings):
     assessment_enabled: bool = Field(False, alias="FEISHU_ASSESSMENT_ENABLED")
     assessment_mode: Literal["off", "observe", "auto"] = Field("observe", alias="FEISHU_ASSESSMENT_MODE")
     assessment_model: str = Field("", alias="FEISHU_ASSESSMENT_MODEL")
+    # 本部署的服务范围，写进研判提示词；留空用通用措辞。
+    assessment_scope: str = Field("", alias="FEISHU_ASSESSMENT_SCOPE")
 
     # ---- LLM ----
     llm_base_url: str = Field("http://127.0.0.1:9", alias="LLM_BASE_URL")

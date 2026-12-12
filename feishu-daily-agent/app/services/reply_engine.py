@@ -249,13 +249,16 @@ def process_incoming(
         if route.get("bypass_assessment") or route.get("reason") == "ambiguous_work_binding":
             message.handled = True
             return None
-    if assess:
+    # 私聊或 @ 机器人由 Gate 直接准入，原样处理；只有群里未 @ 机器人的消息送研判。
+    # 走到这里的消息都保留订阅路由。
+    if assess and gate.strength == "inferred":
         assessment = candidates.assess(message.content_text, gate.strength)
         if settings.assessment_mode == "observe" or assessment.decision != "accept":
             if assessment.unavailable:
                 feishu_message(session, message, source, app_id=settings.feishu_app_id, unavailable=True)
             candidates.record(session, message, assessment)
             return None
+    if assess:
         feishu_message(session, message, source, app_id=settings.feishu_app_id)
 
     _classify_ingested(session, ingested)

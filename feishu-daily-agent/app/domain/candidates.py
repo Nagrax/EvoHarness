@@ -5,7 +5,7 @@ from typing import Literal
 
 from app.core.config import get_settings
 from app.llm import service
-from app.llm.prompts import ASSESS_TEMPLATE, prompt_version
+from app.llm.prompts import assessment_prompt, prompt_version
 from app.models import ReplyDecision
 
 
@@ -29,9 +29,7 @@ def assess(text: str, strength: str, *, evaluate=None) -> Assessment:
     if strength not in {"explicit", "inferred"}:
         return Assessment("ignore", strength, "gate", "未准入", "")
     try:
-        result = (evaluate(text) if evaluate else service._call_model(
-            "assessment", ASSESS_TEMPLATE.replace("{text}", json.dumps(text, ensure_ascii=False))
-        ))
+        result = (evaluate(text) if evaluate else service._call_model("assessment", assessment_prompt(text)))
         facts = {"relevant": "与本项目或知识库无关，可能是日常寒暄",
                  "action": "没有明确行动诉求", "clear": "方向待确认"}
         quote = result["evidence"]

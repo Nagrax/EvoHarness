@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from datetime import timedelta
 
@@ -14,6 +15,8 @@ from app.core.clock import logical_date_for, utcnow
 from app.core.config import get_settings
 from app.llm.prompts import CLASSIFY_TEMPLATE, EXPERIENCE_TEMPLATE, TASK_EXTRACT_TEMPLATE, prompt_version
 from app.models import Category
+
+logger = logging.getLogger(__name__)
 
 _QUESTION_RE = re.compile(
     r"(\?|？|吗|怎么|如何|为什么|能否|可不可以|请问|求助|怎么办|谁|哪|什么|流程|步骤|"
@@ -48,7 +51,9 @@ def _call_model(purpose: str, prompt: str) -> dict | None:
         text = response.choices[0].message.content or ""
         match = re.search(r"\{.*\}", text, re.S)
         return json.loads(match.group(0)) if match else None
-    except Exception:
+    except Exception as exc:  # noqa: BLE001 — 调用方按“模型不可用”降级；只记错误类别，响应正文可能回显凭据
+        logger.warning("模型调用失败 purpose=%s error=%s status=%s", purpose, type(exc).__name__,
+                       getattr(exc, "status_code", ""))
         return None
 
 
@@ -110,12 +115,14 @@ def extract_experience(question: str, answer: str) -> dict:
 
 
 def extract_tasks(text: str, message_id: str) -> dict:
+    classification = classify_message(text)
+    # 只有任务类消息会产生待办，模型路径与规则路径一致：
+    # 让模型判断“需要我处理的事项”时，它会把普通提问也抽成待办。
+    if classification["category"] != Category.TASK:
+        return {"tasks": []}
     result = _call_model("tasks", TASK_EXTRACT_TEMPLATE.replace("{text}", text))
     if result and isinstance(result.get("tasks"), list):
         return result
-    classification = classify_message(text)
-    if classification["category"] != Category.TASK:
-        return {"tasks": []}
     due = classification.get("due", "")
     action = text.strip()[:200]
     return {

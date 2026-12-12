@@ -27,3 +27,29 @@ def test_task_cues_remain_tasks():
 
 def test_application_alone_is_not_task():
     assert classify_message("申请年假")["category"] != Category.TASK
+
+
+def test_question_never_becomes_a_task_on_the_model_path(monkeypatch):
+    from app.llm import service
+
+    asked = []
+
+    def model(purpose, prompt):
+        asked.append(purpose)
+        return {"category": "question", "summary": "", "due": "", "evidence": ["会议室"]}
+
+    monkeypatch.setattr(service, "_call_model", model)
+    assert service.extract_tasks("会议室要怎么订", "om_question") == {"tasks": []}
+    assert asked == ["classify"]
+
+
+def test_task_message_keeps_the_extracted_tasks_on_the_model_path(monkeypatch):
+    from app.llm import service
+
+    task = {"action": "提交报销单", "assignee": "", "due": "", "evidence": ["om_task"], "confidence": 0.9}
+
+    def model(purpose, prompt):
+        return {"category": "task", "summary": "", "due": "", "evidence": ["报销单"]} if purpose == "classify" else {"tasks": [task]}
+
+    monkeypatch.setattr(service, "_call_model", model)
+    assert service.extract_tasks("请帮我提交报销单", "om_task") == {"tasks": [task]}
