@@ -41,7 +41,7 @@ def _call_model(purpose: str, prompt: str) -> dict | None:
 
         settings = get_settings()
         response = get_llm_client().chat.completions.create(
-            model=settings.llm_model,
+            model=(settings.assessment_model if purpose == 'assessment' else '') or settings.llm_model,
             temperature=settings.llm_temperature,
             messages=[{"role": "user", "content": prompt}],
         )

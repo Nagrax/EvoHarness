@@ -11,7 +11,9 @@ import json
 
 from sqlalchemy import select
 
+from zale.config import work_subscription_enabled
 from zale.models import Task
+from zale.work.models import TaskThread
 
 
 class WorkBindingError(ValueError):
@@ -55,6 +57,23 @@ def _binding(task: Task) -> dict:
             "task_id": task.id, "org_id": task.org_id, "space_id": task.space_id}
 
 
+def subscriptions(session, key, *, tenant, org, space, owner=None):
+    if not key or not work_subscription_enabled():
+        return None, []
+    query = select(Task, TaskThread.role).join(TaskThread, TaskThread.task_id == Task.id).where(
+        TaskThread.tenant == tenant, TaskThread.thread_key == key,
+        Task.tenant == tenant, Task.org_id == org, Task.space_id == space,
+        Task.status.not_in(("done", "cancelled")))
+    if owner is not None:
+        query = query.where(Task.owner == owner)
+    own, context = {}, {}
+    for task, role in session.execute(query):
+        (own if role == "own" else context)[task.id] = task
+    if len(own) > 1:
+        raise WorkBindingError("ambiguous_work_binding")
+    return next(iter(own.values()), None), [t for i, t in context.items() if i not in own]
+
+
 def resolve_work_binding(session, message: dict, scope) -> dict:
     """解析消息 → 唯一工作项绑定；歧义/缺失/越界一律拒绝。"""
     tenant, org, space = _scope_values(scope)
@@ -70,6 +89,12 @@ def resolve_work_binding(session, message: dict, scope) -> dict:
         if task is None or not _scope_ok(task, tenant, org, space):
             raise WorkBindingError("work_binding_scope_mismatch")
         return _binding(task)
+
+    own, context = subscriptions(session, message.get("thread_key"), tenant=tenant,
+                                 org=org, space=space, owner=getattr(scope, "owner", None))
+    if own or context:
+        result = _binding(own) if own else {}
+        return dict(result, bypass_assessment=True, context_task_ids=[t.id for t in context])
 
     message_id = str(message.get("message_id") or "").strip()
     source_id = message.get("source_id")

@@ -152,7 +152,8 @@ def _process_historical_messages(
                 "raw": message.raw_json,
                 "event_time_ms": message.event_time_ms,
                 "is_from_bot": False,
-                "mentions_bot": False,
+                "mentions_bot": message.is_mention,
+                "bot_open_id": get_settings().feishu_bot_open_id,
             },
         )()
         process_incoming(

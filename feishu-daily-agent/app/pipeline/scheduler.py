@@ -18,6 +18,26 @@ logger = logging.getLogger(__name__)
 _scheduler: BackgroundScheduler | None = None
 
 
+def _policy_sync_job():
+    from app.feishu.members import sync_members
+    from app.models import Source
+
+    settings = get_settings()
+    with session_scope() as session:
+        groups = list(session.scalars(select(Source.chat_id).where(
+            Source.tenant == settings.tenant_id, Source.enabled.is_(True),
+            Source.revoked_at.is_(None), Source.source_type == "group").distinct()))
+    failures = 0
+    for chat in groups:
+        if settings.is_whitelisted(chat):
+            try:
+                sync_members(chat)
+            except Exception:
+                failures += 1
+                logger.warning("policy_sync_failed")
+    health.heartbeat("policy_sync", {"status": "warning" if failures else "ok", "failed": failures})
+
+
 def _worker_tick() -> None:
     try:
         outbox_module.dispatch_outbox(SessionLocal, limit=20)
@@ -141,6 +161,13 @@ def start_scheduler() -> BackgroundScheduler:
         coalesce=True,
         misfire_grace_time=3600,
     )
+    if settings.policy_sync_enabled and settings.policy_sync_interval_hours and settings.deployment_mode != "offline":
+        scheduler.add_job(_policy_sync_job, IntervalTrigger(hours=settings.policy_sync_interval_hours),
+                          id="policy_sync", max_instances=1, coalesce=True)
+    if not settings.feishu_allow_all_chats and (not settings.feishu_group_reply_only_mention
+                                               or "=all" in settings.group_listen_modes.replace(" ", "")):
+        logger.warning("group_full_receive_without_allow_all")
+        health.heartbeat("group_full_receive_without_allow_all", {"status": "warning"})
     scheduler.start()
     health.heartbeat("scheduler", {"status": "started", "daily": settings.daily_report_time})
     logger.info(

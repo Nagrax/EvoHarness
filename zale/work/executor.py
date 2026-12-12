@@ -314,6 +314,11 @@ def execute_run(session: Session, run_id: str, *, adapter: ExecutionAdapter,
             return guard_path(write_roots, path)
 
         context = json.loads(run.context_json) | {"frozen": frozen}
+        delivery = getattr(adapter, "github_delivery", None)
+        if (delivery and durable and allowed == CODING_TOOLS and trigger == "human"
+                and context.get("mode") != "dryrun" and delivery.allowed(session, run, task, workdir)):
+            allowed = allowed | {"publish_pr"}
+            context["delivery_generation"] = run.generation
         if frozen.get("resumed"):
             # R06：按新 generation 续跑——原 checkpoint 未完成项传给适配器。
             context["resume_todo"] = list(frozen.get("resumed_todo") or [])
@@ -351,6 +356,16 @@ def execute_run(session: Session, run_id: str, *, adapter: ExecutionAdapter,
         return {"claimed": True, "ok": False, "error": repr(exc), "aborted": cancelled,
                 "workspace": str(workdir) if workdir is not None else ""}
 
+    if not result.ok and result.error == "blocked_credentials_missing" and "publish_pr" in allowed:
+        _fresh_task(session, run.task_id)
+        execution.transition(session, run_id, worker=worker, generation=run.generation,
+                             state="waiting_authorization", validate_context=validate_context,
+                             checkpoint={**result.checkpoint, "frozen": frozen, "error": result.error})
+        task.waiting_reason = result.error
+        if durable:
+            session.commit()
+        return {"claimed": True, "ok": False, "error": result.error,
+                "run_state": "waiting_authorization", "workspace": str(workdir)}
     if not result.ok:
         if heartbeat_ is not None:
             heartbeat_.tick()

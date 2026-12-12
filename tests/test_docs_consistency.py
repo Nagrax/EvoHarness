@@ -67,3 +67,16 @@ def test_handoff_has_no_stale_gate_count():
     assert not stale, (
         f"HANDOFF 残留旧门禁数 {stale}（最近一次成功 gate 为 {tests}）；"
         "若确实刚加了测试、当前全量更大，请把 HANDOFF 改成更大的值")
+
+def test_missing_work_module(tmp_path):
+    work = tmp_path / "zale/work"
+    work.mkdir(parents=True)
+    (work / "new.py").touch()
+    assert any(i["claimed"] == "zale/work/new.py" for i in dc.structural_issues(tmp_path))
+
+
+def test_contract_cannot_be_satisfied_by_a_comment(tmp_path):
+    (tmp_path / "zale").mkdir()
+    (tmp_path / "zale/contracts.py").write_text("# class WorkService(Protocol): ...")
+    assert any(i["claimed"] == "WorkService" and i["actual"] == "missing code"
+               for i in dc.structural_issues(tmp_path))

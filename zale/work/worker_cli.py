@@ -72,7 +72,8 @@ def build_adapter(application, *, profile: str, check_argv: list[str] | None = N
         runner = TrustedPytestRunner(timeout_seconds=600.0)
     else:
         runner = ScriptTestRunner(argv, timeout_seconds=600.0)
-    return RestrictedAgentAdapter(gateway=gateway, runner=runner,
+    from zale.work.github_delivery import GithubDelivery
+    return RestrictedAgentAdapter(gateway=gateway, runner=runner, github_delivery=GithubDelivery.configured(),
                                   checker="root_worker.live", max_turns=max_turns,
                                   proposal_sink=sink)
 

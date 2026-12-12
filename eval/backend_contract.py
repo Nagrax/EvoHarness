@@ -1027,6 +1027,31 @@ def main() -> int:
             record("composio_connect_requires_key", "POST /api/connectors/composio/connect",
                    "negative", False, {}, str(error))
 
+        # The local process has no authenticated principal, even with a configured database.
+        from unittest.mock import patch
+        with patch.dict(os.environ, {"ZALE_CONNECTORS_ENABLED": "1"}):
+            binding = {"connection_id": "contract-only"}
+            read = {**binding, "resource": "/repos/owner/repo/issues"}
+            for method, path, payload in (
+                ("POST", "/api/connectors/connect", {"provider": "github"}),
+                ("GET", "/api/connectors/status", binding),
+                ("POST", "/api/connectors/authorize", {**read, "confirm": True, "revision": 1}),
+                ("POST", "/api/connectors/import", read),
+                ("POST", "/api/connectors/revoke", {**binding, "confirm": True}),
+            ):
+                case = "external_" + path.rsplit("/", 1)[1] + "_requires_principal"
+                try:
+                    r = (client.get(path, params=payload) if method == "GET"
+                         else client.post(path, json=payload))
+                    body = r.json()
+                    ok = (r.status_code == 200 and body.get("ok") is False
+                          and body.get("reason_code") == "principal_required"
+                          and body.get("retryable") is False)
+                    record(case, method + " " + path, "security", ok,
+                           {"status": r.status_code, "reason": body.get("reason_code")})
+                except Exception as error:  # noqa: BLE001
+                    record(case, method + " " + path, "security", False, {}, str(error))
+
         # ── ⑤e /api/skills/search* 搜索命名空间契约 ──────────
         try:
             r = client.get("/api/skills/search")

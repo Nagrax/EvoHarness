@@ -9,8 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from zale.clock import utcnow
+from zale.config import work_subscription_enabled
 from zale.ids import normalize_text, stable_id
 from zale.models import Message, Source, Task, TaskEvent, TaskStatus
+from zale.work.models import TaskThread
 from zale.work.state import (ACTIVE, TRANSITIONS, WAITING, is_delegated,
                                    waiting_requires_reason)
 
@@ -18,8 +20,11 @@ _DONE_RE = re.compile(r"(已完成|完成了|已处理|搞定了|已解决|done|
 
 
 def _task_key(message: Message, action: str, due: str) -> str:
+    thread = message.thread_id
+    if work_subscription_enabled() and message.thread_key:
+        thread = message.thread_key
     return stable_id(
-        message.tenant, message.chat_id, message.thread_id,
+        message.tenant, message.chat_id, thread,
         normalize_text(action)[:80], normalize_text(due),
     )
 
@@ -62,6 +67,9 @@ def extract_and_upsert(
             )
             session.add(task)
             session.flush()
+            if work_subscription_enabled() and message.thread_key:
+                session.add(TaskThread(tenant=task.tenant, task_id=task.id,
+                                       thread_key=message.thread_key, role="own"))
             session.add(
                 TaskEvent(
                     task_id=task.id,
@@ -100,7 +108,11 @@ def apply_completion_signal(session: Session, message: Message) -> list[Task]:
         Task.chat_id == message.chat_id,
         Task.status.in_(sorted(ACTIVE)),
     )
-    if message.thread_id:
+    if work_subscription_enabled() and message.thread_key:
+        query = query.where(Task.id.in_(select(TaskThread.task_id).where(
+            TaskThread.tenant == message.tenant, TaskThread.role == "own",
+            TaskThread.thread_key == message.thread_key)))
+    elif message.thread_id:
         query = query.where(Task.thread_id == message.thread_id)
     for task in session.scalars(query):
         if is_delegated(task):

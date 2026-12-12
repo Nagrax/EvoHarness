@@ -51,6 +51,7 @@ docker run --rm -p 8800:7860 --env-file .env -v /your/evo-data:/data -e ZALE_DAT
 
 | 能力 | 本地单用户 | hosted 管理员 | hosted 成员 | 邀请制工作区 | 公开演示 |
 | --- | --- | --- | --- | --- | --- |
+| 外部连接器（读） | 无主体不可批准 | 本人 | 本人经 Work API | 仅管理本人连接 | 不开放 |
 | 工作接口 | 可用 | 可用 | 按任务授权 | 按成员和任务授权 | 只读清单 |
 | 自建文档 | 可用 | 可用（仅本人文档） | 本人、组织、有效空间 | 不开放宿主资料库 | 不开放 |
 | 共享聊天、附件、活动、本机技能工具、连接器 | 可用 | 可用 | 不开放共享运行时 | 不开放共享运行时 | 不开放 |
@@ -188,3 +189,72 @@ Windows worker 先在启动握手处等待，加入专属 [Job Object](https://l
 `perTask.runOutcomes` 保留实际退出码、`committedCleanup`、`cleanupVerified`、最终标记、token 计数与基础设施状态。超时未返回的用量不代表实际费用为零。生产者主动清理已落盘结果与 worker 自然异常退出分别记录；watchdog 即使成功清理仍是基础设施失败。每题有效重复数、总体置信度及命令退出码按实际有效结果计算，不用过程退出码替代题目结果。
 
 实验的单次时间预算不构成产品发布时限。来源健康检查分别报告产物结构、生产者可运行性、发布阻断与学习资格；有完整回执且已回收的 worker 仅因实验预算超时，保留为非阻断观察，不伪报有效重复或高置信结论。输出损坏、清理失败及其他基础设施故障仍需处理。低置信或含基础设施失败的批次不得生成稳定失败待修工单。采集与收尾使用同一份时间最新的产物及内容散列，来源变化后拒绝沿用旧判定；待修信号保留观察模型与产物身份，不将一个模型路由的结论推广到其他路由。
+
+## Composio 只读连接器
+
+默认关闭。设置 `ZALE_CONNECTORS_ENABLED=1` 并执行正常数据库迁移后启用。旧名 `EVOHARNESS_CONNECTORS_ENABLED` 仍可用，新名优先。每套环境应设置稳定且不同的 `ZALE_ENVIRONMENT_KEY`。账号标识由服务器在建连时生成并持久化，改环境名不会重写已有记录。连接器沿用服务端 SecretStore，使用账号设置中的 Composio 密钥表单，禁止把项目密钥放进浏览器存储。轮换后需要重新连接。
+
+**内容出境。** Composio 是第三方托管服务，授权及读取内容会经其转发，没有自托管模式。部署方须先确认允许投递的资料范围和上游 OAuth scope。应用只允许指定资源的 GET，未开放任意 URL、请求头、写工具或 trigger。已有飞书渠道独立运行。默认关闭时保留旧版密钥和授权链接接口，不能借此导入。
+
+1. 登录后用 `GET /api/connectors?org=...` 查看目录。未配置为 `not_configured`，密钥已保存但尚未确认连接为 `configured_unverified`，上游账号、用户、工具包和配置匹配后为 `connected`，断开后为 `revoked`。仅按 `available_actions` 调用。
+2. `POST /api/connectors/connect` 传 `provider` 和可选的 `org_id`、`auth_config_id`。不指定配置时查找或建立托管配置。打开返回的 `redirect_url`，随后调用 `GET /api/connectors/status?connection_id=...`。仅信服务端对账结果。可选 `ZALE_CONNECTOR_CALLBACK_URL` 应指向受控回跳页，页面可以向同源 opener 发送 `evo.connector.linked` 提示刷新。
+3. 已连接账号在管理弹窗填写相对路径和可选查询参数，例如 `/repos/OWNER/REPO/issues?per_page=10`。确认后先授权再导入。工作区账号与未支持此操作的工具包没有此入口。通过 API 使用时，本人确认后 `POST /api/connectors/authorize`。示例请求为 `{"connection_id":"…","revision":2,"resource":"/repos/OWNER/REPO/issues","params":{"per_page":10},"confirm":true}`，版本取自状态响应。再向 `POST /api/connectors/import` 提交同一连接、资源和参数，省略版本与确认字段。每次只取一页，允许的相对路径及参数见 `zale/connectors/source_reader.py`。读取超限、身份不符或未获批准时不会写入文档。工作区账号不能直接签发读取批准或调用导入。
+4. 同一批准重复导入复用回执。要获取新版本，重新审批。读超时且结果不明时 `external_imports.import_state` 为 `unknown`，对照 Composio 请求日志及本地 source_ref 后再决定是否重新批准。未知格式保留为降级文档，附件只登记元数据。
+5. `POST /api/connectors/revoke` 传 `connection_id` 和 `confirm: true`。断开 Composio 连接并撤销本地读授权。已导入的历史文档保留。若还需撤销第三方 OAuth 凭据，应到对应服务核查。关闭开关停止新路径，保留审计记录。
+
+## Skill 首路由开发评测
+
+使用项目的 OpenAI 兼容模型配置，运行 `python -m eval.skill_routing SPEC.json --output ../scratch/route-eval`。只使用获准交给该模型的请求和能力证据。回放只模拟目录、检索、简介读取，首次调用 skill 或 delegate 就停止，不运行任务，不写入技能。其独立评测提示和工具集合与完整 Worker 有差异。
+
+通过 `zale.knowledge.first_route.freeze_execution(session, binding, evidence)` 获取当前任务可见的索引、绑定和经正文校对的能力摘录。也可输入独立的合成开发集。JSON 最小结构如下，示例内的预期仅适用于该合成目录。
+
+```json
+{
+  "identity": "example",
+  "index": {"skills": [
+    {"name": "review", "description": "检查实现和回归"},
+    {"name": "guide", "description": "撰写项目使用说明"}
+  ]},
+  "evidence": {"review": "审查代码变更", "guide": "编写安装和使用文档"},
+  "cases": [
+    {"id": "a", "request": "依据改动更新安装指南", "expected": "guide"},
+    {"id": "b", "request": "找出改动引入的回归", "expected": "review"}
+  ],
+  "target": "a",
+  "guards": ["b"],
+  "editable": ["review", "guide"]
+}
+```
+
+可用 `history` 提供逐题消息历史，子代理行使用 `kind: "agent"`。每题三次，多数决定命中，直接回复、非法参数、平票、耗尽轮次均计未命中。模型或模拟器异常单列，禁止晋级。先跑基线，仅当目标错、保护例正确时开始归因。生成和独立审校限定可编辑竞争入口，简介上限沿用 Worker 的 500 字符。小批通过后复用本轮相同候选、相同环境、相同请求和重复序号的观测。全量没有退化且有修复时仅标记为候选。
+
+输出目录按身份隔离使用，限制访问权限。逐次报告包含观察轨迹、环境指纹、改写前后文本、审校和保护结果。经验记录按身份、目录作用域和竞争入口检索。旧经验只作为线索，不沿用旧分数。开发集结果不代表留出集或任务执行成功率。上线仍须走已有 Skill 发布流程。
+
+## 飞书群消息研判
+
+默认关闭。只读观察使用 `FEISHU_ASSESSMENT_ENABLED=1`、`FEISHU_ASSESSMENT_MODE=observe`，并显式配置获准使用的模型。按消息抽查 `reply_decisions` 中的 `assessment_accept`、`assessment_ignore` 和 `assessment_stop`。在真实群观察至少七天，对接受样本逐条标注，误判占比超过 10% 时继续调整。无可评估样本时保留观察模式。自动模式仍受原有回复审批和权限约束。
+
+在飞书子项目中运行 `python scripts/probe_assessment.py --db FILE --tenant TENANT --chat-id CHAT --start YYYY-MM-DD --labels labels.json` 只读统计 UTC 起算的七天。标注文件是消息 ID 到布尔值的 JSON 对象，正确接受为 true。省略标注文件可列出待核对 ID。检查窗口完整性、版本一致性和误判率后还需人工确认采集连续，脚本不会切换线上开关。
+
+群聊全量接收需在飞书开放平台选择接收群聊中所有消息，发布版本并通过审核。通过 `FEISHU_GROUP_LISTEN_MODES=oc_a=mentions,oc_b=all` 覆盖群策略。群名单同步须单独开启 `FEISHU_POLICY_SYNC_ENABLED`，缺失或损坏的名单回退到群级准入。回复超出 100 词时保留正文，编辑缩短后再审批。
+
+## GitHub 代理账号与凭据轮换
+
+使用独立系统账户和专用 GitHub 登录。将 `GH_AGENT_CONFIG_DIR` 指向隔离的 gh 配置目录，`GH_AGENT_NAME` 填写代理登录名，`GH_AGENT_EMAIL` 填写提交邮箱。轮换时先暂停交付，撤销旧凭据，在独立目录重新登录，通过 `python feishu-daily-agent/scripts/gh-agent.py api user --jq .login` 核对代理身份。不可复制操作者的凭据。
+
+`ZALE_WORK_SUBSCRIPTION_ENABLED=1` 启用线程订阅。授权宿主可通过 `python -m zale.channels.github --tenant TENANT --org ORG --space SPACE --repo owner/repo --since 2026-01-01T00:00:00Z` 拉取指定范围的订阅事件。程序按租户、组织、空间和仓库调用 `poll_github`，用 `GithubReader(AgentCLI().api, threads)` 提供显式跟踪的线程。水位仅在事务提交后推进。评论和检查结果只作为资料。
+
+发布默认关闭。设置 `ZALE_GITHUB_REPO=owner/repo` 和 `ZALE_GITHUB_BASE_SHA` 的完整提交哈希。将审核过的 `delivery.patch` 与 `delivery.md` 放在该 Run 工作目录。在独立审批端使用 `delivery_digest(workspace_payload(workdir, repo), base)` 计算摘要，批准目标类型 `github_delivery`、任务 ID、当前修订、所属组织、运行主体、动作 `publish_pr` 和该摘要。仅人工触发的在线委派执行可见此工具。草稿 PR 不自动合并，关闭 PR 也需独立验收。缺少凭据时先修复代理身份，再重新授权续跑。
+
+## 组织服务接口
+
+`zale/contracts.py` 定义 IdentityResolver、SourceReader、WorkService、KnowledgeService、TransportAdapter、CandidateEvaluator。ExecutionAdapter 由 `zale/work/executor.py` 定义。调用方分别提供已认证身份、受限来源、任务合同、可见知识索引、出站身份和冻结评估输入。
+
+## 工作模块索引
+
+| 责任 | 模块 |
+|---|---|
+| 任务与执行 | `zale/work/__init__.py`、`zale/work/models.py`、`zale/work/service.py`、`zale/work/state.py`、`zale/work/stage.py`、`zale/work/execution.py`、`zale/work/executor.py`、`zale/work/worker.py`、`zale/work/worker_cli.py`、`zale/work/acceptance.py`、`zale/work/checker.py`、`zale/work/integrity.py` |
+| 权限与工具 | `zale/work/agent_adapter.py`、`zale/work/agent_instructions.py`、`zale/work/agent_runtime.py`、`zale/work/tool_isolation.py`、`zale/work/github_delivery.py`、`zale/work/composio.py` |
+| 事件与调度 | `zale/work/event_sources.py`、`zale/work/inbox.py`、`zale/work/intake_binding.py`、`zale/work/intake_journal.py`、`zale/work/wakeups.py`、`zale/work/timers.py`、`zale/work/scheduling.py`、`zale/work/notifications.py` |
+| 协作与资料 | `zale/work/objectives.py`、`zale/work/plans.py`、`zale/work/proposals.py`、`zale/work/handoffs.py`、`zale/work/supplements.py`、`zale/work/doc_import.py`、`zale/work/reference_context.py`、`zale/work/user_docs.py`、`zale/work/user_doc_activity.py` |

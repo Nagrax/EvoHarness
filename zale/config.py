@@ -23,12 +23,17 @@ from zale.compat import env_get
 DATABASE_ENV = "ZALE_DATABASE_URL"
 
 
+def work_subscription_enabled() -> bool:
+    return os.getenv("ZALE_WORK_SUBSCRIPTION_ENABLED", "").lower() in {"1", "true", "yes"}
+
+
 @dataclass(frozen=True)
 class ResolvedConfig:
     database_url: str
     database_source: str  # "arg" | "env"
     artifacts_dir: Path | None
     output_root: Path
+    connectors_enabled: bool = False
 
     def describe(self) -> dict:
         try:
@@ -67,4 +72,14 @@ def resolve_config(*, db: str = "", artifacts: str | Path | None = None,
     root = Path(output_root) if output_root is not None else (
         (artifacts_dir or base) / "runs")
     return ResolvedConfig(database_url=url, database_source=source,
-                          artifacts_dir=artifacts_dir, output_root=root)
+                          artifacts_dir=artifacts_dir, output_root=root,
+                          connectors_enabled=connectors_enabled(env))
+
+
+def connectors_enabled(env=None):
+    return str(env_get("ZALE_CONNECTORS_ENABLED", "", env=env)).lower() in {"true", "1", "yes"}
+
+
+def github_agent():
+    config = Path(os.getenv("GH_AGENT_CONFIG_DIR") or "~/.config/gh-agent").expanduser().resolve()
+    return config, os.getenv("GH_AGENT_NAME", "").strip(), os.getenv("GH_AGENT_EMAIL", "").strip()

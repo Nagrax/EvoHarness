@@ -27,12 +27,13 @@ import zale.work.scheduling  # noqa: F401  # DE-40 资源租约表（F-N1：缺�
 import zale.governance.models  # noqa: F401
 import zale.knowledge.models  # noqa: F401
 import zale.knowledge.skill_scope_events  # noqa: F401  # DE-06 撤权事件
+import zale.connectors.models  # noqa: F401
 import zale.channels.documents  # noqa: F401
 import zale.channels.meeting_notes  # noqa: F401
 import zale.work.user_docs  # noqa: F401  # 资料库：人写文档表
 import zale.work.user_doc_activity  # noqa: F401  # 资料库：评论与版本历史
 
-SCHEMA_VERSION = 18
+SCHEMA_VERSION = 20
 logger = logging.getLogger(__name__)
 
 @dataclass(frozen=True)
@@ -254,7 +255,7 @@ def migrate(engine: Engine, *, backup_dir: str | Path | None = None, context: Mi
 
         # v18: persistent task inbox and delivery merge references. Legacy events
         # with processed_at already set remain done; no old payload is invented.
-        if _table_exists(conn, 'inbox_events'):
+        if current_version < 18 and _table_exists(conn, 'inbox_events'):
             for column, ddl in {
                 'source_key': "TEXT NOT NULL DEFAULT ''",
                 'task_id': 'INTEGER NOT NULL DEFAULT 0',
@@ -304,6 +305,7 @@ def migrate(engine: Engine, *, backup_dir: str | Path | None = None, context: Mi
         if _table_exists(conn, "messages"):
             _add(conn, "messages", "tenant", "VARCHAR(64) NOT NULL DEFAULT 'default'")
             _add(conn, "messages", "source_id", "INTEGER")
+            _add(conn, "messages", "thread_key", "VARCHAR(200) NOT NULL DEFAULT ''")
             _add(conn, "messages", "thread_id", "VARCHAR(64) NOT NULL DEFAULT ''")
             _add(conn, "messages", "content_hash", "VARCHAR(64) NOT NULL DEFAULT ''")
             _add(conn, "messages", "event_time_ms", "BIGINT NOT NULL DEFAULT 0")

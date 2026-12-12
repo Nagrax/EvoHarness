@@ -16,6 +16,7 @@
 """
 from __future__ import annotations
 
+import ast
 import json
 import os
 import re
@@ -83,9 +84,43 @@ def last_claim(text: str, pattern: str) -> int | None:
     return int(str(value).replace(",", ""))
 
 
+def structural_issues(root: Path) -> list[dict]:
+    issues = []
+    docs = root / "docs"
+    public = docs / "OPERATIONS.md"
+    design = docs / "design" / "架构设计.md"
+    contracts = docs / "digital-employee" / "IMPLEMENTATION-CONTRACTS.md"
+    for doc in [public] + ([design] if design.is_file() else []):
+        text = doc.read_text(encoding="utf-8") if doc.is_file() else ""
+        for path in sorted((root / "zale/work").glob("*.py")):
+            name = path.relative_to(root).as_posix()
+            if f"`{name}`" not in text:
+                issues.append(dict(kind="module-index", doc=doc.name, claimed=name, actual="missing"))
+    names = {"IdentityResolver", "SourceReader", "WorkService", "KnowledgeService",
+             "ExecutionAdapter", "TransportAdapter", "CandidateEvaluator"}
+    found = set()
+    for path in [root / "zale/contracts.py", root / "zale/work/executor.py"]:
+        if not path.is_file():
+            continue
+        for node in ast.parse(path.read_text(encoding="utf-8")).body:
+            if isinstance(node, ast.ClassDef) and any(ast.unparse(b) == "Protocol" for b in node.bases):
+                found.add(node.name)
+            elif isinstance(node, ast.FunctionDef):
+                found.add(node.name)
+    for doc in [public] + ([contracts] if contracts.is_file() else []):
+        text = doc.read_text(encoding="utf-8") if doc.is_file() else ""
+        if doc == contracts:
+            text = text.partition("## 2.")[2].partition("## 3.")[0]
+        for name in sorted(names):
+            if name not in found or name not in text:
+                issues.append(dict(kind="contract", doc=doc.name, claimed=name,
+                                   actual="missing code" if name not in found else "missing entry"))
+    return issues
+
+
 def main() -> int:
     fact = facts()
-    issues: list[dict] = []
+    issues = structural_issues(REPO)
 
     cp = CHECKPOINT.read_text(encoding="utf-8") if CHECKPOINT.is_file() else ""
     ho = HANDOFF.read_text(encoding="utf-8") if HANDOFF.is_file() else ""

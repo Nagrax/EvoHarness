@@ -10661,15 +10661,8 @@ const APP_SUMMARY={
   fal_ai:'生成式媒体模型',
 };
 
-/* Composio 托管授权：用户明确说「没有 COMPOSIO_API_KEY，你辅助我，应该有管线」。
-   这里给出真实的注册引导，并把 key 存在 localStorage（仅本机，不发往别处）。 */
-function composioKey(){
-  try{return localStore.getItem('evo.composioKey')||''}catch{return ''}
-}
-/* FE-11：composioGuideHtml 删除——Linger connected-apps-page.tsx 没有配置横幅；
-   Composio Key 的注册/粘贴引导保留在应用管理对话框（openConnManage）与
-   composioKey()（本机 localStorage，仅本机读写）里。 */
-
+/* 应用目录。Composio 密钥只保存在服务端 SecretStore（账号设置里填写），浏览器存储不保存密钥；
+   注册引导与密钥表单在 openConnManage。 */
 async function loadApps(force){
   const scope=libraryScopeKey();
   if(appsLoaded&&appsScope===scope&&!force){renderApps();return}
@@ -10726,7 +10719,9 @@ function renderApps(){
       +'<span class="conn-body"><span class="conn-name">'+esc(a.name)+'</span>'
       +'<span class="conn-meta">'+(a.connected?'<span class="conn-dot" title="已连接" aria-hidden="true"></span>':'')+esc(meta)+'</span></span></button>'
       /* Linger 0.2.0 实测：卡片右侧一颗「连接」（已连接则是「管理」），61×36、浅底、圆角 8 */
-      +'<button class="conn-connect" data-conn-connect="'+esc(a.id)+'">'+(a.connected?'管理':'连接')+'</button>'
+      +(window.__composio?.enabled && a.id!=='feishu' && !a.connected && !a.available_actions?.includes('connect')
+        ?'<button class="conn-connect" data-conn-connect="'+esc(a.id)+'">未配置</button>'
+        :'<button class="conn-connect" data-conn-connect="'+esc(a.id)+'">'+(a.connected?'管理':'连接')+'</button>')
       /* FE-11：按钮文案保留「接入」——Linger zh-CN.json connectors.connect=连接，
          台账 acceptance 要求「连接 vs 接入」待用户确认，不擅自改。 */
 
@@ -10764,7 +10759,7 @@ function renderApps(){
     e.stopPropagation();
     openConnManage(b.dataset.connConnect);
   });
-  /* FE-11：横幅的 Key 保存/清除绑定随横幅删除（Linger 无配置横幅；,     Key 读写保留在管理对话框与 composioKey() 本机 localStorage 里）。 */
+
   appsLoaded=true;
 }
 
@@ -10780,6 +10775,9 @@ const CONN_EYE_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
    保存后同一个对话框换成「连接 Gmail」按钮 → POST 建授权链接 → 弹窗完成 OAuth。
    这里按同一套流程实现，所有 Composio 应用（除飞书走自己的 OAuth）都能连。 */
 function openConnManage(appId){
+  function connectorKeyState(){
+    return window.__composio?.configured?'configured':'';
+  }
   const app=(window.__connCatalog||[]).find(a=>a.id===appId)||{id:appId,name:appId};
   const composioState=window.__composio||{configured:false};
   const dialog=document.createElement('div');
@@ -10787,7 +10785,8 @@ function openConnManage(appId){
   const isFeishu=app.id==='feishu';
 
   /* 状态机：'key'（还没有密钥 → 填密钥）/ 'ready'（有密钥 → 直接连接） */
-  let phase=isFeishu?'feishu':(composioState.configured?'ready':'key');
+  const readOnly=composioState.enabled===true;
+  let phase=isFeishu?'feishu':(connectorKeyState()?'ready':'key');
   let showKey=false;
 
   const logoHtml=appLogoHtml(app.id,app.name);
@@ -10851,6 +10850,73 @@ function openConnManage(appId){
       return;
     }
     title.textContent=(phase==='key'?'连接 ':'连接 ')+app.name;
+    if(readOnly && (app.connected || composioState.can_configure===false ||
+          (!app.available_actions?.includes('connect') && phase!=='key'))){
+      title.textContent=app.name;
+      const canImport=app.connected&&app.available_actions?.includes('import');
+      body.innerHTML=canImport
+        ?'<form id="connImportForm" class="conn-key-form">'
+          +'<label class="conn-key-label" for="connResource">只读资源路径</label>'
+          +'<input class="conn-key-input" id="connResource" autocomplete="off" required maxlength="640" placeholder="'+esc(app.resource_example)+'">'
+          +'<div role="status" id="connImportResult" aria-live="polite" hidden></div></form>'
+        :'<p class="conn-dialog-note">'+(app.connected?'已连接':'当前账号无法授权此应用')+'</p>';
+      foot.innerHTML=(app.available_actions?.includes('revoke')?'<button class="btn btn-sm" id="connRevoke">断开连接</button>':'')
+        +'<button class="btn btn-sm" id="connDialogCancel">关闭</button>'
+        +(canImport?'<button class="btn btn-pri btn-sm" type="submit" form="connImportForm" id="connImport">导入</button>':'');
+      $('#connDialogCancel').onclick=close;
+      const revoke=$('#connRevoke');
+      if(canImport)$('#connImportForm').onsubmit=async event=>{
+        event.preventDefault();
+        const input=$('#connResource'),btn=$('#connImport'),result=$('#connImportResult');
+        if(btn.disabled)return;
+        const show=(text,failed=false)=>{
+          result.className=failed?'conn-key-error':'conn-key-label';
+          result.textContent=text;result.hidden=false;
+        };
+        const path=input.value.trim(),[resource,query]=path.split('?');
+        if(!resource.startsWith('/')||path.includes('#')||path.split('?').length>2){
+          show('请填写相对路径，例如 '+app.resource_example,true);return;
+        }
+        const params=Object.create(null);
+        for(const [name,value] of new URLSearchParams(query||'')){
+          if(Object.hasOwn(params,name)){show('查询参数重复，请检查路径',true);return}
+          params[name]=name!=='channel'&&/^[0-9]+$/.test(value)?Number(value):value;
+        }
+        if(!window.confirm('通过第三方 Composio 只读导入 '+app.name+' 的以下内容？\n'+path))return;
+        btn.disabled=input.disabled=true;
+        if(revoke)revoke.disabled=true;
+        const binding={connection_id:app.connection_id,resource,params};
+        const post=(url,data)=>fetchJson(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+        try{
+          show('正在核验授权…');
+          const grant=await post('/api/connectors/authorize',{...binding,revision:app.revision,confirm:true});
+          if(!grant?.ok){
+            show(['resource_not_allowed','invalid_query_parameter','channel_required'].includes(grant?.reason_code)
+              ?'资源路径或参数不支持，例如 '+app.resource_example:'未能授权，请刷新连接状态',true);
+            return;
+          }
+          show('正在导入…');
+          const r=await post('/api/connectors/import',binding);
+          if(!r?.ok){
+            const uncertain=!r||['import_reconciliation_required','composio_transport_unknown','composio_timeout'].includes(r.reason_code);
+            show(uncertain?'结果未确认，请先核对 Composio 请求记录':'导入失败 · '+r.reason_code,true);return;
+          }
+          const label=r.data.action==='unchanged'?'内容未变化':r.data.degraded?'已保存原文':'已导入';
+          show(label+' · 版本 '+r.data.revision);
+        }finally{
+          btn.disabled=input.disabled=false;
+          if(revoke)revoke.disabled=false;
+        }
+      };
+      if(revoke)revoke.onclick=async()=>{
+        if(!window.confirm('断开 '+app.name+' 并撤销读取授权？'))return;
+        revoke.disabled=true;
+        const r=await fetchJson('/api/connectors/revoke',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({connection_id:app.connection_id,confirm:true})}).catch(()=>null);
+        if(r?.ok){close();loadApps(true)}else{revoke.disabled=false;toast('断开失败，请刷新后重试')}
+      };
+      return;
+    }
     if(phase==='key'){
       body.innerHTML=keyGuideHtml()+keyFormHtml();
       foot.innerHTML='<button class="btn btn-sm" id="connDialogCancel">取消</button>'
@@ -10879,6 +10945,11 @@ function openConnManage(appId){
           return;
         }
         window.__composio={configured:true,key_hint:(j.data||{}).key_hint||''};
+        if(readOnly){
+          close();await loadApps(true);
+          if(window.__composio?.configured)openConnManage(app.id);
+          return;
+        }
         phase='ready';paint();toast('Composio 密钥已保存');
         const s=$('#connSave');
         if(s)s.focus();
@@ -10887,7 +10958,7 @@ function openConnManage(appId){
       return;
     }
     /* ready：直接给连接按钮（Linger flow.configured && !keyRejected 分支） */
-    body.innerHTML='<p class="conn-dialog-note">通过 Composio 安全连接 '+esc(app.name)+'。密钥已保存'
+    body.innerHTML='<p class="conn-dialog-note">读取的内容将经第三方 Composio 转发。连接 '+esc(app.name)+'。密钥已保存'
       +((composioState.key_hint||window.__composio.key_hint)?'（'+esc(window.__composio.key_hint||composioState.key_hint)+'）':'')
       +'，点「连接」后在新窗口完成授权。</p>'
       +'<p class="conn-key-error" id="connKeyError" role="alert" hidden></p>';
@@ -10902,8 +10973,8 @@ function openConnManage(appId){
   async function connect(btn){
     const err=$('#connKeyError'),say=msg=>{if(err){err.textContent=msg;err.hidden=false}};
     btn.disabled=true;btn.textContent='准备授权…';
-    const j=await fetchJson('/api/connectors/composio/connect',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({app_id:app.id})}).catch(()=>null);
+    const j=await fetchJson(readOnly?'/api/connectors/connect':'/api/connectors/composio/connect',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(readOnly?{provider:app.id,org_id:orgId()}:{app_id:app.id})}).catch(()=>null);
     if(!j||!j.ok){
       btn.disabled=false;btn.textContent='连接 '+app.name;
       const codes={composio_key_missing:'还没有保存 Composio 密钥，请先保存密钥。',
@@ -10918,6 +10989,30 @@ function openConnManage(appId){
     const popup=window.open(url,'evoComposioConnect','width=520,height=720,menubar=no,toolbar=no');
     if(!popup){btn.disabled=false;btn.textContent='连接 '+app.name;say('浏览器拦截了授权弹窗，请允许弹窗后重试。');return}
     btn.textContent='等待授权…';
+    if(readOnly){
+      let busy=false,done=false,tries=0;
+      const check=async()=>{
+        if(busy||done)return;
+        busy=true;
+        const r=await fetchJson('/api/connectors/status?connection_id='+encodeURIComponent(j.data.connection_id)).catch(()=>null);
+        busy=false;
+        if(done)return;
+        if(r?.ok && r.data.status==='active'){
+          if(!popup.closed)popup.close();
+          close();await loadApps(true);
+          document.querySelector('[data-conn-connect="'+CSS.escape(app.id)+'"]')?.focus();
+        }else if(++tries>=60 || popup.closed || (r?.ok && r.data.status!=='pending')){
+          stopAuth();say('未确认授权，请重试');btn.disabled=false;btn.textContent='连接 '+app.name;
+        }
+      };
+      const linked=e=>{
+        if(e.origin===location.origin && e.source===popup && e.data?.type==='evo.connector.linked')void check();
+      };
+      const timer=setInterval(check,3000);
+      window.addEventListener('message',linked);
+      stopAuth=()=>{done=true;clearInterval(timer);window.removeEventListener('message',linked)};
+      return;
+    }
     const timer=setInterval(()=>{
       if(popup&&!popup.closed)return;
       clearInterval(timer);

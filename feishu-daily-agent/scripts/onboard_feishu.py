@@ -360,6 +360,7 @@ def main(argv: list[str] | None = None) -> int:
                 result["apply"] = apply_owner(env, owner, chat)
     else:
         result = check(env, probe_send=args.probe_send)
+        result["manualCheck"] = "群聊全量接收需选择接收群聊中所有消息，发布新版本并确认审核通过。"
 
     if args.json_out:
         path = Path(args.json_out)

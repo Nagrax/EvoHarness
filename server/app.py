@@ -2334,12 +2334,73 @@ _WORK_OPS = {
 # 权限主体不可能从请求正文注入。
 
 
+
+_CONNECTOR_OPS = {
+    "connectors_view": ("org_id",),
+    "connect_provider": ("provider", "toolkit_slug", "auth_config_id", "org_id"),
+    "connection_status": ("connection_id",),
+    "revoke_connection": ("connection_id", "actor", "confirm"),
+    "authorize_external_read": ("connection_id", "resource", "params", "revision", "confirm"),
+    "import_external_documents": ("connection_id", "resource", "params", "method", "body"),
+}
+_WORK_OPS.update({name: (name, fields) for name, fields in _CONNECTOR_OPS.items()})
+
+
+async def _connector_call(request, op, params):
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    if (getattr(request.state, "workspace_principal", None) is not None
+            and op in {"import_external_documents", "authorize_external_read"}):
+        return JSONResponse(status_code=403, content={"ok": False, "reason_code": "workspace_use_delegation"})
+    return await asyncio.to_thread(work_dispatch, op, params, principal=principal)
+
+
+@app.post("/api/connectors/connect")
+async def connector_connect(request: Request, payload: dict):
+    return await _connector_call(request, "connect_provider", payload)
+
+
+@app.get("/api/connectors/status")
+async def connector_status(request: Request, connection_id: str):
+    return await _connector_call(request, "connection_status", {"connection_id": connection_id})
+
+
+@app.post("/api/connectors/revoke")
+async def connector_revoke(request: Request, payload: dict):
+    return await _connector_call(request, "revoke_connection", payload)
+
+
+@app.post("/api/connectors/authorize")
+async def connector_authorize(request: Request, payload: dict):
+    return await _connector_call(request, "authorize_external_read", payload)
+
+
+@app.post("/api/connectors/import")
+async def connector_import(request: Request, payload: dict):
+    return await _connector_call(request, "import_external_documents", payload)
+
+
 def work_dispatch(op: str, params: dict, principal=None) -> dict:
     """统一派发：路由与离线测试都走这里（同一判定，无第二实现）。
 
     先校验操作名（Agent 拿到确定的 unknown_operation），再解析数据源可用性。
     principal 非空（hosted 模式受信主体）时注入 Principal 通道。
     """
+    if op in _CONNECTOR_OPS:
+        from zale.api import WorkApi
+        if not isinstance(params, dict) or params.keys() - set(_CONNECTOR_OPS[op]):
+            return WorkApi._fail("invalid_connector_parameters")
+        for key, value in params.items():
+            if key not in {"params", "confirm", "revision", "body"} and not isinstance(value, str):
+                return WorkApi._fail("invalid_connector_parameters")
+        if "revision" in params and type(params["revision"]) is not int:
+            return WorkApi._fail("invalid_connector_parameters")
+        required = {"connect_provider": {"provider"}, "connectors_view": set(),
+                    "authorize_external_read": {"connection_id", "resource", "revision"},
+                    "import_external_documents": {"connection_id", "resource"}}
+        if not all(params.get(k) for k in required.get(op, {"connection_id"})):
+            return WorkApi._fail("invalid_connector_parameters")
     entry = _WORK_OPS.get(op)
     if entry is None:
         return {
@@ -2597,6 +2658,8 @@ async def work_knowledge(request: Request, space: str, subject: str,
 
 @app.post("/api/work/op")
 async def work_op(req: WorkOpRequest, request: Request):
+    if req.op in _CONNECTOR_OPS:
+        return await _connector_call(request, req.op, req.params)
     principal, denied = _work_gate(request)
     if denied is not None:
         return denied
@@ -4361,9 +4424,14 @@ async def connectors_view(request: Request, org: str = ""):
     因此这里返回三类：
       - channels  已接通的消息渠道（读 chats/sources 真实行数）
       - knowledge 已接通的知识来源（channel_documents 行数）
-      - catalog   Linger 式的应用清单，标注 not_connected，不做可点击伪装
+      - catalog   连接器应用清单，按受信主体和组织标注状态
     """
     org_id = (org or "").strip()
+    principal, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    if principal and org_id and not principal.get("admin") and org_id not in principal.get("org_ids", []):
+        return JSONResponse(status_code=403, content={"ok": False, "reason_code": "principal_org_not_authorized"})
     # 宿主的飞书历史是整机数据：工作区账号只有在组织范围内才读得到统计，
     # 没有组织的账号只拿目录，不碰宿主库。
     managed = getattr(getattr(request, "state", None), "workspace_principal", None)
@@ -4449,13 +4517,7 @@ async def connectors_view(request: Request, org: str = ""):
     knowledge["claims"] = 0
     knowledge["spaces"] = 0
 
-    # 与 Linger 同一批应用，但如实标 not_connected：没有 OAuth、没有 adapter。
-    # 分组与 Linger 的 Connectors 一致：邮件日历 / 会议 / 办公 / 消息 / 设计 / 多模态。
-    # 数字员工真正用得上的只有能读消息、读邮件、读日程、读写文档这几类；
-    # Figma/Canva 这类设计工具对"处理工作"没有直接帮助，不列。
-    # 分组与 Linger 的 Connectors 一致（app-groups.ts 的 APP_GROUPS）。
-    # 数字员工日常真正用得上的：读写邮件日历、会议纪要、消息、办公协作；
-    # 设计/多模态工具与"处理工作"无直接关系，暂不列。
+    # 保留应用分组，外部账号只显示本主体的连接。
     catalog = [
         {"id": "feishu", "name": "飞书", "group": "messaging", "connected": channels[0]["connected"],
          "state": channels[0]["state"], "available_actions": [],
@@ -4479,6 +4541,18 @@ async def connectors_view(request: Request, org: str = ""):
         {"id": "higgsfield", "name": "Higgsfield", "group": "multimodal", "connected": False, "note": ""},
         {"id": "fal_ai", "name": "fal.ai", "group": "multimodal", "connected": False, "note": ""},
     ]
+    from zale.config import connectors_enabled
+    extra = {}
+    if connectors_enabled():
+        if principal:
+            result = await _connector_call(request, "connectors_view", {"org_id": org_id})
+            if not result["ok"]:
+                return result
+            extra = result["data"]
+        by_id = {item["id"]: item for item in extra.get("catalog", [])}
+        for item in catalog:
+            if item["id"] != "feishu":
+                item.update(by_id.get(item["id"], {"available_actions": [], "state": "not_configured"}))
     return {
         "ok": True,
         "data": {
@@ -4487,7 +4561,9 @@ async def connectors_view(request: Request, org: str = ""):
             "knowledge": knowledge,
             "catalog": catalog,
             "connected_count": sum(1 for item in catalog if item["connected"]),
-            "composio": _composio_state(request),
+            "composio": ({"configured": extra.get("configured", False), "enabled": True, "can_configure": bool(principal)}
+                         if connectors_enabled() else _composio_state(request)),
+            "connections": extra.get("connections", []),
         },
     }
 
@@ -4501,36 +4577,18 @@ def _credential_subject(request: Request) -> str:
     return str((principal or {}).get("subject") or "").strip() or "local-owner"
 
 
-def _find_composio_secret(request: Request):
-    """返回 (secret_id, 明文, 掩码)；没有配置返回 (None, None, '')。"""
-    store, error = _credential_store_or_error()
-    if error:
-        return None, None, ""
-    subject = _credential_subject(request)
-    from zale.credentials import SecretError, SecretRef
-    for row in store.list(subject=subject):
-        if str(row.get("provider") or "") != "composio":
-            continue
-        if row.get("revoked"):
-            continue
-        ref = SecretRef(
-            secret_id=row["secret_id"], org_id=str(row.get("org_id") or ""),
-            subject=subject, provider="composio",
-            revision=int(row.get("revision") or 1),
-            allowed_actions=tuple(row.get("allowed_actions") or ()),
-            allowed_targets=tuple(row.get("allowed_targets") or ()))
-        try:
-            value = store.use(ref, action="connect", adapter=lambda v, _t: v,
-                              subject=subject)
-        except SecretError:
-            continue
-        return row["secret_id"], value, "••••" + str(value)[-4:]
-    return None, None, ""
-
-
 def _composio_state(request: Request) -> dict:
-    secret_id, _value, hint = _find_composio_secret(request)
-    return {"configured": bool(secret_id), "secret_id": secret_id or "", "key_hint": hint}
+    from zale.connectors.secrets import Transport
+    from zale.ports import ConnectorError
+    store, error = _credential_store_or_error()
+    if not error:
+        transport = Transport(_credential_subject(request), store)
+        try:
+            hint = transport.with_api_key(lambda value: "••••" + value[-4:])
+            return {"configured": True, "key_hint": hint}
+        except ConnectorError:
+            pass
+    return {"configured": False, "key_hint": ""}
 
 
 class ComposioKey(BaseModel):
@@ -4544,46 +4602,59 @@ class ComposioConnect(BaseModel):
 
 @app.post("/api/connectors/composio/key")
 async def connectors_composio_key(request: Request, payload: ComposioKey):
-    """保存一颗 Composio API 密钥：先验真再入库，非法密钥不覆盖旧的。"""
+    """保存前校验密钥，失败时保留原有版本。"""
+    _, denied = _work_gate(request)
+    if denied is not None:
+        return denied
     api_key = (payload.api_key or "").strip()
     if len(api_key) < 10:
         return {"ok": False, "reason_code": "composio_key_too_short", "data": None}
     from zale.work.composio import ComposioError, verify_key
     try:
-        verify_key(api_key)
+        await asyncio.to_thread(verify_key, api_key)
     except ComposioError as exc:
-        return {"ok": False, "reason_code": exc.code, "detail": exc.detail, "data": None}
+        return {"ok": False, "reason_code": exc.code, "data": None}
     store, error = _credential_store_or_error()
     if error:
         return error
     subject = _credential_subject(request)
     from zale.credentials import SecretError
-    previous_id, _old, _hint = _find_composio_secret(request)
+    from zale.connectors.secrets import store_api_key
     try:
-        ref = store.put(
-            value=api_key, subject=subject, provider="composio",
-            purpose="连接器（Composio 应用授权）",
-            allowed_actions=["connect"], secret_id=previous_id or "")
+        store_api_key(store, subject, api_key)
     except SecretError as exc:
         return {"ok": False, "reason_code": exc.code, "data": None}
-    return {"ok": True, "data": {"configured": True, "secret_id": ref.secret_id,
-                                 "key_hint": "••••" + api_key[-4:]}}
+    from zale.config import connectors_enabled
+    data = {"configured": True}
+    if not connectors_enabled():
+        data["key_hint"] = "••••" + api_key[-4:]
+    return {"ok": True, "data": data}
 
 
 @app.post("/api/connectors/composio/connect")
 async def connectors_composio_connect(request: Request, payload: ComposioConnect):
     """为一颗应用建授权链接，返回 redirect_url 让前端弹窗打开。"""
-    _secret_id, api_key, _hint = _find_composio_secret(request)
-    if not api_key:
-        return {"ok": False, "reason_code": "composio_key_missing", "data": None}
+    from zale.config import connectors_enabled
+    from zale.connectors.secrets import Transport
+    from zale.ids import stable_id
+    from zale.ports import ConnectorError
     from zale.work.composio import ComposioError, create_link, slug_for
+    if connectors_enabled():
+        return await _connector_call(request, "connect_provider", {"provider": payload.app_id})
+    _, denied = _work_gate(request)
+    if denied is not None:
+        return denied
+    store, error = _credential_store_or_error()
+    if error:
+        return error
+    subject = _credential_subject(request)
     try:
         slug = slug_for(payload.app_id)
-        link = create_link(
-            api_key, slug=slug, user_id=_credential_subject(request),
-            callback_url=(payload.callback_url or "").strip())
-    except ComposioError as exc:
-        return {"ok": False, "reason_code": exc.code, "detail": exc.detail, "data": None}
+        transport = Transport(subject, store)
+        link = await asyncio.to_thread(transport.with_api_key, lambda key: create_link(
+            key, slug=slug, user_id=stable_id("legacy", subject, slug)))
+    except (ComposioError, ConnectorError) as exc:
+        return {"ok": False, "reason_code": str(exc), "data": None}
     return {"ok": True, "data": link}
 
 

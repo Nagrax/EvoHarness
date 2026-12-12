@@ -150,6 +150,36 @@ API_SCHEMA = {
         "note": "dryrun/等待授权/待验收/回执未知是独立 reason_code，不得显示为已发送或已完成",
     },
     "operations": {
+        "connectors_view": {
+            "params": ["org_id"],
+            "returns": ["connections", "catalog", "configured", "enabled"],
+            "note": "Composio 只读连接器，要求受信主体",
+        },
+        "connect_provider": {
+            "params": ["provider", "org_id", "toolkit_slug", "auth_config_id"],
+            "returns": ["connection_id", "redirect_url", "expires_at"],
+            "note": "Composio 只读连接器，要求受信主体",
+        },
+        "connection_status": {
+            "params": ["connection_id"],
+            "returns": ["status", "revision", "last_error"],
+            "note": "Composio 只读连接器，要求受信主体",
+        },
+        "revoke_connection": {
+            "params": ["connection_id", "actor", "confirm"],
+            "returns": ["revoked"],
+            "note": "Composio 只读连接器，要求受信主体",
+        },
+        "authorize_external_read": {
+            "params": ["connection_id", "resource", "params", "revision", "confirm"],
+            "returns": ["decision_id", "revision"],
+            "note": "Composio 只读连接器，要求受信主体",
+        },
+        "import_external_documents": {
+            "params": ["connection_id", "resource", "params", "method", "body"],
+            "returns": ["doc_id", "revision", "action", "source_ref"],
+            "note": "Composio 只读连接器，要求受信主体",
+        },
         "set_budget_limit": {
             "params": ["org_id", "space_id", "limit_tokens", "actor"],
             "returns": ["scope_kind", "scope_id", "limit_tokens", "revision"],
@@ -613,41 +643,9 @@ class WorkApi:
     @staticmethod
     def display(task: Task) -> dict:
         """唯一展示态映射：三条入口共用，等待类绝不显示为已交付。"""
-        status = task.status
-        if status == "needs_confirmation":
-            code, bucket = "awaiting_clarification", "awaiting_me"
-        elif status in {"open", "ready"}:
-            code, bucket = "ready_to_execute", "pending"
-        elif status == "queued":
-            code, bucket = "run_queued", "in_progress"
-        elif status == "running":
-            code, bucket = "executing", "in_progress"
-        elif status == "verifying":
-            code, bucket = "verifying", "in_progress"
-        elif status == "rework":
-            code, bucket = "rework", "in_progress"
-        elif status == "paused":
-            code, bucket = "paused", "in_progress"
-        elif status == "failed":
-            code, bucket = "failed_needs_decision", "awaiting_me"
-        elif status == "waiting_authorization":
-            code, bucket = "waiting_authorization", "awaiting_me"
-        elif status == "waiting_budget":
-            code, bucket = "waiting_budget", "in_progress"
-        elif status == "waiting_dependency":
-            code, bucket = "waiting_dependency", "in_progress"
-        elif status == "waiting_resource":
-            code, bucket = "waiting_resource", "in_progress"
-        elif status == "waiting_external":
-            code, bucket = "waiting_external", "in_progress"
-        elif status == "waiting_acceptance":
-            code, bucket = "awaiting_acceptance", "awaiting_me"
-        elif status == "in_review":
-            code, bucket = "awaiting_acceptance_review", "awaiting_me"
-        elif status == "done":
-            code, bucket = "delivered", "delivered"
-        else:
-            code, bucket = "cancelled", "cancelled"
+        from zale.work.stage import stage_bucket, stage_reason, task_stage
+
+        code, bucket = stage_reason(task), stage_bucket(task_stage(task))
         return {"bucket": bucket, "reason_code": code, "label": REASON_LABELS.get(code, code)}
 
     @staticmethod
@@ -2087,6 +2085,35 @@ class WorkApi:
                 return self._ok(data, [r["run_id"] for r in recovering])
         except (ValueError, BudgetError) as exc:
             return self._convert(exc)
+
+    def connectors_view(self, *, org_id="", principal=None):
+        from zale.connectors.service import dispatch
+        return dispatch(self, "view", principal, org_id)
+
+    def connect_provider(self, *, provider, toolkit_slug="", auth_config_id="", org_id="", principal=None):
+        from zale.connectors.service import dispatch
+        return dispatch(self, "connect", principal, org_id, provider=provider,
+                        toolkit_slug=toolkit_slug, auth_config_id=auth_config_id)
+
+    def connection_status(self, *, connection_id, principal=None):
+        from zale.connectors.service import dispatch
+        return dispatch(self, "status", principal, connection_id=connection_id)
+
+    def revoke_connection(self, *, connection_id, actor="", confirm=False, principal=None):
+        from zale.connectors.service import dispatch
+        return dispatch(self, "revoke", principal, connection_id=connection_id, actor=actor, confirm=confirm)
+
+    def authorize_external_read(self, *, connection_id, revision, resource, params=None,
+                                confirm=False, principal=None):
+        from zale.connectors.service import dispatch
+        return dispatch(self, "authorize", principal, connection_id=connection_id, revision=revision,
+                        resource=resource, params=params, confirm=confirm)
+
+    def import_external_documents(self, *, connection_id, resource, params=None,
+                                  method="GET", body=None, principal=None):
+        from zale.connectors.service import dispatch
+        return dispatch(self, "import", principal, connection_id=connection_id, resource=resource,
+                        params=params, method=method, body=body)
 
     def schema(self, principal=None) -> dict:  # noqa: ARG002 — schema 无主体数据，保持同门
         return self._ok(API_SCHEMA)

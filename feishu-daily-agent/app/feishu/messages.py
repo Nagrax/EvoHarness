@@ -12,6 +12,10 @@ from app.core.config import get_settings
 from app.feishu.parser import clean_mention_placeholders, parse_message_content
 
 
+def thread_key(chat_id: str, thread_id: str, root_id: str, message_id: str) -> str:
+    return f"{chat_id}:{thread_id or root_id or message_id}"
+
+
 @dataclass
 class IncomingMessage:
     message_id: str
@@ -30,6 +34,11 @@ class IncomingMessage:
     event_time_ms: int = 0
     # 首次联系时附带的"已开启日报"告知（由事件层写入，渲染草稿时追加）
     enroll_notice: str = ""
+    root_id: str = ""
+
+    @property
+    def thread_key(self) -> str:
+        return thread_key(self.chat_id, self.thread_id, self.root_id, self.message_id)
 
     @property
     def bot_open_id(self) -> str:
@@ -94,6 +103,7 @@ def from_history_item(item: Any) -> IncomingMessage:
     sender = getattr(item, "sender", None)
     return IncomingMessage(
         message_id=item.message_id,
+        root_id=getattr(item, "root_id", "") or "",
         chat_id=item.chat_id,
         chat_type=getattr(item, "chat_type", "") or "",
         sender_id=sender.id if sender else "",
@@ -122,6 +132,7 @@ def from_event(event: Any) -> IncomingMessage:
     sender_id_obj = getattr(sender, "sender_id", None) if sender else None
     return IncomingMessage(
         message_id=message.message_id,
+        root_id=getattr(message, "root_id", "") or "",
         chat_id=message.chat_id,
         chat_type=message.chat_type,
         sender_id=getattr(sender_id_obj, "open_id", "") if sender_id_obj else "",

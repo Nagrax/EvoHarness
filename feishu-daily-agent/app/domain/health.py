@@ -287,6 +287,16 @@ def probe(session: Session, *, now: datetime | None = None) -> HealthReport:
     now = now or utcnow()
     issues: list[str] = []
     details: dict[str, Any] = {}
+    from app.feishu.members import snapshot
+    try:
+        roster = snapshot(Path(settings.policy_members_path))
+        missing = {chat for chat in session.scalars(select(Source.chat_id).where(
+            Source.tenant == settings.tenant_id, Source.source_type == "group",
+            Source.enabled.is_(True), Source.revoked_at.is_(None)))
+            if not isinstance(roster.get(chat), list)}
+        details["policyMembers"] = {"status": "warning" if missing else "ok", "missing": len(missing)}
+    except (ValueError, OSError):
+        details["policyMembers"] = {"status": "warning", "reason": "group_policy_fallback"}
     worker_age = _heartbeat_age(session, "worker", now)
     daily_age = _heartbeat_age(session, "daily", now)
     details["workerHeartbeatAge"] = worker_age

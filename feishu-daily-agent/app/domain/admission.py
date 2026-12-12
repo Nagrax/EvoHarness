@@ -8,6 +8,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
+from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -24,6 +26,7 @@ class Admission:
     reason: str
     source: Source | None = None
     should_process: bool = False
+    strength: str = "explicit"
 
 
 def ensure_source(
@@ -118,6 +121,29 @@ def _is_owner_chat(settings, chat_id: str) -> bool:
     return bool(owner_chat) and owner_chat == (chat_id or "").strip()
 
 
+def listen_mode(chat_id: str, settings) -> str:
+    for entry in settings.group_listen_modes.split(","):
+        chat, _, mode = entry.partition("=")
+        if chat.strip() == chat_id:
+            return mode.strip()
+    return "mentions" if settings.feishu_group_reply_only_mention else "all"
+
+
+def person_allowed(sender_id: str, chat_id: str) -> bool:
+    from app.feishu.members import snapshot
+
+    path = Path(get_settings().policy_members_path)
+    try:
+        rows = snapshot(path).get(chat_id)
+        if not isinstance(rows, list):
+            raise ValueError("missing_group")
+        return sender_id in {row["open_id"] for row in rows}
+    except (OSError, ValueError, KeyError, TypeError):
+        # Never open a second writer transaction while intake holds a SQLite lock.
+        logging.getLogger(__name__).debug("policy_members_unavailable: using group policy")
+        return True
+
+
 def admit(
     session: Session,
     incoming: IncomingMessage,
@@ -184,18 +210,21 @@ def admit(
     if incoming.is_from_bot:
         return Admission(False, "bot_echo", source)
 
-    if incoming.chat_type == "group":
-        if settings.feishu_group_reply_only_mention:
+    if incoming.chat_type == "group" or (not incoming.chat_type and source.source_type == "group"):
+        if not person_allowed(incoming.sender_id, incoming.chat_id):
+            return Admission(False, "sender_not_allowed", source, False, "ignore")
+        if listen_mode(incoming.chat_id, settings) == "mentions":
             # 旧行为：群聊必须 @ 才处理（这是"没有审批环节时代"的防刷屏手段）。
             if not incoming.bot_open_id:
                 return Admission(False, "bot_identity_unknown", source)
             if not incoming.mentions_bot:
-                return Admission(True, "group_no_mention_ingest_only", source, False)
+                return Admission(True, "group_no_mention_ingest_only", source, False, "ignore")
             return Admission(True, "group_mention_ok", source, True)
         # 免 @ 模式：群消息照常处理，是否"出声"由下游决定。
         # 关键：没命中经验时下游不发言（见 reply_engine 的 silent 分支），
         # 所以免 @ 不等于在群里刷屏。
-        return Admission(True, "group_no_mention_mode", source, True)
+        return Admission(True, "group_no_mention_mode", source, True,
+                         "explicit" if incoming.mentions_bot else "inferred")
 
     return Admission(True, "p2p_ok", source, True)
 

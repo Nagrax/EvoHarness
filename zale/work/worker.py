@@ -261,7 +261,7 @@ class WorkWorker:
         return {"ok": bool(result.get("ok")), "reason": "executed", "run_id": run.id,
                 "error": str(result.get("error") or ""),
                 "run_state": ("cancelled" if result.get("aborted")
-                              else "waiting_acceptance" if result.get("ok") else "failed"),
+                              else "waiting_acceptance" if result.get("ok") else result.get("run_state", "failed")),
                 "claimed_done": bool(result.get("claimed_done")),
                 "artifacts": list(result.get("artifacts") or []),
                 "heartbeat_ticks": int(result.get("heartbeat_ticks") or 0),

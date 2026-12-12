@@ -35,6 +35,8 @@ from app.models import Base  # noqa: E402
 configure_engine(os.environ["DATABASE_URL"], test_mode=True)
 from app.core.database import engine  # noqa: E402
 
+from zale.organization import models as org_models  # noqa: E402,F401
+
 Base.metadata.create_all(engine)
 
 from app.core.database import session_scope  # noqa: E402

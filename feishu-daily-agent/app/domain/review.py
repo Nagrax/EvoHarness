@@ -258,6 +258,11 @@ def _approve_draft(
         raise ReviewError("empty_reply")
     if action == "edit" and not (edited_content or "").strip():
         raise ReviewError("empty_edit")
+    from app.domain.policy import ReplyTooLong, enforce_reply_budget
+    try:
+        enforce_reply_budget(content)
+    except ReplyTooLong as exc:
+        raise ReviewError("reply_budget") from exc
     content_changed = bool(edited_content and edited_content.strip() != draft.draft_content)
     if draft.shadow:
         # 影子草稿只记录决策，不生成发送意图。

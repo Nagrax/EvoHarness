@@ -1,9 +1,24 @@
 """Execution and evidence reference the original Task and shared metadata."""
-from sqlalchemy import Boolean, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from zale.models import Base
 from zale.clock import utcnow
 from datetime import datetime
+
+
+class TaskThread(Base):
+    """Routing metadata only. Every delivery still requires a live channel grant."""
+    __tablename__ = "task_threads"
+    __table_args__ = (
+        UniqueConstraint("tenant", "task_id", "thread_key", "role", name="uq_task_thread"),
+        CheckConstraint("role in ('own', 'context')", name="ck_thread_role"),
+    )
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    tenant: Mapped[str] = mapped_column(String(64), index=True)
+    task_id: Mapped[int] = mapped_column(ForeignKey("tasks.id"), index=True)
+    thread_key: Mapped[str] = mapped_column(String(200), index=True)
+    role: Mapped[str] = mapped_column(String(16), default="own")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
 class ExecutionRun(Base):

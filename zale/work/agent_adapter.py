@@ -43,6 +43,7 @@ from __future__ import annotations
 from zale.compat import env_get, state_root
 
 import json
+import subprocess
 import os
 import re
 import shlex
@@ -251,6 +252,7 @@ class ToolExecutor:
         self.pre_check = pre_check
         self.knowledge_reader = knowledge_reader
         self.skill_reader = skill_reader
+        self.publish_pr = None
         self.refusals: list[str] = []
         self.events: list[ToolOutcome] = []
 
@@ -298,6 +300,20 @@ class ToolExecutor:
         return outcome
 
     # -- 只读工具（路径限定工作区） ----------------------------------------
+
+    def _tool_publish_pr(self, args: dict) -> str:
+        from zale.workflows.code_fix import RemoteCredentialsMissing
+
+        if args or not self.publish_pr or self.pre_check is None:
+            raise AgentAdapterError("blocked_approval_required")
+        try:
+            return json.dumps(self.publish_pr())
+        except RemoteCredentialsMissing as exc:
+            raise AgentAdapterError("blocked_credentials_missing") from exc
+        except AuthorizationError as exc:
+            raise AgentAdapterError(exc.code) from exc
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+            raise AgentAdapterError("delivery_failed") from exc
 
     def _tool_read_knowledge(self, args: dict) -> str:
         if self.knowledge_reader is None:
@@ -461,7 +477,8 @@ class RestrictedAgentAdapter:
                  runner: Any = None, checker: str = "restricted_agent",
                  max_turns: int = 32, shell_timeout_seconds: float = 30.0,
                  sdk_client: Any | None = None, isolate_checks: bool = True,
-                 shell_runner: Any = None, proposal_sink: Any | None = None):
+                 shell_runner: Any = None, proposal_sink: Any | None = None, github_delivery=None):
+        self.github_delivery = github_delivery
         self.provider = provider
         self.gateway = gateway
         self.runner = runner
@@ -678,6 +695,10 @@ class RestrictedAgentAdapter:
 
         # N02×N03：同一重验通道接到工具层——执行中取消/撤权/版本前进 → 下一工具调用被拒
         tools.pre_check = _pre_check
+        if ("publish_pr" in allowed_tools and self.github_delivery and trigger == "human"
+                and not DryrunPolicy.is_dryrun(context)):
+            tools.publish_pr = lambda: self.github_delivery.publish(
+                self.gateway.session_factory, scope, workdir, context["delivery_generation"], _pre_check)
 
         # BP-02：dryrun 边界在 worker/adapter 层生效（不是显示标签）
         self.dryrun = DryrunPolicy.is_dryrun(context)
@@ -705,6 +726,9 @@ class RestrictedAgentAdapter:
         finally:
             # 拒绝/调用留痕在任何退出路径（含执行中取消抛错）都可观测（N02×N03）
             self.last_refusals = list(tools.refusals)
+        if "publish_pr:blocked_credentials_missing" in tools.refusals:
+            return AdapterResult(ok=False, error="blocked_credentials_missing",
+                                 checkpoint={"phase": "publish_pr"})
         if isinstance(final_text, AdapterResult):
             return final_text
         # The final model response is still an in-flight operation: a source
@@ -1171,6 +1195,9 @@ def _build_restricted_agent(agent_cls: type, *, client, workdir: Path, context: 
     instructions = _native_prompt(workdir, context)
     config = get_work_executor_engine_config(instructions)
     schema_tools = [t for t in config["tools"] if t["name"] in set(allowed_tools)]
+    if "publish_pr" in allowed_tools and tool_executor.publish_pr:
+        schema_tools.append({"name": "publish_pr", "description": "Publish the approved delivery.patch and delivery.md as a draft PR",
+                             "input_schema": {"type": "object", "properties": {}, "additionalProperties": False}})
     api_base = (str(env_get("ZALE_NATIVE_API_BASE") or "")
                 or "http://offline-gateway.invalid/v1") if use_openai else None
     agent = agent_cls(

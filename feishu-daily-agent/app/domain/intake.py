@@ -142,6 +142,7 @@ def ingest_message(
         source_id=source.id if source else None,
         chat_id=incoming.chat_id,
         thread_id=incoming.thread_id,
+        thread_key=getattr(incoming, "thread_key", ""),
         sender_id=incoming.sender_id,
         sender_name=incoming.sender_name,
         msg_type=incoming.msg_type,

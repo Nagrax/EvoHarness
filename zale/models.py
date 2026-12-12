@@ -257,6 +257,8 @@ class Message(Base):
     source_id: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, index=True)
     chat_id: Mapped[str] = mapped_column(String(64), index=True)
     thread_id: Mapped[str] = mapped_column(String(64), default="", index=True)
+    # Native thread_id remains authoritative for channel grants and reply_in_thread.
+    thread_key: Mapped[str] = mapped_column(String(200), default="")
     sender_id: Mapped[str] = mapped_column(String(64), default="")
     sender_name: Mapped[str] = mapped_column(String(255), default="")
     msg_type: Mapped[str] = mapped_column(String(32), default="text")

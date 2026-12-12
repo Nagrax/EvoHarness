@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.core.clock import utcnow
 from app.core.config import get_settings
 from app.core.ids import sha256_json, sha256_text
-from app.domain import admission, intake, policy, review, tasks
+from app.domain import admission, candidates, intake, policy, review, tasks
 from app.domain import outbox as outbox_module
 from app.feishu.messages import IncomingMessage
 from app.llm.service import (
@@ -87,6 +87,10 @@ def ingest_message(
             raise PermissionError(result.reason)
         source = result.source
     intake_result = intake.ingest_message(session, incoming, source=source)
+    return _classify_ingested(session, intake_result)
+
+
+def _classify_ingested(session, intake_result):
     message = intake_result.message
     # 历史补采只入库不分类；处理阶段必须补上分类，否则补采问题会永久停在 unknown。
     needs_classify = (
@@ -210,14 +214,22 @@ def process_incoming(
     """处理一条消息：分类、任务抽取、经验匹配、硬门、草稿/发送意图。"""
     settings = get_settings()
     now = now or utcnow()
-    if source is None:
-        admission_result = admission.admit(
-            session, incoming, allow_unregistered=allow_unregistered
-        )
-        if not admission_result.accepted:
+    from zale.config import work_subscription_enabled
+    from zale.work.event_sources import feishu_message
+
+    assess = candidates.enabled()
+    subscribe = work_subscription_enabled()
+    if source is None or assess or subscribe or incoming.chat_type == "group" or source.source_type == "group":
+        gate = admission.admit(session, incoming, allow_unregistered=allow_unregistered and source is None)
+        if not gate.accepted or not gate.should_process:
             return None
-        source = admission_result.source
-    message = ingest_message(session, incoming, source=source)
+        if source is not None and (source.tenant != settings.tenant_id or source.chat_id != incoming.chat_id
+                                   or source.revoked_at or not source.enabled
+                                   or (source.thread_id and source.thread_id != incoming.thread_id)):
+            return None
+        source = source or gate.source
+    ingested = intake.ingest_message(session, incoming, source=source)
+    message = ingested.message
     if message.recalled:
         return None
 
@@ -231,6 +243,22 @@ def process_incoming(
         message.handled = True
         return _latest_draft(session, message.message_id)
 
+    assessment = None
+    if subscribe and not (assess and settings.assessment_mode == "observe"):
+        route = feishu_message(session, message, source, app_id=settings.feishu_app_id, subscribed_only=True)
+        if route.get("bypass_assessment") or route.get("reason") == "ambiguous_work_binding":
+            message.handled = True
+            return None
+    if assess:
+        assessment = candidates.assess(message.content_text, gate.strength)
+        if settings.assessment_mode == "observe" or assessment.decision != "accept":
+            if assessment.unavailable:
+                feishu_message(session, message, source, app_id=settings.feishu_app_id, unavailable=True)
+            candidates.record(session, message, assessment)
+            return None
+        feishu_message(session, message, source, app_id=settings.feishu_app_id)
+
+    _classify_ingested(session, ingested)
     tasks.extract_and_upsert(session, message, source=source)
 
     # L9049：显式「问：」前缀 → 请求 Zale Agent（执行层大脑）。
@@ -293,23 +321,24 @@ def process_incoming(
             now=now,
             shadow_override=shadow_override,
         )
+    if assessment:
+        decision.reasons.extend([assessment.rule_id, assessment.strength, assessment.reason])
     versions = prompt_versions()
-    session.add(
-        ReplyDecision(
-            tenant=message.tenant,
-            message_id=message.message_id,
-            decision=decision.decision,
-            reason_codes=json.dumps(decision.reasons, ensure_ascii=False),
-            experience_id=decision.experience.id if decision.experience else None,
-            similarity=decision.similarity,
-            rule_pass=decision.decision == "auto_eligible",
-            policy_version=settings.policy_version,
-            model_version=settings.llm_model,
-            prompt_version=versions["classify"],
-            data_snapshot_id=_snapshot_id(session, message.tenant),
-            shadow=decision.shadow,
-        )
+    record = ReplyDecision(
+        tenant=message.tenant,
+        message_id=message.message_id,
+        decision=decision.decision,
+        reason_codes=json.dumps(decision.reasons, ensure_ascii=False),
+        experience_id=decision.experience.id if decision.experience else None,
+        similarity=decision.similarity,
+        rule_pass=decision.decision == "auto_eligible",
+        policy_version=settings.policy_version,
+        model_version=settings.llm_model,
+        prompt_version=versions["classify"],
+        data_snapshot_id=_snapshot_id(session, message.tenant),
+        shadow=decision.shadow,
     )
+    session.add(record)
     message.handled = True
 
     if decision.decision == "skip":
@@ -339,7 +368,16 @@ def process_incoming(
     if notice:
         content = f"{content}\n\n{notice}"
 
-    if decision.decision == "auto_eligible":
+    try:
+        policy.enforce_reply_budget(content)
+    except policy.ReplyTooLong:
+        if "reply_budget" not in decision.reasons:
+            decision.reasons.append("reply_budget")
+        record.decision = "needs_review" if decision.decision != "draft_only" else "draft_only"
+        record.rule_pass = False
+        record.reason_codes = json.dumps(decision.reasons, ensure_ascii=False)
+
+    if record.decision == "auto_eligible":
         draft = ReplyDraft(
             tenant=message.tenant,
             message_id=message.message_id,

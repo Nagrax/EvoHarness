@@ -50,7 +50,9 @@ ACCOUNT_SETTINGS_API = {"/api/auth/feishu/status", "/api/auth/feishu/start",
                         # Linger 的 Runtime 设置对每个账号开放，工作区不能只读。
                         "/api/agent/runtime", "/api/agent/runtime/models",
                         "/api/agent/runtime/test",
-                        "/api/connectors/composio/key", "/api/connectors/composio/connect"}
+                        "/api/connectors/composio/key", "/api/connectors/composio/connect",
+                        "/api/connectors/connect", "/api/connectors/status", "/api/connectors/revoke",
+                        "/api/connectors/authorize", "/api/connectors/import"}
 ACCOUNT_API = {"/api/access/me", "/api/access/logout", "/api/access/organization",
                "/api/access/invitation", "/api/access/employee", "/api/access/delegate",
                "/api/access/artifact", "/api/access/memory", "/api/access/feishu/task",

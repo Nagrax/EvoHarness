@@ -13,7 +13,7 @@ from sqlalchemy import select
 from app.core.clock import utcnow
 from app.core.config import get_settings
 from app.core.database import session_scope
-from app.domain import admission, intake
+from app.domain import admission, candidates, intake
 from app.feishu.messages import IncomingMessage, from_event
 from app.handlers.commands import try_handle_command
 from app.models import Chat, InboxEvent, Message, ReplyDecision, Source
@@ -122,7 +122,9 @@ def persist_event(incoming: IncomingMessage, *, event_id: str = "") -> tuple[boo
             return False, result.reason, False
         ingested = intake.ingest_message(session, incoming, source=result.source)
         from zale.work.event_sources import feishu_message
-        feishu_message(session, ingested.message, result.source, app_id=get_settings().feishu_app_id)
+        # Keep model calls out of the event acknowledgment transaction.
+        if result.should_process and not candidates.enabled():
+            feishu_message(session, ingested.message, result.source, app_id=get_settings().feishu_app_id)
         return True, result.reason, result.should_process
 
 
@@ -180,11 +182,15 @@ def replay_recent_questions(*, window_seconds: int = 21600, limit: int = 10) -> 
             if decision is not None or message.handled or source is None:
                 event.processed_at = utcnow()
                 continue
+            source = session.get(Source, message.source_id) if message.source_id else source
+            if source is None or not source.enabled or source.revoked_at:
+                event.processed_at = utcnow()
+                continue
             chat = session.get(Chat, message.chat_id)
             candidates.append((event.event_id, IncomingMessage(
                 message_id=message.message_id,
                 chat_id=message.chat_id,
-                chat_type=chat.chat_type if chat else "p2p",
+                chat_type=chat.chat_type if chat else source.source_type,
                 sender_id=message.sender_id,
                 sender_type="user",
                 msg_type=message.msg_type or "text",
@@ -260,7 +266,7 @@ def handle_message_event(data) -> None:
         _mark_processed(event_id, incoming.message_id)
         return
     try:
-        if try_handle_command(incoming):
+        if not candidates.enabled() and try_handle_command(incoming):
             _mark_processed(event_id, incoming.message_id)
             return
     except Exception as exc:  # noqa: BLE001

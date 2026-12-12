@@ -61,6 +61,28 @@ class Settings(BaseSettings):
     auto_reply_enabled: bool = Field(False, alias="FEISHU_AUTO_REPLY_ENABLED")
     shadow_mode: bool = Field(True, alias="FEISHU_SHADOW_MODE")
 
+    group_listen_modes: str = Field("", alias="FEISHU_GROUP_LISTEN_MODES")
+    policy_members_path: str = Field("data/policy_members.json", alias="FEISHU_POLICY_MEMBERS_PATH")
+    policy_sync_interval_hours: int = Field(24, ge=0, alias="FEISHU_POLICY_SYNC_INTERVAL_HOURS")
+    policy_sync_enabled: bool = Field(False, alias="FEISHU_POLICY_SYNC_ENABLED")
+
+    @field_validator("group_listen_modes")
+    @classmethod
+    def _check_modes(cls, value):
+        seen = set()
+        for entry in value.split(","):
+            if not entry.strip():
+                continue
+            chat, _, mode = entry.partition("=")
+            if not chat.strip() or chat.strip() in seen or mode.strip() not in {"mentions", "all"}:
+                raise ValueError("invalid_group_listen_modes")
+            seen.add(chat.strip())
+        return value
+
+    assessment_enabled: bool = Field(False, alias="FEISHU_ASSESSMENT_ENABLED")
+    assessment_mode: Literal["off", "observe", "auto"] = Field("observe", alias="FEISHU_ASSESSMENT_MODE")
+    assessment_model: str = Field("", alias="FEISHU_ASSESSMENT_MODEL")
+
     # ---- LLM ----
     llm_base_url: str = Field("http://127.0.0.1:9", alias="LLM_BASE_URL")
     llm_api_key: str = Field("offline-key", alias="LLM_API_KEY")

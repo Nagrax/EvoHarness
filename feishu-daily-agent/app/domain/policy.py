@@ -27,6 +27,25 @@ from app.models import (
     SystemState,
 )
 
+MAX_REPLY_WORDS = 100
+_CJK = r"\u3400-\u9fff\uf900-\ufaff\u3040-\u30ff\uac00-\ud7af\U00020000-\U000323af"
+_WORD = re.compile(rf"https?://[^\s{_CJK}]+|[{_CJK}]|[^\s{_CJK}]+", re.I)
+
+
+class ReplyTooLong(ValueError):
+    pass
+
+
+def reply_word_count(text: str) -> int:
+    return sum(any(c.isalnum() for c in match.group()) for match in _WORD.finditer(text))
+
+
+def enforce_reply_budget(text: str) -> str:
+    if MAX_REPLY_WORDS and reply_word_count(text) > MAX_REPLY_WORDS:
+        raise ReplyTooLong("reply_budget")
+    return text
+
+
 _SECRET_RE = re.compile(
     r"(密码|口令|token|secret|api[_ -]?key|身份证|银行卡|信用卡|验证码|手机号|private key)",
     re.I,
@@ -200,6 +219,10 @@ def evaluate(
     ]
     if close:
         return PolicyDecision("needs_review", match_reasons + ["experience_conflict"], shadow, similarity, experience)
+    try:
+        enforce_reply_budget(experience.canonical_answer)
+    except ReplyTooLong:
+        return PolicyDecision("draft_only", match_reasons + ["reply_budget"], shadow, similarity, experience)
     if not _reserve_auto_slot(
         session, tenant=message.tenant, chat_id=message.chat_id, now=now
     ):

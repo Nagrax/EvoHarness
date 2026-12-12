@@ -14,6 +14,12 @@ def _precheck(session, row):
     ok, reason = _core._precheck(session, row, policy=get_settings())
     if not ok:
         return False, reason
+    if row.kind == "reply":
+        from app.domain.policy import ReplyTooLong, enforce_reply_budget
+        try:
+            enforce_reply_budget(json.loads(row.payload_json).get("text") or "")
+        except ReplyTooLong:
+            return False, "reply_budget"
     # DE-41 发送前治理重验：撤权/暂停及时传到发送层（决定被撤回/被替代或
     # 所在组织已暂停即拦截）。无治理绑定的意图沿用既有口径；delivery_unknown
     # 等真实回执状态不被本检查改写。
