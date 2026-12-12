@@ -37,7 +37,7 @@ class LocalGithub:
             args = [str(self.repo) if arg == "https://github.com/a/b.git" else arg for arg in args]
             return subprocess.run(["git", "-c", "user.name=agent", "-c", "user.email=a@example.com",
                                    "-c", "core.autocrlf=false", *args], cwd=cwd or self.repo,
-                                  env=dict({k: os.environ[k] for k in ("PATH", "SYSTEMROOT", "TEMP", "TMP")},
+                                  env=dict({k: os.environ[k] for k in ("PATH", "SYSTEMROOT", "TEMP", "TMP") if k in os.environ},
                                            GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
                                            GIT_ALLOW_PROTOCOL="file"),
                                   input=text.encode() if text else None, check=True, capture_output=True).stdout.decode().strip()
